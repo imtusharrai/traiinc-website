@@ -461,6 +461,7 @@ dialog:modal {
   border-radius: var(--radius-lg);
   background: var(--card);
   color: var(--ink);
+  margin: auto;
   padding: 0;
   max-width: 840px;
   width: 92vw;
@@ -728,6 +729,83 @@ dialog::backdrop {
   justify-content: center;
 }
 
+/* Social Scheduler UI */
+.social-platforms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.platform-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.platform-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.platform-card-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+.platform-card-meta {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+  flex: 1;
+}
+.platform-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.delivery-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.delivery-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: #f9fafb;
+}
+.delivery-pill.published { background: var(--green-bg); border-color: var(--green-border); color: var(--green); }
+.delivery-pill.failed { background: var(--red-bg); border-color: #fecaca; color: #991b1b; }
+.delivery-pill.pending { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber); }
+.account-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.account-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  background: #fff;
+  font-size: 12px;
+}
+.account-check-item:hover {
+  border-color: #d1d5db;
+  background: #fafafa;
+}
+
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
   .side {
@@ -813,6 +891,8 @@ dialog::backdrop {
       </div>
       <div class="nav-group">
         <div class="nav-label">Growth & SEO</div>
+        <a data-view="social_scheduler"><span>◷</span> Social Scheduler <span class="nav-badge" id="badge-social-scheduled">—</span></a>
+        <a data-view="social_accounts"><span>⊕</span> Connected Channels <span class="nav-badge" id="badge-social-accounts">—</span></a>
         <a data-view="redirects"><span>↗</span> Redirects <span class="nav-badge" id="badge-redirects">—</span></a>
         <a data-view="media"><span>▧</span> Media Library <span class="nav-badge" id="badge-media">—</span></a>
       </div>
@@ -1192,6 +1272,127 @@ dialog::backdrop {
           </form>
         </div>
       </section>
+
+      <!-- 8. SOCIAL SCHEDULER VIEW -->
+      <section id="view-social_scheduler" class="view-panel hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Social Media Scheduler</h1>
+            <div class="view-desc">Compose, schedule, and auto-publish every 5 minutes across Instagram, Facebook, Threads, LinkedIn, X, YouTube, GBP & more.</div>
+          </div>
+          <div class="view-actions">
+            <button class="btn" onclick="switchView('social_accounts')">⚙ Manage Channels</button>
+            <button class="btn primary" onclick="openSocialPostModal()">＋ Compose Post</button>
+          </div>
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(5, 1fr)">
+          <div class="metric-card">
+            <span class="metric-label">Scheduled Queue</span>
+            <strong class="metric-value" style="color:var(--amber)" id="social-metric-scheduled">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Published</span>
+            <strong class="metric-value" style="color:var(--green)" id="social-metric-published">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Value Posts</span>
+            <strong class="metric-value" id="social-metric-value">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Pitch Posts</span>
+            <strong class="metric-value" id="social-metric-pitch">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Failed / Retry</span>
+            <strong class="metric-value" style="color:var(--red)" id="social-metric-failed">0</strong>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <select class="filter-select" id="socialStatusFilter" onchange="loadSocialPosts()">
+              <option value="">All Statuses</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="draft">Drafts</option>
+              <option value="published">Published</option>
+              <option value="partial_failed">Partial Failed</option>
+              <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <select class="filter-select" id="socialCategoryFilter" onchange="loadSocialPosts()">
+              <option value="">All Categories</option>
+              <option value="value">Value / Insight</option>
+              <option value="case_study">Case Study Breakdown</option>
+              <option value="blog_syndication">Blog Syndication</option>
+              <option value="behind_scenes">Behind the Scenes</option>
+              <option value="announcement">Announcement</option>
+              <option value="pitch">Soft Pitch / CTA</option>
+            </select>
+            <span class="text-muted" style="font-size:12px;margin-left:auto">Growquick target ratio: 5 Value : 1 Pitch · Cron runs every 5 min</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Post & Copy</th>
+                  <th>Category</th>
+                  <th>Channels & Delivery</th>
+                  <th>Schedule / Published</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="socialPostsTableBody">
+                <tr><td colspan="6" class="empty-state">Loading scheduled posts…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. CONNECTED SOCIAL CHANNELS VIEW -->
+      <section id="view-social_accounts" class="view-panel hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Connected Channels & API Keys</h1>
+            <div class="view-desc">Connect official OAuth 2.0 apps, app passwords, bot tokens, or webhooks with AES-256-GCM encrypted storage.</div>
+          </div>
+          <div class="view-actions">
+            <button class="btn" onclick="switchView('social_scheduler')">← Back to Scheduler</button>
+            <button class="btn primary" onclick="openSocialAccountModal()">＋ Connect Channel</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:20px">
+          <div class="panel-header">
+            <h2 class="panel-title">Connected Accounts</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Account Name</th>
+                  <th>Platform</th>
+                  <th>Account / Channel ID</th>
+                  <th>Auth Mode</th>
+                  <th>Health</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="socialAccountsTableBody">
+                <tr><td colspan="7" class="empty-state">Loading connected channels…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-header" style="margin-bottom:12px">
+          <h2 class="panel-title">Supported Platforms & API Adapters</h2>
+        </div>
+        <div class="social-platforms-grid" id="socialPlatformsGrid"></div>
+      </section>
     </div>
   </main>
 </div>
@@ -1538,6 +1739,200 @@ dialog::backdrop {
   </form>
 </dialog>
 
+<!-- ========================================================================= -->
+<!-- DIALOG: SOCIAL POST COMPOSER                                             -->
+<!-- ========================================================================= -->
+<dialog id="socialPostDialog" aria-labelledby="socialPostModalTitle" style="max-width:760px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="socialPostModalTitle">Compose Social Post</h2>
+      <div class="form-desc">Write once, customize per network, and schedule or publish immediately.</div>
+    </div>
+    <button type="button" class="modal-close" onclick="socialPostDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="socialPostForm" onsubmit="event.preventDefault(); saveSocialPost();">
+    <input type="hidden" id="spEditId">
+    <input type="hidden" id="spSourceEntryId">
+    <div class="modal-body">
+      <div class="form-group" style="background:#f9fafb;padding:12px;border-radius:8px;border:1px solid var(--border)">
+        <label class="form-label" for="spImportEntrySelect">Repurpose from Published Website Content (optional)</label>
+        <div style="display:flex;gap:8px">
+          <select class="form-select" id="spImportEntrySelect" style="flex:1">
+            <option value="">— Select a published Blog Post, Case Study, or Service —</option>
+          </select>
+          <button type="button" class="btn sm" onclick="importCmsEntryIntoSocial()">Pre-fill</button>
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:2fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="spTitle">Campaign / Title (used for YouTube, Dev.to & LinkedIn cards)</label>
+          <input class="form-input" id="spTitle" placeholder="e.g. How AI Agents Replace Manual Ops in 2026">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spCategory">5:1 Cadence Category</label>
+          <select class="form-select" id="spCategory">
+            <option value="value">Value / Insight (5)</option>
+            <option value="case_study">Case Study Breakdown (5)</option>
+            <option value="blog_syndication">Blog Syndication (5)</option>
+            <option value="behind_scenes">Behind the Scenes (5)</option>
+            <option value="announcement">Company Announcement</option>
+            <option value="pitch">Soft Pitch / CTA (1)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="flex-between" style="margin-bottom:6px">
+          <label class="form-label" style="margin-bottom:0" for="spBody">Master Caption / Post Text <span style="color:var(--red)">*</span></label>
+          <span id="spCharCounter" class="char-counter">0 chars</span>
+        </div>
+        <textarea class="form-textarea" id="spBody" rows="5" required placeholder="Hook in the first line. Share concrete technical or ROI insight..."></textarea>
+        <div class="form-desc" id="spCharWarnings"></div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="spLinkUrl">Link URL (optional)</label>
+          <input class="form-input" type="url" id="spLinkUrl" placeholder="https://traiinc.com/blog-...">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spCtaType">Google Business CTA</label>
+          <select class="form-select" id="spCtaType">
+            <option value="LEARN_MORE">Learn More</option>
+            <option value="BOOK">Book Strategy Call</option>
+            <option value="CALL">Call</option>
+            <option value="SIGN_UP">Sign Up</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:1fr 2fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="spMediaType">Media Type</label>
+          <select class="form-select" id="spMediaType">
+            <option value="none">Text / Link Only</option>
+            <option value="image">Image URL (IG / FB / GBP / Threads)</option>
+            <option value="video">Video URL (IG Reels / YouTube / FB)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="spMediaUrl">Public HTTPS Media URL</label>
+          <input class="form-input" type="url" id="spMediaUrl" placeholder="https://traiinc.com/img/blog/...">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Target Connected Accounts <span style="color:var(--red)">*</span></label>
+        <div id="spAccountsList" class="account-checks"></div>
+      </div>
+
+      <details style="margin-bottom:16px;border:1px solid var(--border);border-radius:8px;padding:10px 12px">
+        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)">Optional Per-Platform Text Overrides (e.g. shorter 280-char copy for X)</summary>
+        <div style="margin-top:12px">
+          <div class="form-group">
+            <label class="form-label" for="spOverrideX">X (Twitter) Custom Copy (max 280 chars)</label>
+            <textarea class="form-textarea" id="spOverrideX" rows="2" placeholder="Leave blank to use master copy"></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label" for="spOverrideIG">Instagram / Threads Hashtags & Caption Override</label>
+            <textarea class="form-textarea" id="spOverrideIG" rows="2" placeholder="Leave blank to use master copy"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="spActionMode">Publishing Mode</label>
+          <select class="form-select" id="spActionMode" onchange="toggleSocialScheduleField()">
+            <option value="scheduled">Schedule for Date & Time</option>
+            <option value="draft">Save as Draft</option>
+            <option value="publish_now">Publish Immediately</option>
+          </select>
+        </div>
+        <div class="form-group" id="spScheduleFieldWrap">
+          <label class="form-label" for="spScheduledAt">Scheduled Date & Time (Your Local Time)</label>
+          <input class="form-input" type="datetime-local" id="spScheduledAt">
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="socialPostDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary" id="spSaveBtn">Save & Schedule</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: CONNECT SOCIAL ACCOUNT MODAL                                     -->
+<!-- ========================================================================= -->
+<dialog id="socialAccountDialog" aria-labelledby="socialAccountModalTitle">
+  <div class="modal-header">
+    <h2 class="modal-title" id="socialAccountModalTitle">Connect Social Channel</h2>
+    <button type="button" class="modal-close" onclick="socialAccountDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="socialAccountForm" onsubmit="event.preventDefault(); saveSocialAccount();">
+    <input type="hidden" id="saEditId">
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label" for="saPlatform">Platform <span style="color:var(--red)">*</span></label>
+        <select class="form-select" id="saPlatform" onchange="renderSocialAccountDynamicFields()"></select>
+        <div class="form-desc" id="saPlatformNotes"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="saName">Account Display Label <span style="color:var(--red)">*</span></label>
+        <input class="form-input" id="saName" required placeholder="e.g. Trai Inc Official LinkedIn">
+      </div>
+
+      <div id="saOAuthBanner" class="hidden" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:12px;border-radius:8px;margin-bottom:16px">
+        <div style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:6px">OAuth 2.0 Configured</div>
+        <p style="font-size:12px;color:#166534;margin-bottom:10px">Authorize directly in your browser or paste a manual access token below.</p>
+        <button type="button" class="btn sm success" onclick="startPlatformOAuth()">Authorize with OAuth Popup →</button>
+      </div>
+
+      <div id="saDynamicFields"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="socialAccountDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Save Channel</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: CONFIGURE OAUTH APP CREDENTIALS                                  -->
+<!-- ========================================================================= -->
+<dialog id="oauthAppDialog" aria-labelledby="oauthAppModalTitle">
+  <div class="modal-header">
+    <h2 class="modal-title" id="oauthAppModalTitle">Configure OAuth App Credentials</h2>
+    <button type="button" class="modal-close" onclick="oauthAppDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="oauthAppForm" onsubmit="event.preventDefault(); saveOAuthAppConfig();">
+    <input type="hidden" id="oaPlatform">
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Authorized Redirect / Callback URI (Copy into Developer Portal)</label>
+        <div style="display:flex;gap:8px">
+          <input class="form-input" id="oaRedirectUri" readonly style="background:#f9fafb;font-family:var(--mono);font-size:12px">
+          <button type="button" class="btn sm" onclick="navigator.clipboard.writeText($('#oaRedirectUri').value); showToast('Callback URL copied', 'info')">Copy</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="oaClientId">OAuth Client ID / App ID <span style="color:var(--red)">*</span></label>
+        <input class="form-input" id="oaClientId" required placeholder="Paste Client ID">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="oaClientSecret">OAuth Client Secret <span style="color:var(--red)">*</span></label>
+        <input class="form-input" type="password" id="oaClientSecret" placeholder="Paste Client Secret (stored encrypted with AES-256-GCM)">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="oauthAppDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Save Encrypted Credentials</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Toasts container -->
 <div id="toastContainer" aria-live="polite"></div>
 
@@ -1578,8 +1973,11 @@ const redirectDialog = document.getElementById("redirectDialog");
 const mediaDialog = document.getElementById("mediaDialog");
 const memberDialog = document.getElementById("memberDialog");
 const changePasswordDialog = document.getElementById("changePasswordDialog");
+const socialPostDialog = document.getElementById("socialPostDialog");
+const socialAccountDialog = document.getElementById("socialAccountDialog");
+const oauthAppDialog = document.getElementById("oauthAppDialog");
 
-[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog].forEach(setupDialogLightDismiss);
+[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog].forEach(setupDialogLightDismiss);
 
 function togglePasswordVisibility(inputId, btn) {
   const input = document.getElementById(inputId);
@@ -1713,6 +2111,14 @@ function switchView(viewName) {
     $("#view-overview").classList.remove("hidden");
     $("#topNavTitle").textContent = "Overview";
     loadOverview();
+  } else if (viewName === "social_scheduler") {
+    $("#view-social_scheduler").classList.remove("hidden");
+    $("#topNavTitle").textContent = "Social Scheduler";
+    loadSocialSchedulerView();
+  } else if (viewName === "social_accounts") {
+    $("#view-social_accounts").classList.remove("hidden");
+    $("#topNavTitle").textContent = "Connected Channels";
+    loadSocialAccountsView();
   } else if (viewName === "redirects") {
     $("#view-redirects").classList.remove("hidden");
     $("#topNavTitle").textContent = "Redirects";
@@ -1889,6 +2295,8 @@ async function loadOverview() {
     if ($("#badge-redirects")) $("#badge-redirects").textContent = m.redirects ?? 0;
     if ($("#badge-media")) $("#badge-media").textContent = m.media ?? 0;
     if ($("#badge-members")) $("#badge-members").textContent = m.members ?? 0;
+    if ($("#badge-social-scheduled")) $("#badge-social-scheduled").textContent = m.social_scheduled ?? 0;
+    if ($("#badge-social-accounts")) $("#badge-social-accounts").textContent = m.social_accounts ?? 0;
 
     const items = entriesRes.items || [];
     const tbody = $("#overviewRecentTable");
@@ -2691,6 +3099,571 @@ async function saveSiteSettings() {
 }
 
 // ---------------------------------------------------------------------------
+// 11. Social Media Scheduler & Connected Channels
+// ---------------------------------------------------------------------------
+let socialPlatformsCatalog = [];
+let socialAccountsCache = [];
+let socialPostsCache = [];
+let socialOAuthAppsCache = { apps: {}, redirect_uri: "" };
+
+async function ensureSocialMetadata() {
+  const [platRes, accRes] = await Promise.all([
+    api("/api/admin/v1/social/platforms"),
+    api("/api/admin/v1/social/accounts")
+  ]);
+  socialPlatformsCatalog = platRes.platforms || [];
+  socialAccountsCache = accRes.items || [];
+  if ($("#badge-social-accounts")) {
+    $("#badge-social-accounts").textContent = socialAccountsCache.filter(a => a.active).length;
+  }
+}
+
+async function loadSocialSchedulerView() {
+  try {
+    await ensureSocialMetadata();
+    await loadSocialPosts();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function loadSocialPosts() {
+  const status = $("#socialStatusFilter")?.value || "";
+  const category = $("#socialCategoryFilter")?.value || "";
+  let query = "/api/admin/v1/social/posts?";
+  if (status) query += `status=${encodeURIComponent(status)}&`;
+  if (category) query += `category=${encodeURIComponent(category)}&`;
+
+  try {
+    const data = await api(query);
+    socialPostsCache = data.items || [];
+    const m = data.metrics || {};
+
+    $("#social-metric-scheduled").textContent = m.scheduled ?? 0;
+    $("#social-metric-published").textContent = m.published ?? 0;
+    $("#social-metric-value").textContent = m.value_posts ?? 0;
+    $("#social-metric-pitch").textContent = m.pitch_posts ?? 0;
+    $("#social-metric-failed").textContent = m.failed ?? 0;
+    if ($("#badge-social-scheduled")) $("#badge-social-scheduled").textContent = m.scheduled ?? 0;
+
+    const tbody = $("#socialPostsTableBody");
+    if (!socialPostsCache.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><h3>No social posts yet</h3><p>Compose a post or repurpose a published blog article across all platforms.</p><button class="btn sm primary" onclick="openSocialPostModal()">＋ Compose Post</button></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = socialPostsCache.map(p => {
+      const deliveriesHtml = (p.deliveries && p.deliveries.length)
+        ? p.deliveries.map(d => {
+            const cls = d.status === "published" ? "published" : (d.status === "failed" ? "failed" : "pending");
+            const icon = d.status === "published" ? "✓" : (d.status === "failed" ? "✕" : "•");
+            const titleAttr = d.error_message ? ` title="${escapeHtml(d.error_message)}"` : "";
+            const label = `${icon} ${escapeHtml(d.account_name || d.platform)}`;
+            return d.external_post_url
+              ? `<a href="${escapeHtml(d.external_post_url)}" target="_blank" class="delivery-pill ${cls}"${titleAttr}>${label} ↗</a>`
+              : `<span class="delivery-pill ${cls}"${titleAttr}>${label}</span>`;
+          }).join("")
+        : (p.target_account_ids || []).map(aid => {
+            const acc = socialAccountsCache.find(a => a.id === aid);
+            return `<span class="delivery-pill pending">${escapeHtml(acc ? `${acc.platform}: ${acc.account_name}` : aid)}</span>`;
+          }).join("");
+
+      const timeDisplay = p.published_at
+        ? `Published: ${formatDate(p.published_at)}`
+        : (p.scheduled_at ? `Due: ${formatDate(p.scheduled_at.replace(" ", "T") + "Z")}` : `Drafted: ${formatDate(p.created_at)}`);
+
+      const statusClass = p.status === "published" ? "published" : ((p.status === "failed" || p.status === "partial_failed") ? "archived" : "draft");
+      const canEdit = ["draft", "scheduled", "failed", "partial_failed", "cancelled"].includes(p.status);
+      const canPublish = ["draft", "scheduled"].includes(p.status);
+      const canRetry = ["failed", "partial_failed"].includes(p.status);
+
+      return `
+        <tr>
+          <td style="max-width:300px">
+            ${p.title ? `<strong>${escapeHtml(p.title)}</strong><br>` : ""}
+            <span style="font-size:12px;color:var(--muted)">${escapeHtml((p.body || "").slice(0, 110))}${(p.body || "").length > 110 ? "…" : ""}</span>
+          </td>
+          <td><span class="slug-tag">${escapeHtml(p.category)}</span></td>
+          <td><div class="delivery-list">${deliveriesHtml || '<span class="text-muted">—</span>'}</div></td>
+          <td style="font-size:12px;white-space:nowrap">${timeDisplay}</td>
+          <td><span class="badge ${statusClass}"><span class="badge-dot"></span>${escapeHtml(p.status)}</span></td>
+          <td style="text-align:right">
+            <div class="row-actions" style="justify-content:flex-end">
+              ${canPublish ? `<button class="btn sm success" onclick="publishSocialPostNow('${p.id}')">Publish Now</button>` : ""}
+              ${canRetry ? `<button class="btn sm success" onclick="retrySocialPost('${p.id}')">Retry Failed</button>` : ""}
+              ${canEdit ? `<button class="btn sm" onclick="openSocialPostModal('${p.id}')">Edit</button>` : ""}
+              <button class="btn sm danger" onclick="deleteSocialPost('${p.id}')">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function loadSocialAccountsView() {
+  try {
+    await ensureSocialMetadata();
+    if (["owner", "admin"].includes(currentUser.role)) {
+      socialOAuthAppsCache = await api("/api/admin/v1/social/oauth-apps");
+    }
+
+    const tbody = $("#socialAccountsTableBody");
+    if (!socialAccountsCache.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><h3>No social channels connected yet</h3><p>Connect your first platform below using OAuth 2.0, bot token, or app password.</p></td></tr>';
+    } else {
+      tbody.innerHTML = socialAccountsCache.map(acc => `
+        <tr>
+          <td><strong>${escapeHtml(acc.account_name)}</strong></td>
+          <td><span class="slug-tag">${escapeHtml(acc.platform)}</span></td>
+          <td style="font-size:12px;font-family:var(--mono)">${escapeHtml(acc.external_account_id || "—")}</td>
+          <td><span class="slug-tag">${escapeHtml(acc.auth_mode)}</span></td>
+          <td style="font-size:12px">
+            ${acc.last_error
+              ? `<span style="color:var(--red)" title="${escapeHtml(acc.last_error)}">Error: ${escapeHtml(acc.last_error.slice(0, 40))}…</span>`
+              : (acc.last_verified_at ? `<span style="color:var(--green)">Verified ${formatDate(acc.last_verified_at)}</span>` : "Ready")}
+          </td>
+          <td>${acc.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Paused</span>'}</td>
+          <td style="text-align:right">
+            <div class="row-actions" style="justify-content:flex-end">
+              <button class="btn sm" onclick="toggleSocialAccount('${acc.id}', ${acc.active ? 0 : 1})">${acc.active ? "Pause" : "Activate"}</button>
+              <button class="btn sm" onclick="openSocialAccountModal('${acc.platform}', '${acc.id}')">Edit</button>
+              <button class="btn sm danger" onclick="deleteSocialAccount('${acc.id}')">Remove</button>
+            </div>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    const grid = $("#socialPlatformsGrid");
+    grid.innerHTML = socialPlatformsCatalog.map(p => {
+      const count = socialAccountsCache.filter(a => a.platform === p.id && a.active).length;
+      return `
+        <div class="platform-card">
+          <div class="platform-card-head">
+            <span class="platform-card-name">${escapeHtml(p.name)}</span>
+            ${count > 0
+              ? `<span class="badge published"><span class="badge-dot"></span>${count} Connected</span>`
+              : (p.supportsOAuth
+                ? `<span class="badge ${p.oauth_configured ? 'draft' : 'archived'}">${p.oauth_configured ? 'OAuth Ready' : 'Needs OAuth App'}</span>`
+                : '<span class="badge draft">Token / Key</span>')}
+          </div>
+          <div class="platform-card-meta">
+            Max ${p.maxChars.toLocaleString()} chars · Media: ${escapeHtml(p.supportedMedia.join(", "))}<br>
+            ${escapeHtml(p.notes)}
+          </div>
+          <div class="platform-card-actions">
+            <button class="btn sm primary" onclick="openSocialAccountModal('${p.id}')">＋ Connect</button>
+            ${p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function openSocialPostModal(postId = null) {
+  await ensureSocialMetadata();
+  $("#socialPostForm").reset();
+  $("#spEditId").value = postId || "";
+  $("#spSourceEntryId").value = "";
+
+  // Populate CMS content import dropdown
+  try {
+    const entriesData = await api("/api/admin/v1/entries?status=published&limit=100");
+    const sel = $("#spImportEntrySelect");
+    const selectable = (entriesData.items || []).filter(e => ["blog", "case_study", "service", "landing_page"].includes(e.content_type));
+    sel.innerHTML = '<option value="">— Select a published Blog Post, Case Study, or Service —</option>' +
+      selectable.map(e => `<option value="${e.id}" data-type="${escapeHtml(e.content_type)}">[${escapeHtml(e.content_type)}] ${escapeHtml(e.title)}</option>`).join("");
+  } catch (_) {}
+
+  const existing = postId ? socialPostsCache.find(p => p.id === postId) : null;
+  const selectedIds = new Set(existing?.target_account_ids || []);
+
+  // Render target accounts checklist
+  const listEl = $("#spAccountsList");
+  const activeAccounts = socialAccountsCache.filter(a => a.active);
+  if (!activeAccounts.length) {
+    listEl.innerHTML = '<div class="form-desc">No active social channels connected yet. <a href="javascript:void(0)" style="color:var(--red);font-weight:600" onclick="socialPostDialog.close(); switchView(\'social_accounts\')">Connect channels first →</a></div>';
+  } else {
+    listEl.innerHTML = activeAccounts.map(acc => `
+      <label class="account-check-item">
+        <input type="checkbox" class="sp-account-check" value="${acc.id}" data-platform="${escapeHtml(acc.platform)}" ${selectedIds.has(acc.id) ? "checked" : ""} onchange="updateSocialCharCounter()">
+        <div>
+          <div style="font-weight:700">${escapeHtml(acc.account_name)}</div>
+          <div style="color:var(--muted);font-size:11px">${escapeHtml(acc.platform)}${acc.external_account_id ? ` · ${escapeHtml(acc.external_account_id)}` : ""}</div>
+        </div>
+      </label>
+    `).join("");
+  }
+
+  if (existing) {
+    $("#socialPostModalTitle").textContent = "Edit Social Post";
+    $("#spTitle").value = existing.title || "";
+    $("#spCategory").value = existing.category || "value";
+    $("#spBody").value = existing.body || "";
+    $("#spLinkUrl").value = existing.link_url || "";
+    $("#spMediaType").value = existing.media_type || "none";
+    $("#spMediaUrl").value = existing.media_url || "";
+    $("#spCtaType").value = existing.cta_type || "LEARN_MORE";
+    $("#spOverrideX").value = existing.per_platform?.x?.body || "";
+    $("#spOverrideIG").value = existing.per_platform?.instagram?.body || "";
+    $("#spActionMode").value = existing.status === "scheduled" ? "scheduled" : "draft";
+    if (existing.scheduled_at) {
+      const d = new Date(existing.scheduled_at.replace(" ", "T") + "Z");
+      const localIso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      $("#spScheduledAt").value = localIso;
+    }
+  } else {
+    $("#socialPostModalTitle").textContent = "Compose Social Post";
+    // Default schedule time: 1 hour from now in local time
+    const d = new Date(Date.now() + 60 * 60 * 1000);
+    $("#spScheduledAt").value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+
+  toggleSocialScheduleField();
+  updateSocialCharCounter();
+  socialPostDialog.showModal();
+}
+
+function toggleSocialScheduleField() {
+  const mode = $("#spActionMode").value;
+  $("#spScheduleFieldWrap").style.display = mode === "scheduled" ? "block" : "none";
+  $("#spSaveBtn").textContent = mode === "publish_now" ? "Publish Now" : (mode === "scheduled" ? "Save & Schedule" : "Save Draft");
+}
+
+function updateSocialCharCounter() {
+  const len = ($("#spBody").value || "").length;
+  $("#spCharCounter").textContent = `${len} chars`;
+  const checkedPlatforms = Array.from($$(".sp-account-check:checked")).map(cb => cb.dataset.platform);
+  const warnings = [];
+  if (checkedPlatforms.includes("x") && len > 280 && !$("#spOverrideX").value.trim()) {
+    warnings.push("X limit is 280 chars — add a shorter X override below");
+  }
+  if (checkedPlatforms.includes("bluesky") && len > 300) {
+    warnings.push("Bluesky limit is 300 chars");
+  }
+  if (checkedPlatforms.includes("threads") && len > 500) {
+    warnings.push("Threads limit is 500 chars");
+  }
+  if (checkedPlatforms.includes("instagram") && (!$("#spMediaUrl").value.trim() || $("#spMediaType").value === "none")) {
+    warnings.push("Instagram requires an image or video URL");
+  }
+  if (checkedPlatforms.includes("youtube") && ($("#spMediaType").value !== "video" || !$("#spMediaUrl").value.trim())) {
+    warnings.push("YouTube requires a video URL");
+  }
+  $("#spCharWarnings").innerHTML = warnings.length
+    ? `<span style="color:var(--amber);font-weight:600">⚠ ${escapeHtml(warnings.join(" · "))}</span>`
+    : "";
+}
+
+async function importCmsEntryIntoSocial() {
+  const entryId = $("#spImportEntrySelect").value;
+  if (!entryId) return;
+  try {
+    const res = await api(`/api/admin/v1/entries/${entryId}`);
+    const item = res.item;
+    if (!item) return;
+    $("#spSourceEntryId").value = item.id;
+    $("#spTitle").value = item.title || "";
+    const summary = item.data?.summary || item.seo?.meta_description || "";
+    $("#spBody").value = `${item.title}\n\n${summary}`.trim();
+    $("#spLinkUrl").value = item.seo?.canonical_url || `https://traiinc.com/${item.slug}.html`;
+    if (item.seo?.og_image) {
+      $("#spMediaType").value = "image";
+      $("#spMediaUrl").value = item.seo.og_image;
+    }
+    if (item.content_type === "blog") $("#spCategory").value = "blog_syndication";
+    else if (item.content_type === "case_study") $("#spCategory").value = "case_study";
+    updateSocialCharCounter();
+    showToast("Pre-filled from website content", "info");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function saveSocialPost() {
+  const editId = $("#spEditId").value;
+  const mode = $("#spActionMode").value;
+  const targetIds = Array.from($$(".sp-account-check:checked")).map(cb => cb.value);
+
+  const perPlatform = {};
+  const xText = $("#spOverrideX").value.trim();
+  const igText = $("#spOverrideIG").value.trim();
+  if (xText) perPlatform.x = { body: xText };
+  if (igText) {
+    perPlatform.instagram = { body: igText };
+    perPlatform.threads = { body: igText };
+  }
+
+  let scheduledAtIso = null;
+  if (mode === "scheduled") {
+    const localVal = $("#spScheduledAt").value;
+    if (!localVal) {
+      showToast("Select a scheduled date and time", "error");
+      return;
+    }
+    scheduledAtIso = new Date(localVal).toISOString();
+  }
+
+  const payload = {
+    title: $("#spTitle").value.trim(),
+    category: $("#spCategory").value,
+    body: $("#spBody").value.trim(),
+    link_url: $("#spLinkUrl").value.trim(),
+    media_type: $("#spMediaType").value,
+    media_url: $("#spMediaUrl").value.trim(),
+    cta_type: $("#spCtaType").value,
+    per_platform: perPlatform,
+    target_account_ids: targetIds,
+    source_entry_id: $("#spSourceEntryId").value || null,
+    status: mode === "scheduled" ? "scheduled" : "draft",
+    scheduled_at: scheduledAtIso
+  };
+
+  try {
+    let postId = editId;
+    if (editId) {
+      await api(`/api/admin/v1/social/posts/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
+    } else {
+      const created = await api("/api/admin/v1/social/posts", { method: "POST", body: JSON.stringify(payload) });
+      postId = created.id;
+    }
+
+    if (mode === "publish_now" && postId) {
+      const pubRes = await api(`/api/admin/v1/social/posts/${postId}/publish-now`, { method: "POST", body: JSON.stringify({}) });
+      showToast(`Publish result: ${pubRes.status}`, pubRes.status === "published" ? "success" : "error");
+    } else {
+      showToast(mode === "scheduled" ? "Post scheduled" : "Draft saved", "success");
+    }
+
+    socialPostDialog.close();
+    loadSocialPosts();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function publishSocialPostNow(id) {
+  if (!confirm("Publish this post immediately to all selected platforms?")) return;
+  try {
+    const res = await api(`/api/admin/v1/social/posts/${id}/publish-now`, { method: "POST", body: JSON.stringify({}) });
+    showToast(`Publish finished: ${res.status}`, res.status === "published" ? "success" : "error");
+    loadSocialPosts();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function retrySocialPost(id) {
+  try {
+    const res = await api(`/api/admin/v1/social/posts/${id}/retry`, { method: "POST", body: JSON.stringify({}) });
+    showToast(`Retry result: ${res.status}`, res.status === "published" ? "success" : "error");
+    loadSocialPosts();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function deleteSocialPost(id) {
+  if (!confirm("Delete this scheduled/draft social post?")) return;
+  try {
+    await api(`/api/admin/v1/social/posts/${id}`, { method: "DELETE" });
+    showToast("Social post deleted", "info");
+    loadSocialPosts();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function openSocialAccountModal(defaultPlatform = "linkedin", editId = null) {
+  await ensureSocialMetadata();
+  $("#socialAccountForm").reset();
+  $("#saEditId").value = editId || "";
+
+  const sel = $("#saPlatform");
+  sel.innerHTML = socialPlatformsCatalog.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("");
+  sel.value = defaultPlatform || "linkedin";
+  sel.disabled = Boolean(editId);
+
+  if (editId) {
+    const acc = socialAccountsCache.find(a => a.id === editId);
+    if (acc) {
+      $("#socialAccountModalTitle").textContent = `Edit ${acc.account_name}`;
+      sel.value = acc.platform;
+      $("#saName").value = acc.account_name;
+    }
+  } else {
+    $("#socialAccountModalTitle").textContent = "Connect Social Channel";
+  }
+
+  renderSocialAccountDynamicFields(editId);
+  socialAccountDialog.showModal();
+}
+
+function renderSocialAccountDynamicFields(editId = null) {
+  const platformId = $("#saPlatform").value;
+  const spec = socialPlatformsCatalog.find(p => p.id === platformId);
+  const existing = editId ? socialAccountsCache.find(a => a.id === editId) : null;
+  if (!spec) return;
+
+  $("#saPlatformNotes").textContent = spec.notes || "";
+  if (spec.supportsOAuth && spec.oauth_configured && !editId) {
+    $("#saOAuthBanner").classList.remove("hidden");
+  } else {
+    $("#saOAuthBanner").classList.add("hidden");
+  }
+
+  const configHtml = (spec.configFields || []).map(f => `
+    <div class="form-group">
+      <label class="form-label">${escapeHtml(f.label)}</label>
+      <input class="form-input sa-config-field" data-key="${escapeHtml(f.key)}" value="${escapeHtml(existing?.config?.[f.key] || "")}" placeholder="${escapeHtml(f.placeholder || "")}">
+    </div>
+  `).join("");
+
+  const credHtml = (spec.credentialFields || []).map(f => `
+    <div class="form-group">
+      <label class="form-label">${escapeHtml(f.label)} ${f.required && !existing ? '<span style="color:var(--red)">*</span>' : ""}</label>
+      <input class="form-input sa-cred-field" type="${f.secret ? "password" : "text"}" data-key="${escapeHtml(f.key)}" placeholder="${existing ? "Leave blank to keep existing encrypted token" : ""}">
+    </div>
+  `).join("");
+
+  $("#saDynamicFields").innerHTML = configHtml + credHtml;
+}
+
+async function saveSocialAccount() {
+  const editId = $("#saEditId").value;
+  const platform = $("#saPlatform").value;
+  const account_name = $("#saName").value.trim();
+
+  const config = {};
+  $$(".sa-config-field").forEach(el => {
+    if (el.value.trim()) config[el.dataset.key] = el.value.trim();
+  });
+
+  const credentials = {};
+  $$(".sa-cred-field").forEach(el => {
+    if (el.value.trim()) credentials[el.dataset.key] = el.value.trim();
+  });
+
+  try {
+    if (editId) {
+      const payload = { account_name, config };
+      if (Object.keys(credentials).length > 0) payload.credentials = credentials;
+      await api(`/api/admin/v1/social/accounts/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
+      showToast("Channel updated", "success");
+    } else {
+      await api("/api/admin/v1/social/accounts", {
+        method: "POST",
+        body: JSON.stringify({ platform, account_name, config, credentials })
+      });
+      showToast("Channel connected with encrypted credentials", "success");
+    }
+    socialAccountDialog.close();
+    loadSocialAccountsView();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function toggleSocialAccount(id, active) {
+  try {
+    await api(`/api/admin/v1/social/accounts/${id}`, { method: "PATCH", body: JSON.stringify({ active }) });
+    showToast("Channel status updated", "success");
+    loadSocialAccountsView();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function deleteSocialAccount(id) {
+  if (!confirm("Remove this connected social channel?")) return;
+  try {
+    await api(`/api/admin/v1/social/accounts/${id}`, { method: "DELETE" });
+    showToast("Channel removed", "info");
+    loadSocialAccountsView();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function openOAuthAppModal(platformId) {
+  const spec = socialPlatformsCatalog.find(p => p.id === platformId);
+  $("#oauthAppForm").reset();
+  $("#oaPlatform").value = platformId;
+  $("#oauthAppModalTitle").textContent = `${spec?.name || platformId} — OAuth 2.0 App Setup`;
+  try {
+    socialOAuthAppsCache = await api("/api/admin/v1/social/oauth-apps");
+    $("#oaRedirectUri").value = socialOAuthAppsCache.redirect_uri || `${API_BASE}/api/admin/v1/social/oauth/callback`;
+    const existing = socialOAuthAppsCache.apps?.[platformId];
+    if (existing) {
+      $("#oaClientId").value = existing.client_id || "";
+      $("#oaClientSecret").placeholder = existing.has_secret ? "Secret already saved (enter new secret to rotate)" : "Paste Client Secret";
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+  oauthAppDialog.showModal();
+}
+
+async function saveOAuthAppConfig() {
+  const platform = $("#oaPlatform").value;
+  const client_id = $("#oaClientId").value.trim();
+  const client_secret = $("#oaClientSecret").value.trim();
+  try {
+    await api("/api/admin/v1/social/oauth-apps", {
+      method: "PATCH",
+      body: JSON.stringify({ platform, client_id, client_secret })
+    });
+    showToast("OAuth App credentials saved encrypted", "success");
+    oauthAppDialog.close();
+    loadSocialAccountsView();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function startPlatformOAuth() {
+  const platform = $("#saPlatform").value;
+  const account_name = $("#saName").value.trim();
+  const config = {};
+  $$(".sa-config-field").forEach(el => {
+    if (el.value.trim()) config[el.dataset.key] = el.value.trim();
+  });
+
+  try {
+    const res = await api("/api/admin/v1/social/oauth/start", {
+      method: "POST",
+      body: JSON.stringify({ platform, account_name, config })
+    });
+    if (res.authorize_url) {
+      window.open(res.authorize_url, "trai_oauth", "width=640,height=720");
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+window.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "trai_social_oauth") {
+    showToast(event.data.message || "OAuth finished", event.data.success ? "success" : "error");
+    if (event.data.success) {
+      if (socialAccountDialog.open) socialAccountDialog.close();
+      if (currentView === "social_accounts") loadSocialAccountsView();
+    }
+  }
+});
+
+["spBody", "spOverrideX", "spMediaUrl", "spMediaType"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("input", updateSocialCharCounter);
+});
+
+// ---------------------------------------------------------------------------
 // Event Listeners & Bootstrapping
 // ---------------------------------------------------------------------------
 $$(".nav a").forEach(a => {
@@ -2705,6 +3678,8 @@ $("#contentSearchInput").addEventListener("input", () => {
 
 $("#globalRefreshBtn").addEventListener("click", () => {
   if (currentView === "overview") loadOverview();
+  else if (currentView === "social_scheduler") loadSocialSchedulerView();
+  else if (currentView === "social_accounts") loadSocialAccountsView();
   else if (currentView === "redirects") loadRedirects();
   else if (currentView === "media") loadMedia();
   else if (currentView === "members") loadMembers();

@@ -25,5 +25,10 @@
   ],
   "vars": {
     "ADMIN_ORIGIN": "https://admin.traiinc.com"
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
   }
 }

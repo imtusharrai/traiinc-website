@@ -1,3 +1,5 @@
+import { handleSocialAdminApi, runSocialCron } from "./social/scheduler.js";
+
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const ROLES = { owner: 5, admin: 4, editor: 3, seo_manager: 2, viewer: 1 };
 const VALID_CONTENT_TYPES = new Set([
@@ -537,6 +539,14 @@ async function adminApi(request, env, ctx, member) {
     const membersCount = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_members WHERE active = 1").first();
     const redirectsCount = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_redirects WHERE active = 1").first();
     const mediaCount = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_media_assets").first();
+    let socialScheduledCount = 0;
+    let socialAccountsCount = 0;
+    try {
+      const sPosts = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_social_posts WHERE status = 'scheduled'").first();
+      const sAccs = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_social_accounts WHERE active = 1").first();
+      socialScheduledCount = sPosts?.count || 0;
+      socialAccountsCount = sAccs?.count || 0;
+    } catch (_) {}
 
     const byTypeCounts = await env.DB.prepare(
       "SELECT content_type, COUNT(*) AS count FROM cms_entries GROUP BY content_type"
@@ -555,9 +565,16 @@ async function adminApi(request, env, ctx, member) {
         members: membersCount?.count || 0,
         redirects: redirectsCount?.count || 0,
         media: mediaCount?.count || 0,
+        social_scheduled: socialScheduledCount,
+        social_accounts: socialAccountsCount,
         by_type: byType
       }
     });
+  }
+
+  // 2B. Social Media Scheduler & Connected Platforms
+  if (resource === "social") {
+    return await handleSocialAdminApi(request, env, ctx, member, audit);
   }
 
   // 3. Content Entries (CRUD + Workflow)
@@ -1217,5 +1234,9 @@ export default {
       headers.set(key, value);
     }
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runSocialCron(env, ctx));
   }
 };
