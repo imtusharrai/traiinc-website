@@ -24,8 +24,6 @@
     }
   ],
   "vars": {
-    "ADMIN_ORIGIN": "https://admin.traiinc.com",
-    "CF_ACCESS_TEAM_DOMAIN": "traiinc.cloudflareaccess.com"
+    "ADMIN_ORIGIN": "https://admin.traiinc.com"
   }
-  // Worker Secret: CF_ACCESS_AUD (set via `wrangler secret put CF_ACCESS_AUD` or CI secret; do not commit)
 }

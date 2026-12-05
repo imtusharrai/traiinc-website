@@ -637,6 +637,97 @@ dialog::backdrop {
 .text-muted { color: var(--muted); }
 .flex-between { display: flex; align-items: center; justify-content: space-between; }
 
+/* Auth Gate / Login Screen */
+.auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at top right, #fef2f2 0%, var(--bg) 52%);
+}
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 36px 32px;
+  box-shadow: 0 20px 40px -15px rgba(17, 24, 39, 0.08);
+}
+.auth-brand {
+  margin-bottom: 24px;
+}
+.auth-title {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  margin-bottom: 6px;
+}
+.auth-subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+.auth-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-wrap .form-input {
+  padding-right: 64px;
+}
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.password-toggle:hover {
+  color: var(--ink);
+  background: var(--bg);
+}
+.auth-submit {
+  width: 100%;
+  justify-content: center;
+  padding: 11px 16px;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.auth-footnote {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.operator-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.operator-actions .btn {
+  flex: 1;
+  justify-content: center;
+}
+
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
   .side {
@@ -659,7 +750,46 @@ dialog::backdrop {
 </style>
 </head>
 <body>
-<div class="shell">
+<!-- Session Checking State -->
+<div id="authLoading" class="auth-screen">
+  <div class="auth-card" style="text-align:center;padding:40px 32px">
+    <div class="brand-name" style="font-size:20px">TRAI<span>•</span>INC</div>
+    <div class="brand-tag" style="margin-bottom:18px">CMS CONTROL CENTER</div>
+    <div style="font-size:13px;color:var(--muted)">Verifying active session…</div>
+  </div>
+</div>
+
+<!-- Email & Password Sign-In Screen -->
+<div id="authScreen" class="auth-screen hidden">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="brand-name" style="font-size:20px">TRAI<span>•</span>INC</div>
+      <div class="brand-tag">CMS CONTROL CENTER</div>
+    </div>
+    <h1 class="auth-title">Sign in to CMS Admin</h1>
+    <p class="auth-subtitle">Restricted to authorized team members. Enter your email and password.</p>
+    <div id="loginError" class="auth-error hidden" role="alert"></div>
+    <form id="loginForm" onsubmit="event.preventDefault(); handleLoginSubmit();">
+      <div class="form-group">
+        <label class="form-label" for="loginEmail">Email Address</label>
+        <input class="form-input" type="email" id="loginEmail" required autocomplete="email" placeholder="you@traiinc.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="loginPassword">Password</label>
+        <div class="password-wrap">
+          <input class="form-input" type="password" id="loginPassword" required autocomplete="current-password" placeholder="Enter your password">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="Toggle password visibility">Show</button>
+        </div>
+      </div>
+      <button type="submit" class="btn primary auth-submit" id="loginSubmitBtn">Sign In</button>
+    </form>
+    <div class="auth-footnote">
+      Protected by password authentication and role-based access control.
+    </div>
+  </div>
+</div>
+
+<div class="shell hidden" id="appShell">
   <!-- Sidebar -->
   <aside class="side" id="sidebar">
     <div class="brand">
@@ -696,6 +826,10 @@ dialog::backdrop {
     <div class="operator-card">
       <div class="operator-email" id="userEmail">Connecting…</div>
       <span class="operator-role" id="userRole">Viewer</span>
+      <div class="operator-actions">
+        <button type="button" class="btn sm" onclick="openChangePasswordModal()">Password</button>
+        <button type="button" class="btn sm" onclick="logoutUser()">Sign Out</button>
+      </div>
     </div>
   </aside>
 
@@ -904,7 +1038,7 @@ dialog::backdrop {
         <div class="view-header">
           <div>
             <h1 class="view-title">Team & Access Control</h1>
-            <div class="view-desc">Zero Trust operator membership and role-based permissions.</div>
+            <div class="view-desc">Authorized CMS operators, password credentials, and role-based permissions.</div>
           </div>
           <div class="view-actions">
             <button class="btn primary" id="addMemberBtn" onclick="openMemberModal()">＋ Add Member</button>
@@ -1327,11 +1461,12 @@ dialog::backdrop {
     <button type="button" class="modal-close" onclick="memberDialog.close()" aria-label="Close dialog">✕</button>
   </div>
   <form id="memberForm" onsubmit="event.preventDefault(); saveMember();">
+    <input type="hidden" id="memberEditMode" value="create">
     <div class="modal-body">
       <div class="form-group">
         <label class="form-label" for="memberEmail">Operator Email <span style="color:var(--red)">*</span></label>
-        <input class="form-input" type="email" id="memberEmail" required placeholder="colleague@example.com">
-        <div class="form-desc">Must match the identity configured in Cloudflare Zero Trust Access.</div>
+        <input class="form-input" type="email" id="memberEmail" required placeholder="colleague@traiinc.com">
+        <div class="form-desc">Only active team members registered here with a password can sign in.</div>
       </div>
       <div class="form-group">
         <label class="form-label" for="memberRole">Role</label>
@@ -1341,6 +1476,14 @@ dialog::backdrop {
           <option value="admin">Admin (Publish/archive content, view audit, manage settings)</option>
           <option value="viewer">Viewer (Read-only)</option>
         </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="memberPassword">Password <span id="memberPasswordReq" style="color:var(--red)">*</span></label>
+        <div class="password-wrap">
+          <input class="form-input" type="password" id="memberPassword" minlength="10" autocomplete="new-password" placeholder="Minimum 10 characters (letters + number/symbol)">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('memberPassword', this)">Show</button>
+        </div>
+        <div class="form-desc" id="memberPasswordDesc">Required for new members. Must be at least 10 characters with letters and a number or symbol.</div>
       </div>
       <div class="form-group">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
@@ -1355,6 +1498,46 @@ dialog::backdrop {
   </form>
 </dialog>
 
+<!-- ========================================================================= -->
+<!-- DIALOG: CHANGE PASSWORD MODAL                                            -->
+<!-- ========================================================================= -->
+<dialog id="changePasswordDialog" aria-labelledby="changePasswordModalTitle">
+  <div class="modal-header">
+    <h2 class="modal-title" id="changePasswordModalTitle">Change Your Password</h2>
+    <button type="button" class="modal-close" onclick="changePasswordDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="changePasswordForm" onsubmit="event.preventDefault(); saveNewPassword();">
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label" for="currentPasswordInput">Current Password <span style="color:var(--red)">*</span></label>
+        <div class="password-wrap">
+          <input class="form-input" type="password" id="currentPasswordInput" required autocomplete="current-password">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('currentPasswordInput', this)">Show</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="newPasswordInput">New Password <span style="color:var(--red)">*</span></label>
+        <div class="password-wrap">
+          <input class="form-input" type="password" id="newPasswordInput" required minlength="10" autocomplete="new-password" placeholder="At least 10 characters">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('newPasswordInput', this)">Show</button>
+        </div>
+        <div class="form-desc">Use at least 10 characters including letters and a number or symbol.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="confirmPasswordInput">Confirm New Password <span style="color:var(--red)">*</span></label>
+        <div class="password-wrap">
+          <input class="form-input" type="password" id="confirmPasswordInput" required minlength="10" autocomplete="new-password">
+          <button type="button" class="password-toggle" onclick="togglePasswordVisibility('confirmPasswordInput', this)">Show</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="changePasswordDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Update Password</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Toasts container -->
 <div id="toastContainer" aria-live="polite"></div>
 
@@ -1362,7 +1545,7 @@ dialog::backdrop {
 <!-- JAVASCRIPT APPLICATION LOGIC                                             -->
 <!-- ========================================================================= -->
 <script>
-const API_BASE = window.CMS_API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:8787' : 'https://api.traiinc.com');
+const API_BASE = window.CMS_API_BASE || ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? `http://${window.location.hostname}:8787` : 'https://api.traiinc.com');
 
 // Current session state
 let currentUser = { email: "", role: "viewer" };
@@ -1394,8 +1577,39 @@ const previewDialog = document.getElementById("previewDialog");
 const redirectDialog = document.getElementById("redirectDialog");
 const mediaDialog = document.getElementById("mediaDialog");
 const memberDialog = document.getElementById("memberDialog");
+const changePasswordDialog = document.getElementById("changePasswordDialog");
 
-[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog].forEach(setupDialogLightDismiss);
+[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog].forEach(setupDialogLightDismiss);
+
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const showing = input.type === "text";
+  input.type = showing ? "password" : "text";
+  if (btn) btn.textContent = showing ? "Show" : "Hide";
+}
+
+function showAuthScreen(errorMsg = "") {
+  $("#authLoading").classList.add("hidden");
+  $("#appShell").classList.add("hidden");
+  $("#authScreen").classList.remove("hidden");
+  const errBox = $("#loginError");
+  if (errorMsg) {
+    errBox.textContent = errorMsg;
+    errBox.classList.remove("hidden");
+  } else {
+    errBox.textContent = "";
+    errBox.classList.add("hidden");
+  }
+  const emailEl = $("#loginEmail");
+  if (emailEl && !emailEl.value) emailEl.focus();
+}
+
+function showAppShell() {
+  $("#authLoading").classList.add("hidden");
+  $("#authScreen").classList.add("hidden");
+  $("#appShell").classList.remove("hidden");
+}
 
 // Toast Notification
 function showToast(message, type = "info") {
@@ -1426,6 +1640,12 @@ async function api(path, options = {}) {
   });
 
   const body = await response.json().catch(() => ({}));
+
+  if (response.status === 401 && !options.skipAuthRedirect) {
+    currentUser = { email: "", role: "viewer" };
+    showAuthScreen(body.error || "Please sign in to continue.");
+    throw new Error(body.error || "Authentication required");
+  }
 
   if (!response.ok) {
     throw new Error(body.error || `Request failed (${response.status})`);
@@ -1522,27 +1742,103 @@ function switchView(viewName) {
 // ---------------------------------------------------------------------------
 // 1. Session & Auth Loading
 // ---------------------------------------------------------------------------
+function applySessionUser(member) {
+  currentUser = member || { email: "Operator", role: "viewer" };
+  $("#userEmail").textContent = currentUser.email;
+  $("#userRole").textContent = currentUser.role;
+  $("#userRole").className = `operator-role ${currentUser.role}`;
+
+  $("#connDot").style.background = "#10b981";
+  $("#connText").textContent = "Protected · " + currentUser.role;
+
+  // RBAC UI adjustments
+  const isOwner = currentUser.role === "owner";
+  if ($("#addMemberBtn")) {
+    if (isOwner) $("#addMemberBtn").classList.remove("hidden");
+    else $("#addMemberBtn").classList.add("hidden");
+  }
+}
+
 async function initSession() {
   try {
-    const data = await api("/api/admin/v1/me");
-    currentUser = data.member || { email: "Operator", role: "viewer" };
-    $("#userEmail").textContent = currentUser.email;
-    $("#userRole").textContent = currentUser.role;
-    $("#userRole").className = `operator-role ${currentUser.role}`;
-
-    $("#connDot").style.background = "#10b981";
-    $("#connText").textContent = "Protected · " + currentUser.role;
-
-    // RBAC UI adjustments
-    const isOwnerOrAdmin = ["owner", "admin"].includes(currentUser.role);
-    if (!isOwnerOrAdmin) {
-      if ($("#addMemberBtn")) $("#addMemberBtn").classList.add("hidden");
-    }
+    const data = await api("/api/admin/v1/me", { skipAuthRedirect: true });
+    applySessionUser(data.member);
+    showAppShell();
+    return true;
   } catch (err) {
     $("#connDot").style.background = "#ef4444";
-    $("#connText").textContent = "Disconnected";
+    $("#connText").textContent = "Signed out";
     $("#userEmail").textContent = "Authentication required";
-    console.error("Auth session check failed:", err);
+    showAuthScreen();
+    return false;
+  }
+}
+
+async function handleLoginSubmit() {
+  const email = $("#loginEmail").value.trim().toLowerCase();
+  const password = $("#loginPassword").value;
+  const btn = $("#loginSubmitBtn");
+  const errBox = $("#loginError");
+
+  errBox.classList.add("hidden");
+  btn.disabled = true;
+  btn.textContent = "Signing in…";
+
+  try {
+    const data = await api("/api/admin/v1/auth/login", {
+      method: "POST",
+      skipAuthRedirect: true,
+      body: JSON.stringify({ email, password })
+    });
+    $("#loginPassword").value = "";
+    applySessionUser(data.member);
+    showAppShell();
+    showToast("Signed in successfully", "success");
+    switchView("overview");
+  } catch (err) {
+    errBox.textContent = err.message || "Invalid email or password";
+    errBox.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sign In";
+  }
+}
+
+async function logoutUser() {
+  try {
+    await api("/api/admin/v1/auth/logout", { method: "POST", skipAuthRedirect: true });
+  } catch (_) {}
+  currentUser = { email: "", role: "viewer" };
+  $("#loginForm").reset();
+  showAuthScreen();
+  showToast("Signed out", "info");
+}
+
+function openChangePasswordModal() {
+  $("#changePasswordForm").reset();
+  changePasswordDialog.showModal();
+}
+
+async function saveNewPassword() {
+  const current_password = $("#currentPasswordInput").value;
+  const new_password = $("#newPasswordInput").value;
+  const confirm_password = $("#confirmPasswordInput").value;
+
+  if (new_password !== confirm_password) {
+    showToast("New passwords do not match", "error");
+    return;
+  }
+
+  try {
+    await api("/api/admin/v1/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password })
+    });
+    changePasswordDialog.close();
+    $("#changePasswordForm").reset();
+    showToast("Password updated successfully", "success");
+  } catch (err) {
+    showToast(err.message, "error");
   }
 }
 
@@ -1561,6 +1857,38 @@ async function loadOverview() {
     $("#metric-published").textContent = m.published ?? 0;
     $("#metric-drafts").textContent = m.drafts ?? 0;
     $("#metric-redirects").textContent = m.redirects ?? 0;
+
+    // Immediately hydrate all sidebar navigation badges
+    if (m.by_type) {
+      if ($("#badge-pages")) $("#badge-pages").textContent = m.by_type.page ?? 0;
+      if ($("#badge-services")) $("#badge-services").textContent = m.by_type.service ?? 0;
+      if ($("#badge-blog")) $("#badge-blog").textContent = m.by_type.blog ?? 0;
+      if ($("#badge-case_study")) $("#badge-case_study").textContent = m.by_type.case_study ?? 0;
+      if ($("#badge-landing_page")) $("#badge-landing_page").textContent = m.by_type.landing_page ?? 0;
+      if ($("#badge-navigation")) $("#badge-navigation").textContent = m.by_type.navigation ?? 0;
+      if ($("#badge-footer")) $("#badge-footer").textContent = m.by_type.footer ?? 0;
+    } else {
+      // Parallel badge count hydration across all content types
+      const types = [
+        { type: "page", badge: "badge-pages" },
+        { type: "service", badge: "badge-services" },
+        { type: "blog", badge: "badge-blog" },
+        { type: "case_study", badge: "badge-case_study" },
+        { type: "landing_page", badge: "badge-landing_page" },
+        { type: "navigation", badge: "badge-navigation" },
+        { type: "footer", badge: "badge-footer" }
+      ];
+      types.forEach(async ({ type, badge }) => {
+        try {
+          const res = await api(`/api/admin/v1/entries?type=${type}&limit=1`);
+          const el = $(`#${badge}`);
+          if (el) el.textContent = res.total ?? (res.items?.length || 0);
+        } catch (_) {}
+      });
+    }
+    if ($("#badge-redirects")) $("#badge-redirects").textContent = m.redirects ?? 0;
+    if ($("#badge-media")) $("#badge-media").textContent = m.media ?? 0;
+    if ($("#badge-members")) $("#badge-members").textContent = m.members ?? 0;
 
     const items = entriesRes.items || [];
     const tbody = $("#overviewRecentTable");
@@ -2198,9 +2526,10 @@ async function loadMembers() {
         <td style="text-align:right">
           ${currentUser.role === 'owner' && m.role !== 'owner' ? `
             <div class="row-actions" style="justify-content:flex-end">
+              <button class="btn sm" onclick="openMemberModal('${encodeURIComponent(m.email)}', '${escapeHtml(m.role)}', ${m.active ? 1 : 0})">Edit / Password</button>
               <button class="btn sm" onclick="toggleMemberActive('${encodeURIComponent(m.email)}', ${m.active ? 0 : 1})">${m.active ? 'Deactivate' : 'Activate'}</button>
             </div>
-          ` : ""}
+          ` : (currentUser.email === m.email ? `<button class="btn sm" onclick="openChangePasswordModal()">Change Password</button>` : "")}
         </td>
       </tr>
     `).join("");
@@ -2209,23 +2538,54 @@ async function loadMembers() {
   }
 }
 
-function openMemberModal() {
+function openMemberModal(encodedEmail = null, existingRole = "editor", existingActive = 1) {
   $("#memberForm").reset();
-  $("#memberActive").checked = true;
+  if (encodedEmail) {
+    const email = decodeURIComponent(encodedEmail);
+    $("#memberModalTitle").textContent = "Edit Operator & Password";
+    $("#memberEditMode").value = "edit";
+    $("#memberEmail").value = email;
+    $("#memberEmail").readOnly = true;
+    $("#memberRole").value = existingRole || "editor";
+    $("#memberActive").checked = !!existingActive;
+    $("#memberPassword").required = false;
+    $("#memberPasswordReq").classList.add("hidden");
+    $("#memberPasswordDesc").textContent = "Leave blank to keep existing password, or enter a new password (10+ chars) to reset.";
+  } else {
+    $("#memberModalTitle").textContent = "Add Operator Member";
+    $("#memberEditMode").value = "create";
+    $("#memberEmail").readOnly = false;
+    $("#memberActive").checked = true;
+    $("#memberPassword").required = true;
+    $("#memberPasswordReq").classList.remove("hidden");
+    $("#memberPasswordDesc").textContent = "Required for new members. Must be at least 10 characters with letters and a number or symbol.";
+  }
   memberDialog.showModal();
 }
 
 async function saveMember() {
+  const mode = $("#memberEditMode").value;
   const email = $("#memberEmail").value.trim().toLowerCase();
   const role = $("#memberRole").value;
   const active = $("#memberActive").checked ? 1 : 0;
+  const password = $("#memberPassword").value;
+
+  const payload = { email, role, active };
+  if (password) payload.password = password;
 
   try {
-    await api("/api/admin/v1/members", {
-      method: "POST",
-      body: JSON.stringify({ email, role, active })
-    });
-    showToast("Team member updated", "success");
+    if (mode === "edit") {
+      await api(`/api/admin/v1/members/${encodeURIComponent(email)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload)
+      });
+    } else {
+      await api("/api/admin/v1/members", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+    }
+    showToast("Team member saved", "success");
     memberDialog.close();
     loadMembers();
   } catch (err) {
@@ -2367,8 +2727,10 @@ $("#menuToggle").addEventListener("click", () => {
 });
 
 // Initialize on page load
-initSession().then(() => {
-  loadOverview();
+initSession().then((authenticated) => {
+  if (authenticated) {
+    loadOverview();
+  }
 });
 </script>
 </body>

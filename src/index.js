@@ -1,21 +1,227 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
-
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const ROLES = { owner: 5, admin: 4, editor: 3, seo_manager: 2, viewer: 1 };
 const VALID_CONTENT_TYPES = new Set([
   "page", "service", "blog", "case_study", "landing_page", "navigation", "footer"
 ]);
 const MAX_PAYLOAD_BYTES = 1048576; // 1 MB limit
+const SESSION_COOKIE_NAME = "cms_session";
+const SESSION_TTL_SECONDS = 86400; // 24 hours
+const PBKDF2_ITERATIONS = 100000;
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCK_MINUTES = 15;
+const DUMMY_PASSWORD_HASH = "pbkdf2_sha256$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
-let _cachedJWKS = null;
-let _cachedDomain = null;
-
-function getJWKS(domain) {
-  if (!_cachedJWKS || _cachedDomain !== domain) {
-    _cachedDomain = domain;
-    _cachedJWKS = createRemoteJWKSet(new URL(`https://${domain}/cdn-cgi/access/certs`));
+function bytesToBase64(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
   }
-  return _cachedJWKS;
+  return btoa(bin);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function bytesToBase64Url(bytes) {
+  return bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function bytesToHex(bytes) {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+function constantTimeEqual(a, b) {
+  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+async function sha256Hex(value) {
+  const encoded = new TextEncoder().encode(String(value || ""));
+  const digest = await crypto.subtle.digest("SHA-256", encoded);
+  return bytesToHex(new Uint8Array(digest));
+}
+
+function validatePasswordStrength(password) {
+  if (typeof password !== "string") {
+    return { valid: false, error: "Password must be a string" };
+  }
+  if (password.length < 10) {
+    return { valid: false, error: "Password must be at least 10 characters long" };
+  }
+  if (password.length > 128) {
+    return { valid: false, error: "Password must be 128 characters or fewer" };
+  }
+  if (!/[A-Za-z]/.test(password) || !/[0-9!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~`]/.test(password)) {
+    return { valid: false, error: "Password must include at least one letter and one number or symbol" };
+  }
+  return { valid: true };
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    keyMaterial,
+    256
+  );
+  return `pbkdf2_sha256$${PBKDF2_ITERATIONS}$${bytesToBase64(salt)}$${bytesToBase64(new Uint8Array(derivedBits))}`;
+}
+
+async function verifyPassword(password, storedHash) {
+  if (typeof password !== "string" || password.length === 0 || password.length > 256) {
+    return false;
+  }
+  if (typeof storedHash !== "string") return false;
+  const parts = storedHash.split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2_sha256") return false;
+
+  const iterations = parseInt(parts[1], 10);
+  if (!Number.isFinite(iterations) || iterations < 10000 || iterations > 100000) return false;
+
+  let salt;
+  let expectedBytes;
+  try {
+    salt = base64ToBytes(parts[2]);
+    expectedBytes = base64ToBytes(parts[3]);
+  } catch {
+    return false;
+  }
+
+  if (salt.length === 0 || expectedBytes.length === 0) return false;
+
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const derivedBits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    keyMaterial,
+    expectedBytes.length * 8
+  );
+  return constantTimeEqual(new Uint8Array(derivedBits), expectedBytes);
+}
+
+function parseCookies(cookieHeader) {
+  const cookies = {};
+  if (!cookieHeader) return cookies;
+  const pairs = String(cookieHeader).split(";");
+  for (const pair of pairs) {
+    const idx = pair.indexOf("=");
+    if (idx === -1) continue;
+    const key = pair.slice(0, idx).trim();
+    const rawVal = pair.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      cookies[key] = decodeURIComponent(rawVal);
+    } catch {
+      cookies[key] = rawVal;
+    }
+  }
+  return cookies;
+}
+
+function isLocalRequest(request) {
+  const url = new URL(request.url);
+  const hostHeader = (request.headers.get("host") || "").split(":")[0].toLowerCase();
+  const clientIp = (request.headers.get("cf-connecting-ip") || "").trim();
+  const isLoopbackIp = clientIp === "127.0.0.1" || clientIp === "::1" || clientIp === "::ffff:127.0.0.1";
+  const isLoopbackHost = url.hostname === "localhost" || url.hostname === "127.0.0.1" || hostHeader === "localhost" || hostHeader === "127.0.0.1";
+  return isLoopbackHost || (url.protocol === "http:" && isLoopbackIp);
+}
+
+function buildSessionCookie(request, token, maxAgeSeconds = SESSION_TTL_SECONDS) {
+  const url = new URL(request.url);
+  const encoded = encodeURIComponent(token || "");
+  if (isLocalRequest(request)) {
+    return `${SESSION_COOKIE_NAME}=${encoded}; Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; SameSite=Lax`;
+  }
+  const domainPart = (url.hostname === "traiinc.com" || url.hostname.endsWith(".traiinc.com"))
+    ? " Domain=.traiinc.com;"
+    : "";
+  return `${SESSION_COOKIE_NAME}=${encoded};${domainPart} Path=/; Max-Age=${maxAgeSeconds}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function toSqliteUtc(dateMs) {
+  return new Date(dateMs).toISOString().slice(0, 19).replace("T", " ");
+}
+
+function parseSqliteUtc(ts) {
+  if (!ts) return null;
+  const normalized = String(ts).includes("T") ? String(ts) : `${String(ts).replace(" ", "T")}Z`;
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+async function isLoginRateLimited(env, keys) {
+  for (const key of keys) {
+    const row = await env.DB.prepare(
+      "SELECT locked_until FROM cms_login_attempts WHERE attempt_key = ?"
+    ).bind(key).first();
+    if (row && row.locked_until) {
+      const lockedUntilDate = parseSqliteUtc(row.locked_until);
+      if (lockedUntilDate && lockedUntilDate.getTime() > Date.now()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function recordFailedLoginAttempt(env, key) {
+  const windowCutoffMs = Date.now() - LOGIN_LOCK_MINUTES * 60 * 1000;
+  const row = await env.DB.prepare(
+    "SELECT fail_count, first_failed_at FROM cms_login_attempts WHERE attempt_key = ?"
+  ).bind(key).first();
+
+  let failCount = 1;
+  let firstFailedAt = toSqliteUtc(Date.now());
+  if (row && row.first_failed_at) {
+    const firstDate = parseSqliteUtc(row.first_failed_at);
+    if (firstDate && firstDate.getTime() > windowCutoffMs) {
+      failCount = (row.fail_count || 0) + 1;
+      firstFailedAt = row.first_failed_at;
+    }
+  }
+
+  const lockedUntil = failCount >= MAX_LOGIN_ATTEMPTS
+    ? toSqliteUtc(Date.now() + LOGIN_LOCK_MINUTES * 60 * 1000)
+    : null;
+
+  await env.DB.prepare(
+    "INSERT INTO cms_login_attempts (attempt_key, fail_count, first_failed_at, locked_until) VALUES (?, ?, ?, ?) ON CONFLICT(attempt_key) DO UPDATE SET fail_count = excluded.fail_count, first_failed_at = excluded.first_failed_at, locked_until = excluded.locked_until"
+  ).bind(key, failCount, firstFailedAt, lockedUntil).run();
+}
+
+async function clearLoginAttempts(env, keys) {
+  for (const key of keys) {
+    await env.DB.prepare("DELETE FROM cms_login_attempts WHERE attempt_key = ?").bind(key).run();
+  }
 }
 
 function json(data, status = 200, headers = {}) {
@@ -60,65 +266,125 @@ async function requireMember(request, env, minimumRole = "viewer") {
     return { member };
   }
 
-  const clientIp = request.headers.get("cf-connecting-ip") || "";
-  const reqOrigin = request.headers.get("origin") || "";
-  const isLocalDev = clientIp === "127.0.0.1" || reqOrigin.startsWith("http://localhost:") || reqOrigin.startsWith("http://127.0.0.1:");
-  if (isLocalDev && (!env.CF_ACCESS_AUD || !request.headers.get("Cf-Access-Jwt-Assertion"))) {
-    try {
-      const localMember = await env.DB.prepare(
-        "SELECT email, role, active FROM cms_members WHERE active = 1 ORDER BY CASE role WHEN 'owner' THEN 1 WHEN 'admin' THEN 2 WHEN 'editor' THEN 3 ELSE 4 END ASC LIMIT 1"
-      ).first();
-      if (localMember) {
-        const userLevel = ROLES[localMember.role] || 0;
-        const requiredLevel = ROLES[minimumRole] || 99;
-        if (userLevel < requiredLevel) {
-          return { error: `Forbidden: role '${localMember.role}' does not meet required role '${minimumRole}'`, status: 403 };
-        }
-        return { member: localMember };
-      }
-    } catch (dbErr) {
-      console.error("Local member auth lookup error:", dbErr.message);
-    }
+  const cookies = parseCookies(request.headers.get("cookie") || "");
+  const rawToken = cookies[SESSION_COOKIE_NAME];
+  if (!rawToken) {
+    return { error: "Authentication required", status: 401 };
   }
 
-  if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
-    console.error("CMS configuration error: CF_ACCESS_TEAM_DOMAIN or CF_ACCESS_AUD is not set");
-    return { error: "CMS authentication is not configured", status: 503 };
-  }
-  const token = request.headers.get("Cf-Access-Jwt-Assertion");
-  if (!token) return { error: "Missing Cloudflare Access assertion header", status: 401 };
+  const tokenHash = await sha256Hex(rawToken);
+  const row = await env.DB.prepare(
+    "SELECT s.id AS session_id, s.expires_at, m.email, m.role, m.active FROM cms_sessions s JOIN cms_members m ON m.email = s.email WHERE s.token_hash = ? LIMIT 1"
+  ).bind(tokenHash).first();
 
-  const domain = env.CF_ACCESS_TEAM_DOMAIN.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  let email;
-  try {
-    const jwks = getJWKS(domain);
-    const { payload } = await jwtVerify(token, jwks, {
-      audience: env.CF_ACCESS_AUD,
-      issuer: `https://${domain}`
-    });
-    email = String(payload.email || "").toLowerCase().trim();
-  } catch (jwtErr) {
-    console.warn("Cloudflare Access JWT verification failed:", jwtErr.message);
-    return { error: "Invalid or expired Access token", status: 401 };
+  if (!row) {
+    return { error: "Invalid or expired session", status: 401 };
   }
 
-  if (!email) return { error: "No email claim present in token", status: 401 };
+  const expiresDate = parseSqliteUtc(row.expires_at);
+  if (!expiresDate || expiresDate.getTime() <= Date.now()) {
+    await env.DB.prepare("DELETE FROM cms_sessions WHERE id = ?").bind(row.session_id).run();
+    return { error: "Session expired. Please sign in again.", status: 401 };
+  }
 
-  const member = await env.DB.prepare(
-    "SELECT email, role, active FROM cms_members WHERE email = ?"
-  ).bind(email).first();
-
-  if (!member || member.active !== 1) {
+  if (row.active !== 1) {
+    await env.DB.prepare("DELETE FROM cms_sessions WHERE email = ?").bind(row.email).run();
     return { error: "User is not an active CMS member", status: 401 };
   }
 
-  const userLevel = ROLES[member.role] || 0;
+  const userLevel = ROLES[row.role] || 0;
   const requiredLevel = ROLES[minimumRole] || 99;
   if (userLevel < requiredLevel) {
-    return { error: `Forbidden: role '${member.role}' does not meet required role '${minimumRole}'`, status: 403 };
+    return { error: `Forbidden: role '${row.role}' does not meet required role '${minimumRole}'`, status: 403 };
   }
 
-  return { member: { email, role: member.role } };
+  return { member: { email: row.email, role: row.role, sessionId: row.session_id, tokenHash } };
+}
+
+async function handleLogin(request, env) {
+  const parsed = await parseJsonBody(request);
+  if (parsed.error) return parsed.error;
+  const body = parsed.data;
+
+  const email = String(body.email || "").toLowerCase().trim();
+  const password = typeof body.password === "string" ? body.password : "";
+
+  if (!email || !email.includes("@") || !password) {
+    return json({ error: "Email and password are required" }, 400);
+  }
+  if (password.length > 256) {
+    return json({ error: "Invalid email or password" }, 401);
+  }
+
+  const clientIp = (request.headers.get("cf-connecting-ip") || "").trim();
+  const rateKeys = [`email:${email}`];
+  if (clientIp) rateKeys.push(`ip:${clientIp}`);
+
+  if (await isLoginRateLimited(env, rateKeys)) {
+    return json({ error: "Too many failed login attempts. Please try again in 15 minutes." }, 429);
+  }
+
+  const member = await env.DB.prepare(
+    "SELECT email, role, active, password_hash FROM cms_members WHERE email = ?"
+  ).bind(email).first();
+
+  const passwordValid = await verifyPassword(password, member?.password_hash || DUMMY_PASSWORD_HASH);
+  const authorized = Boolean(member && member.active === 1 && member.password_hash && passwordValid);
+
+  if (!authorized) {
+    for (const key of rateKeys) {
+      await recordFailedLoginAttempt(env, key);
+    }
+    if (member) {
+      await audit(env, { email }, "auth.login_failed", "auth", email, {
+        ip: clientIp || "unknown",
+        reason: member.active !== 1 ? "inactive" : (!member.password_hash ? "no_password" : "bad_password")
+      });
+    }
+    return json({ error: "Invalid email or password" }, 401);
+  }
+
+  await clearLoginAttempts(env, rateKeys);
+  await env.DB.prepare("DELETE FROM cms_sessions WHERE expires_at <= datetime('now')").run();
+
+  const rawToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const tokenHash = await sha256Hex(rawToken);
+  const sessionId = crypto.randomUUID();
+  const expiresAt = toSqliteUtc(Date.now() + SESSION_TTL_SECONDS * 1000);
+  const userAgent = (request.headers.get("user-agent") || "").slice(0, 250);
+
+  await env.DB.prepare(
+    "INSERT INTO cms_sessions (id, email, token_hash, expires_at, created_at, last_seen_at, user_agent, ip_address) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?)"
+  ).bind(sessionId, member.email, tokenHash, expiresAt, userAgent, clientIp).run();
+
+  await audit(env, { email: member.email }, "auth.login", "auth", sessionId, { ip: clientIp || "unknown" });
+
+  return json(
+    { member: { email: member.email, role: member.role } },
+    200,
+    { "set-cookie": buildSessionCookie(request, rawToken, SESSION_TTL_SECONDS) }
+  );
+}
+
+async function handleLogout(request, env) {
+  const cookies = parseCookies(request.headers.get("cookie") || "");
+  const rawToken = cookies[SESSION_COOKIE_NAME];
+  if (rawToken) {
+    const tokenHash = await sha256Hex(rawToken);
+    const session = await env.DB.prepare(
+      "SELECT id, email FROM cms_sessions WHERE token_hash = ? LIMIT 1"
+    ).bind(tokenHash).first();
+    await env.DB.prepare("DELETE FROM cms_sessions WHERE token_hash = ?").bind(tokenHash).run();
+    if (session && session.email) {
+      await audit(env, { email: session.email }, "auth.logout", "auth", session.id, {});
+    }
+  }
+
+  return json(
+    { ok: true },
+    200,
+    { "set-cookie": buildSessionCookie(request, "", 0) }
+  );
 }
 
 async function audit(env, actor, action, entityType, entityId, detail = {}) {
@@ -208,7 +474,7 @@ async function adminApi(request, env, ctx, member) {
   const subAction = parts[5] || "";
   const userLevel = ROLES[member.role] || 0;
 
-  // 1. Current user identity / session info
+  // 1. Current user identity / session info & password change
   if (request.method === "GET" && resource === "me") {
     return json({
       member: {
@@ -216,6 +482,50 @@ async function adminApi(request, env, ctx, member) {
         role: member.role
       }
     });
+  }
+
+  if (request.method === "POST" && resource === "auth" && id === "change-password") {
+    const parsed = await parseJsonBody(request);
+    if (parsed.error) return parsed.error;
+    const body = parsed.data;
+
+    const currentPassword = typeof body.current_password === "string" ? body.current_password : "";
+    const newPassword = typeof body.new_password === "string" ? body.new_password : "";
+
+    if (!currentPassword || !newPassword) {
+      return json({ error: "Current password and new password are required" }, 400);
+    }
+
+    const strength = validatePasswordStrength(newPassword);
+    if (!strength.valid) {
+      return json({ error: strength.error }, 400);
+    }
+
+    const row = await env.DB.prepare(
+      "SELECT password_hash FROM cms_members WHERE email = ?"
+    ).bind(member.email).first();
+
+    const currentValid = await verifyPassword(currentPassword, row?.password_hash || DUMMY_PASSWORD_HASH);
+    if (!row || !row.password_hash || !currentValid) {
+      return json({ error: "Current password is incorrect" }, 401);
+    }
+
+    const newHash = await hashPassword(newPassword);
+    await env.DB.prepare(
+      "UPDATE cms_members SET password_hash = ?, password_updated_at = datetime('now'), updated_at = datetime('now') WHERE email = ?"
+    ).bind(newHash, member.email).run();
+
+    // Revoke all other active sessions for this member
+    if (member.tokenHash) {
+      await env.DB.prepare(
+        "DELETE FROM cms_sessions WHERE email = ? AND token_hash != ?"
+      ).bind(member.email, member.tokenHash).run();
+    } else {
+      await env.DB.prepare("DELETE FROM cms_sessions WHERE email = ?").bind(member.email).run();
+    }
+
+    await audit(env, member, "auth.password_change", "member", member.email, {});
+    return json({ ok: true });
   }
 
   // 2. Metrics & Overview
@@ -228,6 +538,14 @@ async function adminApi(request, env, ctx, member) {
     const redirectsCount = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_redirects WHERE active = 1").first();
     const mediaCount = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_media_assets").first();
 
+    const byTypeCounts = await env.DB.prepare(
+      "SELECT content_type, COUNT(*) AS count FROM cms_entries GROUP BY content_type"
+    ).all();
+    const byType = {};
+    for (const row of (byTypeCounts?.results || [])) {
+      byType[row.content_type] = row.count;
+    }
+
     return json({
       metrics: {
         total: entriesCounts?.total || 0,
@@ -236,7 +554,8 @@ async function adminApi(request, env, ctx, member) {
         archived: entriesCounts?.archived || 0,
         members: membersCount?.count || 0,
         redirects: redirectsCount?.count || 0,
-        media: mediaCount?.count || 0
+        media: mediaCount?.count || 0,
+        by_type: byType
       }
     });
   }
@@ -587,7 +906,7 @@ async function adminApi(request, env, ctx, member) {
     if (request.method === "GET") {
       if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
       const { results = [] } = await env.DB.prepare(
-        "SELECT email, role, active, created_at, updated_at FROM cms_members ORDER BY role = 'owner' DESC, role, email"
+        "SELECT email, role, active, password_updated_at, created_at, updated_at, (password_hash IS NOT NULL AND password_hash != '') AS has_password FROM cms_members ORDER BY role = 'owner' DESC, role, email"
       ).all();
       return json({ items: results });
     }
@@ -601,6 +920,7 @@ async function adminApi(request, env, ctx, member) {
       const email = String(body.email || "").toLowerCase().trim();
       const role = String(body.role || "").toLowerCase().trim();
       const active = body.active === 0 || body.active === false ? 0 : 1;
+      const rawPassword = typeof body.password === "string" ? body.password : "";
 
       if (!email || !email.includes("@")) return json({ error: "Valid email is required" }, 400);
       if (!ROLES[role]) return json({ error: `Invalid role. Must be one of: ${Object.keys(ROLES).join(", ")}` }, 400);
@@ -610,16 +930,41 @@ async function adminApi(request, env, ctx, member) {
       }
 
       // Check whether the requested email already belongs to an existing owner
-      const existing = await env.DB.prepare("SELECT email, role FROM cms_members WHERE email = ?").bind(email).first();
+      const existing = await env.DB.prepare("SELECT email, role, password_hash FROM cms_members WHERE email = ?").bind(email).first();
       if (existing && existing.role === "owner") {
         return json({ error: "Cannot modify or reassign an existing owner record through member-upsert endpoint" }, 409);
       }
 
-      await env.DB.prepare(
-        "INSERT INTO cms_members (email, role, active, created_at, updated_at) VALUES (?, ?, ?, datetime('now'), datetime('now')) ON CONFLICT(email) DO UPDATE SET role = excluded.role, active = excluded.active, updated_at = datetime('now')"
-      ).bind(email, role, active).run();
+      if (!existing && !rawPassword) {
+        return json({ error: "Password is required when creating a new team member" }, 400);
+      }
 
-      await audit(env, member, "member.upsert", "member", email, { role, active });
+      let passwordHashToStore = existing?.password_hash || null;
+      let passwordChanged = false;
+      if (rawPassword) {
+        const strength = validatePasswordStrength(rawPassword);
+        if (!strength.valid) {
+          return json({ error: strength.error }, 400);
+        }
+        passwordHashToStore = await hashPassword(rawPassword);
+        passwordChanged = true;
+      }
+
+      if (passwordChanged || !existing) {
+        await env.DB.prepare(
+          "INSERT INTO cms_members (email, role, active, password_hash, password_updated_at, created_at, updated_at) VALUES (?, ?, ?, ?, datetime('now'), datetime('now'), datetime('now')) ON CONFLICT(email) DO UPDATE SET role = excluded.role, active = excluded.active, password_hash = excluded.password_hash, password_updated_at = datetime('now'), updated_at = datetime('now')"
+        ).bind(email, role, active, passwordHashToStore).run();
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO cms_members (email, role, active, created_at, updated_at) VALUES (?, ?, ?, datetime('now'), datetime('now')) ON CONFLICT(email) DO UPDATE SET role = excluded.role, active = excluded.active, updated_at = datetime('now')"
+        ).bind(email, role, active).run();
+      }
+
+      if (passwordChanged || active === 0) {
+        await env.DB.prepare("DELETE FROM cms_sessions WHERE email = ?").bind(email).run();
+      }
+
+      await audit(env, member, "member.upsert", "member", email, { role, active, password_updated: passwordChanged });
       return json({ email, role, active }, 201);
     }
 
@@ -658,11 +1003,37 @@ async function adminApi(request, env, ctx, member) {
         return json({ error: "Cannot promote to owner. There can be only one owner." }, 400);
       }
 
-      await env.DB.prepare(
-        "UPDATE cms_members SET role = ?, active = ?, updated_at = datetime('now') WHERE email = ?"
-      ).bind(requestedRole, requestedActive, targetEmail).run();
+      const rawPassword = typeof body.password === "string" ? body.password : "";
+      if (target.role === "owner" && body.password !== undefined) {
+        return json({ error: "Use Change Password in account settings to update the owner password" }, 400);
+      }
 
-      await audit(env, member, "member.update", "member", targetEmail, { role: requestedRole, active: requestedActive });
+      let passwordChanged = false;
+      if (rawPassword) {
+        const strength = validatePasswordStrength(rawPassword);
+        if (!strength.valid) {
+          return json({ error: strength.error }, 400);
+        }
+        const newHash = await hashPassword(rawPassword);
+        await env.DB.prepare(
+          "UPDATE cms_members SET role = ?, active = ?, password_hash = ?, password_updated_at = datetime('now'), updated_at = datetime('now') WHERE email = ?"
+        ).bind(requestedRole, requestedActive, newHash, targetEmail).run();
+        passwordChanged = true;
+      } else {
+        await env.DB.prepare(
+          "UPDATE cms_members SET role = ?, active = ?, updated_at = datetime('now') WHERE email = ?"
+        ).bind(requestedRole, requestedActive, targetEmail).run();
+      }
+
+      if (passwordChanged || requestedActive === 0) {
+        await env.DB.prepare("DELETE FROM cms_sessions WHERE email = ?").bind(targetEmail).run();
+      }
+
+      await audit(env, member, "member.update", "member", targetEmail, {
+        role: requestedRole,
+        active: requestedActive,
+        password_updated: passwordChanged
+      });
       return json({ email: targetEmail, role: requestedRole, active: requestedActive });
     }
   }
@@ -785,8 +1156,7 @@ export default {
     }
 
     // Admin API routes (strictly whitelisted CORS for admin origin with credentials)
-    const clientIp = request.headers.get("cf-connecting-ip") || "";
-    const isLocalDevOrigin = (clientIp === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+    const isLocalDevOrigin = isLocalRequest(request) &&
       origin && (origin.startsWith("http://localhost:") || origin.startsWith("http://127.0.0.1:"));
     const isAllowedAdminOrigin = (origin && env.ADMIN_ORIGIN && origin === env.ADMIN_ORIGIN) || isLocalDevOrigin;
 
@@ -814,6 +1184,18 @@ export default {
         } else if (["POST", "PATCH", "DELETE"].includes(request.method) && (!origin || !isAllowedAdminOrigin)) {
           // Enforce Origin check for state-mutating requests from browser clients
           response = json({ error: "Forbidden: invalid or missing request origin" }, 403);
+        } else if (url.pathname === "/api/admin/v1/auth/login") {
+          if (request.method !== "POST") {
+            response = json({ error: "Method not allowed" }, 405);
+          } else {
+            response = await handleLogin(request, env);
+          }
+        } else if (url.pathname === "/api/admin/v1/auth/logout") {
+          if (request.method !== "POST") {
+            response = json({ error: "Method not allowed" }, 405);
+          } else {
+            response = await handleLogout(request, env);
+          }
         } else {
           const authResult = await requireMember(request, env, "viewer");
           if (authResult.error) {

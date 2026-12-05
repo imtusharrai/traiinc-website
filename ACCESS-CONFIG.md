@@ -1,6 +1,6 @@
-# TRAI Inc CMS — Zero Trust Access & Authentication Configuration
+# TRAI Inc CMS — Authentication & Access Control Configuration
 
-This document specifies the authentication, authorization, CORS, and network isolation architecture for the TRAI Inc Content Management System (CMS).
+This document specifies the authentication, authorization, CORS, and session management architecture for the TRAI Inc Content Management System (CMS).
 
 ---
 
@@ -15,138 +15,66 @@ The public website (`traiinc.com`, `traiinc-website.pages.dev`) is completely de
 ```
 [ Operator Browser ]
         │
-        ▼ (HTTPS)
-┌────────────────────────────────────────────────────────────────────────┐
-│ Cloudflare Access Application: "TRAI Inc CMS" (Single AUD Tag)          │
-│ • Eager redirect cookie: ON                                            │
-│ • Policy: Explicit Allow (e.g. imtusharrai@gmail.com, designated staff)│
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-         ┌──────────────────────────┴──────────────────────────┐
-         ▼                                                     ▼
+        ▼ (HTTPS · Email + Password Sign-In)
 ┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐
 │ Domain 1: admin.traiinc.com          │  │ Domain 2: api.traiinc.com            │
-│ Path: /* (Full UI Protection)        │  │ Path: api/admin/v1/* (API Protection)│
-│ Host: Cloudflare Pages               │  │ Host: Cloudflare Worker              │
+│ • Renders Sign-In Gate until authed  │  │ • Validates HttpOnly cms_session     │
+│ • Sends credentials: "include"       │  │ • Verifies PBKDF2-SHA256 passwords   │
 └──────────────────────────────────────┘  └──────────────────────────────────────┘
                                                                │
                                           ┌────────────────────┴─────────────────┐
                                           ▼                                      ▼
                              ┌────────────────────────┐      ┌────────────────────────┐
                              │ /api/admin/v1/*        │      │ /api/public/v1/content │
-                             │ [PROTECTED BY ACCESS]  │      │ [UNPROTECTED / PUBLIC] │
-                             │ • Validates Access JWT │      │ • Outside Access Path  │
-                             │ • Enforces D1 RBAC     │      │ • Open CORS (Origin: *)│
-                             │ • Enforces Origin check│      │ • Read-only cached     │
-                             └────────────────────────┘      └────────────────────────┘
+                             │ [PROTECTED BY SESSION] │      │ [UNPROTECTED / PUBLIC] │
+                             │ • D1 cms_sessions check│      │ • Open CORS (Origin: *)│
+                             │ • Enforces D1 RBAC     │      │ • Read-only cached     │
+                             │ • Enforces Origin check│      └────────────────────────┘
+                             └────────────────────────┘
 ```
 
 ---
 
-## 2. Cloudflare Zero Trust Configuration
+## 2. Email & Password Authentication
 
-### Step A: Single Multi-Domain Access Application
-Create a **single self-hosted application** in the Cloudflare Zero Trust Dashboard:
+Cloudflare Zero Trust Email OTP has been replaced with first-party **Email & Password** authentication backed by Cloudflare D1:
 
-1. **Application Settings:**
-   - **Application Name:** `TRAI Inc CMS`
-   - **Application Type:** Self-hosted
-   - **Session Duration:** 24 Hours (or company standard)
-
-2. **Application Domains:**
-   - **Entry 1:** Domain: `admin.traiinc.com` | Path: (leave empty for `/*`)
-   - **Entry 2:** Click **+ Add domain** → Domain: `api.traiinc.com` | Path: `api/admin/v1/*`
-
-3. **Public API Path Exemption:**
-   Because Entry 2 explicitly scopes protection to `api/admin/v1/*`, the public read-only route `https://api.traiinc.com/api/public/v1/content` remains completely outside Access enforcement.
-
-4. **Advanced Settings — Cookie Configuration:**
-   - Navigate to **Advanced settings** → **Cookie settings**.
-   - Set **Eager redirect cookie:** `ON` (Enabled).
-   - *Technical Note:* Cloudflare issues an application authorization cookie for each configured domain. With Eager redirect cookie enabled, Cloudflare automatically acquires the required cookies through redirects after initial login, eliminating cross-domain cookie failures without needing manual apex cookie configuration.
-
-5. **Access Policy Configuration:**
-   - **Rule Name:** `Authorized CMS Operators`
-   - **Action:** `Allow`
-   - **Include Criteria:** Add exact operator emails (e.g., `imtusharrai@gmail.com` and designated team members).
-   - *Security Rule:* Never select "Everyone" or broad unrestricted wildcards.
-
-6. **CORS Settings Tab:**
-   - Toggle **Enable CORS:** `ON`
-   - **Allowed Origins:** `https://admin.traiinc.com`
-   - **Allowed Methods:** `GET, POST, PATCH, OPTIONS`
-   - **Allowed Headers:** `content-type`
-   - **Allow Credentials:** `ON` (Enabled)
-
-### Step B: Obtain the Audience Tag (AUD)
-1. Go to **Zero Trust Dashboard** → **Access** → **Applications**.
-2. Select `TRAI Inc CMS` and click **Edit**.
-3. In the **Overview** tab, copy the **Application Audience (AUD) Tag** (a single 64-character hexadecimal string shared across both configured domains).
-4. *Security Notice:* Never commit the AUD string directly to Git repositories.
+- **No Self-Registration:** Only pre-provisioned, active accounts in `cms_members` (`active = 1`) with a configured password hash can sign in.
+- **Password Hashing:** PBKDF2-SHA256 (`100,000` iterations, 16-byte cryptographic salt, constant-time comparison) via Web Crypto API.
+- **Password Strength Policy:** Minimum 10 characters, maximum 128 characters, requiring at least one letter and one number or symbol.
+- **Session Management:**
+  - `POST /api/admin/v1/auth/login` verifies credentials and issues a 256-bit random session token stored hashed (`SHA-256`) in `cms_sessions` (`24h` TTL).
+  - Delivered via `cms_session` cookie (`Domain=.traiinc.com; Path=/; HttpOnly; Secure; SameSite=Lax`).
+  - `POST /api/admin/v1/auth/logout` deletes the session record in D1 and clears the cookie.
+  - `POST /api/admin/v1/auth/change-password` verifies the current password, updates the hash, and revokes all other active sessions.
+- **Brute-Force Protection:** Failed login attempts are tracked in `cms_login_attempts`. After 5 failed attempts within 15 minutes, further attempts return `429 Too Many Requests` for 15 minutes.
+- **Immediate Revocation:** Deactivating a member or resetting their password immediately deletes all active rows in `cms_sessions` for that account.
 
 ---
 
-## 3. Worker Configuration & Secrets
+## 3. Security & Authorization Boundaries
 
-### Configuration Files
-- **Worker Configuration:** `wrangler.worker.jsonc`
-- **Admin Configuration:** `wrangler.admin.jsonc`
+1. **HttpOnly Session Cookie:** Prevents client-side JavaScript access to session tokens.
+2. **Database Authorization (RBAC):** Every admin API call joins `cms_sessions` with `cms_members`, requiring `active = 1` and checking role levels (`owner: 5, admin: 4, editor: 3, seo_manager: 2, viewer: 1`).
+3. **Origin Validation (CSRF Protection):** For browser-originated mutating requests (`POST`, `PATCH`, `DELETE`), including `login` and `logout`, the Worker strictly validates `Origin === env.ADMIN_ORIGIN` (or `localhost` in local development).
+4. **Cloudflare Access Removal:** Do not attach Cloudflare Zero Trust Email OTP Access policies to `admin.traiinc.com` or `api.traiinc.com`, as the Worker and Admin UI enforce Email + Password authentication directly.
 
-### Setting the Team Domain
-In `wrangler.worker.jsonc`, update the team domain variable to your actual Cloudflare Zero Trust team domain:
-```jsonc
-"vars": {
-  "ADMIN_ORIGIN": "https://admin.traiinc.com",
-  "CF_ACCESS_TEAM_DOMAIN": "your-team-slug.cloudflareaccess.com"
-}
-```
+---
 
-### Setting the Access Secret
-Set the secret in Cloudflare Workers using Wrangler:
+## 4. Provisioning & Password Management CLI
+
+### Initial Owner Provisioning
 ```bash
-printf '%s' "<CF_ACCESS_AUD_VALUE>" | npx wrangler secret put CF_ACCESS_AUD --config wrangler.worker.jsonc
-```
-
-For GitHub Actions CI/CD, add the following repository secrets under the `production` environment:
-- `CLOUDFLARE_API_TOKEN` (Worker deploy and D1 edit permissions)
-- `CLOUDFLARE_ACCOUNT_ID` (`3b8585072875daa47d5c3d6ec273c45a`)
-- `CF_ACCESS_AUD` (The single AUD tag from the `TRAI Inc CMS` Access application)
-
----
-
-## 4. Security & Authorization Boundaries
-
-### A. CORS vs. Authentication
-> [!WARNING]
-> CORS is a browser origin boundary, **not** an authentication control. Restricting CORS prevents compliant browsers on untrusted domains from reading API responses, but does not identify callers or prevent non-browser requests.
-
-The actual security architecture enforces four complementary boundaries:
-1. **Perimeter Boundary:** Cloudflare Zero Trust blocks unauthenticated requests to `admin.traiinc.com` and `api.traiinc.com/api/admin/v1/*`.
-2. **Cryptographic JWT Verification:** The Worker verifies the signature of `Cf-Access-Jwt-Assertion` against the public JWKS keys from `https://<team-domain>.cloudflareaccess.com/cdn-cgi/access/certs`, checking expiration, `iss`, and `aud`.
-3. **Database Authorization (RBAC):** The Worker maps the verified token email to `cms_members`, requiring `active == 1` and checking numeric role levels (`owner: 5, admin: 4, editor: 3, seo_manager: 2, viewer: 1`).
-4. **Origin Validation (CSRF Protection):** For browser-originated mutating requests (`POST`, `PATCH`), the Worker strictly validates that `Origin === env.ADMIN_ORIGIN`. Requests with missing or untrusted origins are rejected with `403 Forbidden` before executing any database mutations.
-
-### B. Machine-to-Machine Clients (Future Service Design)
-If non-browser clients (such as automated CI/CD synchronization scripts) require write access in the future:
-- They must authenticate via dedicated Cloudflare Access Service Tokens (`CF-Access-Client-Id` and `CF-Access-Client-Secret`).
-- They should target dedicated service routes with explicit machine authorization, rather than weakening browser Origin validation.
-
----
-
-## 5. Initial Owner Provisioning
-
-To safely provision the initial owner without manual SQL mistakes or race conditions:
-
-```bash
-# Provision locally (testing):
-./scripts/provision-owner.sh --config wrangler.worker.jsonc "owner@traiinc.com"
-
-# Provision remotely (production after D1 migrations):
 ./scripts/provision-owner.sh --remote --config wrangler.worker.jsonc "imtusharrai@gmail.com"
 ```
 
-The script:
-1. Validates email syntax.
-2. Uses safe `printf -v` assignments (no `eval`).
-3. Verifies that no owner currently exists before attempting insertion.
-4. Executes the insertion and runs an immediate verification query to confirm active status.
+### Setting or Resetting Member Passwords via CLI
+```bash
+# Local D1 (prompts securely for password):
+node scripts/set-password.mjs --local "imtusharrai@gmail.com"
+
+# Remote Production D1 (prompts securely for password):
+node scripts/set-password.mjs --remote --confirm-remote "imtusharrai@gmail.com"
+```
+
+Team members (`admin`, `editor`, `seo_manager`, `viewer`) can also be created and have their passwords reset directly inside the **Team & Roles** view in `https://admin.traiinc.com` by the Owner.
