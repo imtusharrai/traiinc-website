@@ -47,7 +47,26 @@ def main():
         "INSERT INTO cms_members (email, role, active) VALUES (?, ?, 1)",
         ("editor@traiinc.com", "editor")
     )
-    print("Test 2 PASS: Multiple admins and editors inserted successfully.")
+    db.execute(
+        "INSERT INTO cms_members (email, role, active) VALUES (?, ?, 1)",
+        ("social@traiinc.com", "social_manager")
+    )
+    print("Test 2 PASS: Multiple admins, editors, and social_manager inserted successfully.")
+
+    # Verify session preservation during 0006_rbac_roles.sql rebuild
+    rbac_db = sqlite3.connect(":memory:")
+    rbac_db.execute("PRAGMA foreign_keys = ON;")
+    for fp in sorted(glob.glob("migrations/*.sql")):
+        if os.path.basename(fp) == "0006_rbac_roles.sql":
+            rbac_db.execute("INSERT INTO cms_members (email, role, active) VALUES ('owner@traiinc.com', 'owner', 1)")
+            rbac_db.execute(
+                "INSERT INTO cms_sessions (id, email, token_hash, expires_at) VALUES ('s1', 'owner@traiinc.com', 'hash1', '2099-01-01 00:00:00')"
+            )
+        with open(fp, "r", encoding="utf-8") as f:
+            rbac_db.executescript(f.read())
+    preserved = rbac_db.execute("SELECT COUNT(*) FROM cms_sessions WHERE id = 's1'").fetchone()[0]
+    assert preserved == 1, "Active session must survive cms_members rebuild in 0006_rbac_roles.sql"
+    print("Test 2B PASS: Existing cms_sessions preserved across 0006_rbac_roles.sql migration.")
 
     # Invariant Test 3: Reject second owner (Partial Unique Index)
     try:

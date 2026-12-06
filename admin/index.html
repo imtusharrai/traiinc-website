@@ -146,7 +146,12 @@ button, input, select, textarea { font: inherit; }
 .operator-role.owner { background: #fef3c7; color: #92400e; }
 .operator-role.admin { background: #ede9fe; color: #5b21b6; }
 .operator-role.editor { background: #e0f2fe; color: #0369a1; }
+.operator-role.social_manager { background: #fce7f3; color: #9d174d; }
 .operator-role.seo_manager { background: #dcfce7; color: #166534; }
+.operator-role.viewer { background: #f3f4f6; color: #4b5563; }
+.perm-check { font-weight: 700; font-size: 12px; }
+.perm-check.yes { color: var(--green); }
+.perm-check.no { color: #d1d5db; }
 
 /* Main Content Area */
 .main {
@@ -963,8 +968,8 @@ dialog::backdrop {
       </div>
       <div class="nav-group">
         <div class="nav-label">Administration</div>
-        <a data-view="members"><span>♙</span> Team & Roles <span class="nav-badge" id="badge-members">—</span></a>
-        <a data-view="audit"><span>☷</span> Activity Log</a>
+        <a data-view="members" data-cap="members.read"><span>♙</span> Team & Roles <span class="nav-badge" id="badge-members">—</span></a>
+        <a data-view="audit" data-cap="audit.read"><span>☷</span> Activity Log</a>
         <a data-view="settings"><span>⚙</span> Settings</a>
       </div>
     </nav>
@@ -991,7 +996,7 @@ dialog::backdrop {
           <span id="connText">Connecting…</span>
         </div>
         <button class="btn sm" id="globalRefreshBtn">🔄 Refresh</button>
-        <button class="btn sm primary" id="globalNewContentBtn">＋ New Content</button>
+        <button class="btn sm primary" id="globalNewContentBtn" data-cap="content.write">＋ New Content</button>
       </div>
     </header>
 
@@ -1004,7 +1009,7 @@ dialog::backdrop {
             <div class="view-desc">Monitor website publishing status and system activity.</div>
           </div>
           <div class="view-actions">
-            <button class="btn primary" onclick="openEntryEditor('page')">＋ Create Page</button>
+            <button class="btn primary" id="overviewCreatePageBtn" data-cap="content.write" onclick="openEntryEditor('page')">＋ Create Page</button>
           </div>
         </div>
 
@@ -1027,17 +1032,18 @@ dialog::backdrop {
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel" id="overviewQuickActionsPanel">
           <div class="panel-header">
             <h2 class="panel-title">Quick Actions</h2>
           </div>
           <div class="view-actions" style="flex-wrap:wrap">
-            <button class="btn" onclick="openEntryEditor('page')">▤ New Page</button>
-            <button class="btn" onclick="openEntryEditor('service')">◈ New Service</button>
-            <button class="btn" onclick="openEntryEditor('blog')">✎ New Article</button>
-            <button class="btn" onclick="openEntryEditor('case_study')">▧ New Case Study</button>
-            <button class="btn" onclick="openEntryEditor('landing_page')">⌖ New Landing Page</button>
-            <button class="btn" onclick="openRedirectModal()">↗ New Redirect</button>
+            <button class="btn" data-cap="content.write" onclick="openEntryEditor('page')">▤ New Page</button>
+            <button class="btn" data-cap="content.write" onclick="openEntryEditor('service')">◈ New Service</button>
+            <button class="btn" data-cap="content.write" onclick="openEntryEditor('blog')">✎ New Article</button>
+            <button class="btn" data-cap="content.write" onclick="openEntryEditor('case_study')">▧ New Case Study</button>
+            <button class="btn" data-cap="content.write" onclick="openEntryEditor('landing_page')">⌖ New Landing Page</button>
+            <button class="btn" data-cap="redirects.write" onclick="openRedirectModal()">↗ New Redirect</button>
+            <button class="btn" data-cap="social.posts.write" onclick="openSocialPostModal()">✦ Compose Social Post</button>
           </div>
         </div>
 
@@ -1073,7 +1079,7 @@ dialog::backdrop {
             <div class="view-desc" id="contentViewDesc">Manage website entries and publications.</div>
           </div>
           <div class="view-actions">
-            <button class="btn primary" id="contentViewCreateBtn">＋ New Entry</button>
+            <button class="btn primary" id="contentViewCreateBtn" data-cap="content.write">＋ New Entry</button>
           </div>
         </div>
 
@@ -1120,7 +1126,7 @@ dialog::backdrop {
             <div class="view-desc">Configure URL redirects and 301/302 routing rules.</div>
           </div>
           <div class="view-actions">
-            <button class="btn primary" onclick="openRedirectModal()">＋ New Redirect</button>
+            <button class="btn primary" data-cap="redirects.write" onclick="openRedirectModal()">＋ New Redirect</button>
           </div>
         </div>
 
@@ -1153,7 +1159,7 @@ dialog::backdrop {
             <div class="view-desc">Manage registered assets and image metadata.</div>
           </div>
           <div class="view-actions">
-            <button class="btn primary" onclick="openMediaModal()">＋ Register Asset</button>
+            <button class="btn primary" data-cap="media.write" onclick="openMediaModal()">＋ Register Asset</button>
           </div>
         </div>
 
@@ -1186,11 +1192,11 @@ dialog::backdrop {
             <div class="view-desc">Authorized CMS operators, password credentials, and role-based permissions.</div>
           </div>
           <div class="view-actions">
-            <button class="btn primary" id="addMemberBtn" onclick="openMemberModal()">＋ Add Member</button>
+            <button class="btn primary" id="addMemberBtn" data-cap="members.manage" onclick="openMemberModal()">＋ Add Member</button>
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel" style="margin-bottom:20px">
           <div class="table-wrap">
             <table>
               <thead>
@@ -1204,6 +1210,32 @@ dialog::backdrop {
               </thead>
               <tbody id="membersTableBody">
                 <tr><td colspan="5" class="empty-state">Loading team members…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Role-Based Permissions Matrix</h2>
+            <span class="text-muted" style="font-size:12px">Enforced on both API routes and Admin UI</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Role</th>
+                  <th style="text-align:center">Content Drafts</th>
+                  <th style="text-align:center">Publish Live</th>
+                  <th style="text-align:center">SEO &amp; Redirects</th>
+                  <th style="text-align:center">Social Post</th>
+                  <th style="text-align:center">Social Publish &amp; Channels</th>
+                  <th style="text-align:center">Settings &amp; Audit</th>
+                  <th style="text-align:center">Team Mgmt</th>
+                </tr>
+              </thead>
+              <tbody id="rolesMatrixBody">
+                <tr><td colspan="8" class="empty-state">Loading role permissions…</td></tr>
               </tbody>
             </table>
           </div>
@@ -1332,7 +1364,7 @@ dialog::backdrop {
             </div>
 
             <div class="form-group" style="margin-top:28px">
-              <button type="submit" class="btn primary">Save Changes</button>
+              <button type="submit" class="btn primary" data-cap="settings.write">Save Changes</button>
             </div>
           </form>
         </div>
@@ -1347,7 +1379,7 @@ dialog::backdrop {
           </div>
           <div class="view-actions">
             <button class="btn" onclick="switchView('social_accounts')">⚙ Manage Channels</button>
-            <button class="btn primary" onclick="openSocialPostModal()">＋ Compose Post</button>
+            <button class="btn primary" data-cap="social.posts.write" onclick="openSocialPostModal()">＋ Compose Post</button>
           </div>
         </div>
 
@@ -1431,7 +1463,7 @@ dialog::backdrop {
           </div>
           <div class="view-actions">
             <button class="btn" onclick="switchView('social_scheduler')">← Back to Scheduler</button>
-            <button class="btn primary" onclick="openSocialAccountModal()">＋ Connect Channel</button>
+            <button class="btn primary" data-cap="social.channels.manage" onclick="openSocialAccountModal()">＋ Connect Channel</button>
           </div>
         </div>
 
@@ -1749,9 +1781,10 @@ dialog::backdrop {
       <div class="form-group">
         <label class="form-label" for="memberRole">Role</label>
         <select class="form-select" id="memberRole">
-          <option value="editor">Editor (Create and edit drafts, media)</option>
-          <option value="seo_manager">SEO Manager (Edit SEO, manage redirects)</option>
-          <option value="admin">Admin (Publish/archive content, view audit, manage settings)</option>
+          <option value="editor">Editor (Create/edit drafts, SEO, media &amp; schedule social posts)</option>
+          <option value="social_manager">Social Manager (Schedule, publish social posts &amp; manage channels)</option>
+          <option value="seo_manager">SEO Manager (Edit SEO metadata &amp; manage redirects)</option>
+          <option value="admin">Admin (Publish/archive content, view audit &amp; manage settings)</option>
           <option value="viewer">Viewer (Read-only)</option>
         </select>
       </div>
@@ -2183,6 +2216,14 @@ function formatDate(iso) {
 
 // View Switching
 function switchView(viewName) {
+  if (viewName === "members" && !hasCap("members.read")) {
+    showToast("Access denied: Admin or Owner role required", "error");
+    return switchView("overview");
+  }
+  if (viewName === "audit" && !hasCap("audit.read")) {
+    showToast("Access denied: Admin or Owner role required", "error");
+    return switchView("overview");
+  }
   currentView = viewName;
 
   $$(".nav a").forEach(a => {
@@ -2249,23 +2290,48 @@ function switchView(viewName) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Session & Auth Loading
+// 1. Session & Auth Loading + Role-Based Permissions
 // ---------------------------------------------------------------------------
+const ROLE_FALLBACK_CAPS = {
+  owner: ["content.read","content.write","content.seo.write","content.publish","media.write","redirects.write","redirects.delete","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage","settings.write","audit.read","members.read","members.manage"],
+  admin: ["content.read","content.write","content.seo.write","content.publish","media.write","redirects.write","redirects.delete","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage","settings.write","audit.read","members.read"],
+  editor: ["content.read","content.write","content.seo.write","media.write","social.posts.write","social.channels.read"],
+  social_manager: ["content.read","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage"],
+  seo_manager: ["content.read","content.seo.write","redirects.write","social.channels.read"],
+  viewer: ["content.read","social.channels.read"]
+};
+
+function hasCap(cap) {
+  const caps = Array.isArray(currentUser?.capabilities)
+    ? currentUser.capabilities
+    : (ROLE_FALLBACK_CAPS[currentUser?.role] || ROLE_FALLBACK_CAPS.viewer);
+  return caps.includes(cap);
+}
+
+function applyRoleUiPermissions() {
+  $$("[data-cap]").forEach(el => {
+    el.classList.toggle("hidden", !hasCap(el.dataset.cap));
+  });
+  if ($("#overviewQuickActionsPanel")) {
+    const canAnyQuickAction = hasCap("content.write") || hasCap("redirects.write") || hasCap("social.posts.write");
+    $("#overviewQuickActionsPanel").classList.toggle("hidden", !canAnyQuickAction);
+  }
+  const canEditSettings = hasCap("settings.write");
+  $$("#settingsForm input, #settingsForm textarea, #settingsForm select").forEach(el => {
+    el.disabled = !canEditSettings;
+  });
+}
+
 function applySessionUser(member) {
-  currentUser = member || { email: "Operator", role: "viewer" };
+  currentUser = member || { email: "Operator", role: "viewer", capabilities: ROLE_FALLBACK_CAPS.viewer };
   $("#userEmail").textContent = currentUser.email;
-  $("#userRole").textContent = currentUser.role;
+  $("#userRole").textContent = currentUser.role_label || currentUser.role;
   $("#userRole").className = `operator-role ${currentUser.role}`;
 
   $("#connDot").style.background = "#10b981";
-  $("#connText").textContent = "Protected · " + currentUser.role;
+  $("#connText").textContent = "Protected · " + (currentUser.role_label || currentUser.role);
 
-  // RBAC UI adjustments
-  const isOwner = currentUser.role === "owner";
-  if ($("#addMemberBtn")) {
-    if (isOwner) $("#addMemberBtn").classList.remove("hidden");
-    else $("#addMemberBtn").classList.add("hidden");
-  }
+  applyRoleUiPermissions();
 }
 
 async function initSession() {
@@ -2416,10 +2482,12 @@ async function loadOverview() {
         <td>${formatDate(entry.updated_at)}</td>
         <td>
           <div class="row-actions">
-            <button class="btn sm" onclick="openEntryEditor('${entry.content_type}', '${entry.id}')">Edit</button>
-            ${entry.status === 'published'
+            ${(hasCap("content.write") || hasCap("content.seo.write"))
+              ? `<button class="btn sm" onclick="openEntryEditor('${entry.content_type}', '${entry.id}')">${hasCap("content.write") ? "Edit" : "Edit SEO"}</button>`
+              : `<button class="btn sm" onclick="openEntryEditor('${entry.content_type}', '${entry.id}')">View</button>`}
+            ${hasCap("content.publish") ? (entry.status === 'published'
               ? `<button class="btn sm" onclick="unpublishEntry('${entry.id}')">Unpublish</button>`
-              : `<button class="btn sm success" onclick="publishEntry('${entry.id}')">Publish</button>`}
+              : `<button class="btn sm success" onclick="publishEntry('${entry.id}')">Publish</button>`) : ""}
           </div>
         </td>
       </tr>
@@ -2463,7 +2531,10 @@ async function loadContentListing() {
 
     const tbody = $("#contentTableBody");
     if (!currentEntries.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="empty-state"><h3>No ${activeType.replace('_', ' ')} entries found</h3><p>Create a new entry to get started.</p><button class="btn sm primary" onclick="openEntryEditor('${activeType}')">＋ Create ${activeType.replace('_', ' ')}</button></td></tr>`;
+      const createBtn = hasCap("content.write")
+        ? `<button class="btn sm primary" onclick="openEntryEditor('${activeType}')">＋ Create ${activeType.replace('_', ' ')}</button>`
+        : "";
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state"><h3>No ${activeType.replace('_', ' ')} entries found</h3><p>Create a new entry to get started.</p>${createBtn}</td></tr>`;
       return;
     }
 
@@ -2477,10 +2548,10 @@ async function loadContentListing() {
         <td>${formatDate(entry.updated_at)}</td>
         <td style="text-align:right">
           <div class="row-actions" style="justify-content:flex-end">
-            <button class="btn sm" onclick="openEntryEditor('${entry.content_type}', '${entry.id}')">Edit</button>
-            ${entry.status === 'published'
+            <button class="btn sm" onclick="openEntryEditor('${entry.content_type}', '${entry.id}')">${hasCap("content.write") ? "Edit" : (hasCap("content.seo.write") ? "Edit SEO" : "View")}</button>
+            ${hasCap("content.publish") ? (entry.status === 'published'
               ? `<button class="btn sm" onclick="unpublishEntry('${entry.id}')">Unpublish</button>`
-              : `<button class="btn sm success" onclick="publishEntry('${entry.id}')">Publish</button>`}
+              : `<button class="btn sm success" onclick="publishEntry('${entry.id}')">Publish</button>`) : ""}
           </div>
         </td>
       </tr>
@@ -2549,17 +2620,44 @@ function gatherSectionBlocks() {
   return blocks;
 }
 
+function setEntryEditorFieldsMode(canWriteContent, canWriteSeo) {
+  $$("#tab-general input, #tab-general select, #tab-general textarea, #tab-sections input, #tab-sections textarea").forEach(el => {
+    el.disabled = !canWriteContent;
+  });
+  $("#entryRawData").disabled = !canWriteContent;
+  $$("#tab-seo input, #tab-seo textarea").forEach(el => {
+    el.disabled = !(canWriteContent || canWriteSeo);
+  });
+  $("#entryRawSeo").disabled = !(canWriteContent || canWriteSeo);
+  if ($("#saveDraftBtn")) {
+    $("#saveDraftBtn").classList.toggle("hidden", !(canWriteContent || canWriteSeo));
+    $("#saveDraftBtn").textContent = !canWriteContent && canWriteSeo ? "Save SEO" : "Save Draft";
+  }
+}
+
 async function openEntryEditor(type = "page", id = null) {
+  const canWriteContent = hasCap("content.write");
+  const canWriteSeo = hasCap("content.seo.write");
+  if (!id && !canWriteContent) {
+    showToast("Forbidden: your role cannot create new entries", "error");
+    return;
+  }
+
   $("#entryForm").reset();
   $("#sectionsContainer").innerHTML = "";
   currentSectionBlocks = [];
   $("#entryEditId").value = id || "";
 
-  // Reset tabs to general
+  // Reset tabs to general (or SEO for SEO Manager)
   $$("#entryEditorDialog .tab-btn").forEach(b => b.classList.remove("active"));
   $$("#entryEditorDialog .tab-content").forEach(c => c.classList.add("hidden"));
-  $('[data-tab="tab-general"]').classList.add("active");
-  $("#tab-general").classList.remove("hidden");
+  if (id && !canWriteContent && canWriteSeo) {
+    $('[data-tab="tab-seo"]').classList.add("active");
+    $("#tab-seo").classList.remove("hidden");
+  } else {
+    $('[data-tab="tab-general"]').classList.add("active");
+    $("#tab-general").classList.remove("hidden");
+  }
 
   if (!id) {
     // New entry
@@ -2576,6 +2674,7 @@ async function openEntryEditor(type = "page", id = null) {
     // Add 1 initial empty section
     addSectionBlock();
     syncFormsToRawJson();
+    setEntryEditorFieldsMode(true, true);
     entryEditorDialog.showModal();
     $("#entryTitle").focus();
   } else {
@@ -2610,16 +2709,18 @@ async function openEntryEditor(type = "page", id = null) {
       $("#entryNoIndex").checked = !!seo.noindex;
       updateCharCounters();
 
-      // Show action buttons
-      $("#entryArchiveBtn").classList.remove("hidden");
+      // Show action buttons based on capabilities
+      $("#entryArchiveBtn").classList.toggle("hidden", !hasCap("content.publish"));
       $("#tabRevisionsBtn").classList.remove("hidden");
 
-      if (["owner", "admin"].includes(currentUser.role)) {
+      if (hasCap("content.publish")) {
         $("#publishEntryBtn").classList.remove("hidden");
         $("#publishEntryBtn").textContent = item.status === "published" ? "Save & Re-publish" : "Publish Now";
       } else {
         $("#publishEntryBtn").classList.add("hidden");
       }
+
+      setEntryEditorFieldsMode(canWriteContent, canWriteSeo);
 
       // Populate revisions
       const revisions = data.revisions || [];
@@ -2738,13 +2839,17 @@ async function saveEntryDraft() {
     return;
   }
 
-  const payload = {
-    title,
-    content_type: contentType,
-    slug,
-    data: dataPayload,
-    seo: seoPayload
-  };
+  const canWriteContent = hasCap("content.write");
+  const canWriteSeo = hasCap("content.seo.write");
+  const payload = !canWriteContent && canWriteSeo
+    ? { seo: seoPayload }
+    : {
+        title,
+        content_type: contentType,
+        slug,
+        data: dataPayload,
+        seo: seoPayload
+      };
 
   try {
     $("#saveDraftBtn").disabled = true;
@@ -2867,7 +2972,8 @@ async function loadRedirects() {
     const tbody = $("#redirectsTableBody");
 
     if (!items.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><h3>No redirects found</h3><p>Create routing rules to forward deprecated links.</p><button class="btn sm primary" onclick="openRedirectModal()">＋ New Redirect</button></td></tr>';
+      const btnHtml = hasCap("redirects.write") ? '<button class="btn sm primary" onclick="openRedirectModal()">＋ New Redirect</button>' : '';
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><h3>No redirects found</h3><p>Create routing rules to forward deprecated links.</p>${btnHtml}</td></tr>`;
       return;
     }
 
@@ -2879,10 +2985,12 @@ async function loadRedirects() {
         <td>${r.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Inactive</span>'}</td>
         <td>${formatDate(r.created_at)}</td>
         <td style="text-align:right">
-          <div class="row-actions" style="justify-content:flex-end">
-            <button class="btn sm" onclick="toggleRedirectActive('${r.id}', ${r.active ? 0 : 1})">${r.active ? 'Deactivate' : 'Activate'}</button>
-            <button class="btn sm danger" onclick="deleteRedirect('${r.id}')">Delete</button>
-          </div>
+          ${hasCap("redirects.write") ? `
+            <div class="row-actions" style="justify-content:flex-end">
+              <button class="btn sm" onclick="toggleRedirectActive('${r.id}', ${r.active ? 0 : 1})">${r.active ? 'Deactivate' : 'Activate'}</button>
+              <button class="btn sm danger" onclick="deleteRedirect('${r.id}')">Delete</button>
+            </div>
+          ` : '<span class="text-muted" style="font-size:12px">Read-only</span>'}
         </td>
       </tr>
     `).join("");
@@ -2951,7 +3059,8 @@ async function loadMedia() {
     const tbody = $("#mediaTableBody");
 
     if (!items.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><h3>Media library empty</h3><p>Register media assets and public object URLs.</p><button class="btn sm primary" onclick="openMediaModal()">＋ Register Asset</button></td></tr>';
+      const btnHtml = hasCap("media.write") ? '<button class="btn sm primary" onclick="openMediaModal()">＋ Register Asset</button>' : '';
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><h3>Media library empty</h3><p>Register media assets and public object URLs.</p>${btnHtml}</td></tr>`;
       return;
     }
 
@@ -2967,7 +3076,7 @@ async function loadMedia() {
         <td style="text-align:right">
           <div class="row-actions" style="justify-content:flex-end">
             ${m.public_url ? `<button class="btn sm" onclick="navigator.clipboard.writeText('${escapeHtml(m.public_url)}'); showToast('URL copied to clipboard!', 'info')">Copy URL</button>` : ""}
-            <button class="btn sm danger" onclick="deleteMedia('${m.id}')">Delete</button>
+            ${hasCap("content.publish") ? `<button class="btn sm danger" onclick="deleteMedia('${m.id}')">Delete</button>` : ""}
           </div>
         </td>
       </tr>
@@ -3018,32 +3127,61 @@ async function deleteMedia(id) {
 // ---------------------------------------------------------------------------
 async function loadMembers() {
   try {
-    const data = await api("/api/admin/v1/members");
+    const [data, rolesRes] = await Promise.all([
+      api("/api/admin/v1/members"),
+      api("/api/admin/v1/roles")
+    ]);
     const items = data.items || [];
     $("#badge-members").textContent = items.length;
     const tbody = $("#membersTableBody");
 
     if (!items.length) {
       tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No members found.</td></tr>';
-      return;
+    } else {
+      tbody.innerHTML = items.map(m => `
+        <tr>
+          <td><strong>${escapeHtml(m.email)}</strong></td>
+          <td><span class="operator-role ${m.role}">${escapeHtml(m.role.replace("_", " "))}</span></td>
+          <td>${m.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Inactive</span>'}</td>
+          <td>${formatDate(m.created_at)}</td>
+          <td style="text-align:right">
+            ${hasCap("members.manage") && m.role !== 'owner' ? `
+              <div class="row-actions" style="justify-content:flex-end">
+                <button class="btn sm" onclick="openMemberModal('${encodeURIComponent(m.email)}', '${escapeHtml(m.role)}', ${m.active ? 1 : 0})">Edit / Password</button>
+                <button class="btn sm" onclick="toggleMemberActive('${encodeURIComponent(m.email)}', ${m.active ? 0 : 1})">${m.active ? 'Deactivate' : 'Activate'}</button>
+              </div>
+            ` : (currentUser.email === m.email ? `<button class="btn sm" onclick="openChangePasswordModal()">Change Password</button>` : "")}
+          </td>
+        </tr>
+      `).join("");
     }
 
-    tbody.innerHTML = items.map(m => `
-      <tr>
-        <td><strong>${escapeHtml(m.email)}</strong></td>
-        <td><span class="operator-role ${m.role}">${m.role}</span></td>
-        <td>${m.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Inactive</span>'}</td>
-        <td>${formatDate(m.created_at)}</td>
-        <td style="text-align:right">
-          ${currentUser.role === 'owner' && m.role !== 'owner' ? `
-            <div class="row-actions" style="justify-content:flex-end">
-              <button class="btn sm" onclick="openMemberModal('${encodeURIComponent(m.email)}', '${escapeHtml(m.role)}', ${m.active ? 1 : 0})">Edit / Password</button>
-              <button class="btn sm" onclick="toggleMemberActive('${encodeURIComponent(m.email)}', ${m.active ? 0 : 1})">${m.active ? 'Deactivate' : 'Activate'}</button>
-            </div>
-          ` : (currentUser.email === m.email ? `<button class="btn sm" onclick="openChangePasswordModal()">Change Password</button>` : "")}
-        </td>
-      </tr>
-    `).join("");
+    const matrixBody = $("#rolesMatrixBody");
+    const rolesList = rolesRes?.roles || [];
+    if (matrixBody && rolesList.length) {
+      const check = (caps, required) => {
+        const ok = Array.isArray(required) ? required.every(c => caps.includes(c)) : caps.includes(required);
+        return ok ? '<span class="perm-check yes">✓</span>' : '<span class="perm-check no">—</span>';
+      };
+      matrixBody.innerHTML = rolesList.map(r => {
+        const c = r.capabilities || [];
+        return `
+          <tr>
+            <td>
+              <span class="operator-role ${r.id}">${escapeHtml(r.label)}</span>
+              <div style="font-size:11px;color:var(--muted);margin-top:4px;max-width:260px">${escapeHtml(r.summary)}</div>
+            </td>
+            <td style="text-align:center">${check(c, "content.write")}</td>
+            <td style="text-align:center">${check(c, "content.publish")}</td>
+            <td style="text-align:center">${check(c, ["content.seo.write", "redirects.write"])}</td>
+            <td style="text-align:center">${check(c, "social.posts.write")}</td>
+            <td style="text-align:center">${check(c, ["social.posts.publish", "social.channels.manage"])}</td>
+            <td style="text-align:center">${check(c, ["settings.write", "audit.read"])}</td>
+            <td style="text-align:center">${check(c, "members.manage")}</td>
+          </tr>
+        `;
+      }).join("");
+    }
   } catch (err) {
     showToast(err.message, "error");
   }
@@ -3279,9 +3417,13 @@ async function loadSocialPosts() {
 
     const tbody = $("#socialPostsTableBody");
     if (!socialPostsCache.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><h3>No social posts yet</h3><p>Compose a post for your Founder Profile, Company Profile, or both across all platforms.</p><button class="btn sm primary" onclick="openSocialPostModal()">＋ Compose Post</button></td></tr>';
+      const btnHtml = hasCap("social.posts.write") ? '<button class="btn sm primary" onclick="openSocialPostModal()">＋ Compose Post</button>' : '';
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state"><h3>No social posts yet</h3><p>Compose a post for your Founder Profile, Company Profile, or both across all platforms.</p>${btnHtml}</td></tr>`;
       return;
     }
+
+    const userCanWritePost = hasCap("social.posts.write");
+    const userCanPublishPost = hasCap("social.posts.publish");
 
     tbody.innerHTML = socialPostsCache.map(p => {
       const deliveriesHtml = (p.deliveries && p.deliveries.length)
@@ -3306,9 +3448,9 @@ async function loadSocialPosts() {
         : (p.scheduled_at ? `Due: ${formatDate(p.scheduled_at.replace(" ", "T") + "Z")}` : `Drafted: ${formatDate(p.created_at)}`);
 
       const statusClass = p.status === "published" ? "published" : ((p.status === "failed" || p.status === "partial_failed") ? "archived" : "draft");
-      const canEdit = ["draft", "scheduled", "failed", "partial_failed", "cancelled"].includes(p.status);
-      const canPublish = ["draft", "scheduled"].includes(p.status);
-      const canRetry = ["failed", "partial_failed"].includes(p.status);
+      const canEdit = userCanWritePost && ["draft", "scheduled", "failed", "partial_failed", "cancelled"].includes(p.status);
+      const canPublish = userCanPublishPost && ["draft", "scheduled"].includes(p.status);
+      const canRetry = userCanPublishPost && ["failed", "partial_failed"].includes(p.status);
 
       return `
         <tr>
@@ -3326,7 +3468,7 @@ async function loadSocialPosts() {
               ${canPublish ? `<button class="btn sm success" onclick="publishSocialPostNow('${p.id}')">Publish Now</button>` : ""}
               ${canRetry ? `<button class="btn sm success" onclick="retrySocialPost('${p.id}')">Retry Failed</button>` : ""}
               ${canEdit ? `<button class="btn sm" onclick="openSocialPostModal('${p.id}')">Edit</button>` : ""}
-              <button class="btn sm danger" onclick="deleteSocialPost('${p.id}')">Delete</button>
+              ${userCanWritePost ? `<button class="btn sm danger" onclick="deleteSocialPost('${p.id}')">Delete</button>` : '<span class="text-muted" style="font-size:12px">Read-only</span>'}
             </div>
           </td>
         </tr>
@@ -3338,6 +3480,7 @@ async function loadSocialPosts() {
 }
 
 function renderSocialAccountsViewContent() {
+  const canManageChannels = hasCap("social.channels.manage");
   const visibleAccounts = socialAccountsProfileFilter
     ? socialAccountsCache.filter(acc => (acc.profile_type || "company") === socialAccountsProfileFilter)
     : socialAccountsCache;
@@ -3360,11 +3503,13 @@ function renderSocialAccountsViewContent() {
         </td>
         <td>${acc.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Paused</span>'}</td>
         <td style="text-align:right">
-          <div class="row-actions" style="justify-content:flex-end">
-            <button class="btn sm" onclick="toggleSocialAccount('${acc.id}', ${acc.active ? 0 : 1})">${acc.active ? "Pause" : "Activate"}</button>
-            <button class="btn sm" onclick="openSocialAccountModal('${acc.platform}', '${acc.id}')">Edit</button>
-            <button class="btn sm danger" onclick="deleteSocialAccount('${acc.id}')">Remove</button>
-          </div>
+          ${canManageChannels ? `
+            <div class="row-actions" style="justify-content:flex-end">
+              <button class="btn sm" onclick="toggleSocialAccount('${acc.id}', ${acc.active ? 0 : 1})">${acc.active ? "Pause" : "Activate"}</button>
+              <button class="btn sm" onclick="openSocialAccountModal('${acc.platform}', '${acc.id}')">Edit</button>
+              <button class="btn sm danger" onclick="deleteSocialAccount('${acc.id}')">Remove</button>
+            </div>
+          ` : '<span class="text-muted" style="font-size:12px">Read-only</span>'}
         </td>
       </tr>
     `).join("");
@@ -3390,10 +3535,12 @@ function renderSocialAccountsViewContent() {
           Max ${p.maxChars.toLocaleString()} chars · Media: ${escapeHtml(p.supportedMedia.join(", "))}<br>
           ${escapeHtml(p.notes)}
         </div>
-        <div class="platform-card-actions">
-          <button class="btn sm primary" onclick="openSocialAccountModal('${p.id}', null, '${defaultNewProfile}')">＋ Connect</button>
-          ${p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
-        </div>
+        ${canManageChannels ? `
+          <div class="platform-card-actions">
+            <button class="btn sm primary" onclick="openSocialAccountModal('${p.id}', null, '${defaultNewProfile}')">＋ Connect</button>
+            ${p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
+          </div>
+        ` : ""}
       </div>
     `;
   }).join("");
@@ -3402,7 +3549,7 @@ function renderSocialAccountsViewContent() {
 async function loadSocialAccountsView() {
   try {
     await ensureSocialMetadata();
-    if (["owner", "admin"].includes(currentUser.role)) {
+    if (hasCap("social.channels.manage")) {
       socialOAuthAppsCache = await api("/api/admin/v1/social/oauth-apps");
     }
     renderSocialAccountsViewContent();
@@ -3506,6 +3653,15 @@ async function openSocialPostModal(postId = null) {
     $("#spScheduledAt").value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   }
 
+  const publishOpt = $("#spActionMode option[value='publish_now']");
+  if (publishOpt) {
+    const canPub = hasCap("social.posts.publish");
+    publishOpt.disabled = !canPub;
+    publishOpt.hidden = !canPub;
+    if (!canPub && $("#spActionMode").value === "publish_now") {
+      $("#spActionMode").value = "scheduled";
+    }
+  }
   toggleSocialScheduleField();
   updateSocialCharCounter();
   socialPostDialog.showModal();

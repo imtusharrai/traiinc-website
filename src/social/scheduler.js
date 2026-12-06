@@ -5,6 +5,7 @@
  * encrypted credential management, and Cloudflare Cron dispatch engine.
  */
 
+import { hasCapability } from "../rbac.js";
 import { decryptCredentials, encryptCredentials, generatePkcePair, bytesToBase64Url } from "./crypto.js";
 import {
   buildOAuthAuthorizeUrl,
@@ -16,7 +17,6 @@ import {
   validatePostForAccount
 } from "./platforms.js";
 
-const ROLES = { owner: 5, admin: 4, editor: 3, seo_manager: 2, viewer: 1 };
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
 function json(data, status = 200, headers = {}) {
@@ -306,7 +306,6 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
   const subResource = parts[4] || "";
   const id = parts[5] || "";
   const action = parts[6] || "";
-  const userLevel = ROLES[member.role] || 0;
 
   // 1. Platform catalog + OAuth configuration status
   if (request.method === "GET" && subResource === "platforms") {
@@ -322,7 +321,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
   // 2. OAuth App Credentials Config (Client ID + encrypted Client Secret)
   if (subResource === "oauth-apps") {
     if (request.method === "GET") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "social.channels.manage")) return json({ error: "Forbidden: social.channels.manage permission required" }, 403);
       const oauthMap = await loadOAuthAppsMap(env);
       const apps = {};
       for (const [platformId, val] of Object.entries(oauthMap)) {
@@ -335,7 +334,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "PATCH") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "social.channels.manage")) return json({ error: "Forbidden: social.channels.manage permission required" }, 403);
       const parsed = await parseBody(request);
       if (parsed.error) return parsed.error;
       const { platform, client_id, client_secret } = parsed.data;
@@ -369,7 +368,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
 
   // 3. OAuth Start & Callback
   if (subResource === "oauth" && id === "start" && request.method === "POST") {
-    if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+    if (!hasCapability(member.role, "social.channels.manage")) return json({ error: "Forbidden: social.channels.manage permission required" }, 403);
     const parsed = await parseBody(request);
     if (parsed.error) return parsed.error;
 
@@ -501,7 +500,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "POST" && !id) {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "social.channels.manage")) return json({ error: "Forbidden: social.channels.manage permission required" }, 403);
       const parsed = await parseBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -543,7 +542,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "PATCH" && id) {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "social.channels.manage")) return json({ error: "Forbidden: social.channels.manage permission required" }, 403);
       const current = await env.DB.prepare("SELECT * FROM cms_social_accounts WHERE id = ?").bind(id).first();
       if (!current) return json({ error: "Account not found" }, 404);
 
@@ -576,7 +575,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "DELETE" && id) {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "social.channels.manage")) return json({ error: "Forbidden: social.channels.manage permission required" }, 403);
       const result = await env.DB.prepare("DELETE FROM cms_social_accounts WHERE id = ?").bind(id).run();
       if (!result.meta.changes) return json({ error: "Account not found" }, 404);
       await auditFn(env, member, "social.account.delete", "social_account", id, {});
@@ -652,7 +651,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "POST" && !id) {
-      if (userLevel < ROLES.editor) return json({ error: "Forbidden: editor role required" }, 403);
+      if (!hasCapability(member.role, "social.posts.write")) return json({ error: "Forbidden: social.posts.write permission required" }, 403);
       const parsed = await parseBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -703,7 +702,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "PATCH" && id && !action) {
-      if (userLevel < ROLES.editor) return json({ error: "Forbidden: editor role required" }, 403);
+      if (!hasCapability(member.role, "social.posts.write")) return json({ error: "Forbidden: social.posts.write permission required" }, 403);
       const current = await env.DB.prepare("SELECT * FROM cms_social_posts WHERE id = ?").bind(id).first();
       if (!current) return json({ error: "Post not found" }, 404);
       if (current.status === "publishing" || current.status === "published") {
@@ -754,7 +753,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "POST" && id && action === "publish-now") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required to publish" }, 403);
+      if (!hasCapability(member.role, "social.posts.publish")) return json({ error: "Forbidden: social.posts.publish permission required" }, 403);
       const claim = await env.DB.prepare(
         "UPDATE cms_social_posts SET status = 'publishing', updated_by = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('draft', 'scheduled', 'failed', 'partial_failed')"
       ).bind(member.email, id).run();
@@ -768,7 +767,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "POST" && id && action === "retry") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required to retry" }, 403);
+      if (!hasCapability(member.role, "social.posts.publish")) return json({ error: "Forbidden: social.posts.publish permission required" }, 403);
       const claim = await env.DB.prepare(
         "UPDATE cms_social_posts SET status = 'publishing', updated_by = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('partial_failed', 'failed')"
       ).bind(member.email, id).run();
@@ -782,7 +781,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "POST" && id && action === "cancel") {
-      if (userLevel < ROLES.editor) return json({ error: "Forbidden: editor role required" }, 403);
+      if (!hasCapability(member.role, "social.posts.write")) return json({ error: "Forbidden: social.posts.write permission required" }, 403);
       const res = await env.DB.prepare(
         "UPDATE cms_social_posts SET status = 'cancelled', updated_by = ?, updated_at = datetime('now') WHERE id = ? AND status IN ('draft', 'scheduled')"
       ).bind(member.email, id).run();
@@ -792,7 +791,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     }
 
     if (request.method === "DELETE" && id) {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "social.posts.write")) return json({ error: "Forbidden: social.posts.write permission required" }, 403);
       const res = await env.DB.prepare("DELETE FROM cms_social_posts WHERE id = ?").bind(id).run();
       if (!res?.meta?.changes) return json({ error: "Post not found" }, 404);
       await auditFn(env, member, "social.post.delete", "social_post", id, {});

@@ -1,7 +1,7 @@
 import { handleSocialAdminApi, runSocialCron } from "./social/scheduler.js";
+import { ROLES, ROLE_CATALOG, isValidRole, hasCapability, getCapabilitiesForRole, getRoleMeta } from "./rbac.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
-const ROLES = { owner: 5, admin: 4, editor: 3, seo_manager: 2, viewer: 1 };
 const VALID_CONTENT_TYPES = new Set([
   "page", "service", "blog", "case_study", "landing_page", "navigation", "footer"
 ]);
@@ -362,7 +362,14 @@ async function handleLogin(request, env) {
   await audit(env, { email: member.email }, "auth.login", "auth", sessionId, { ip: clientIp || "unknown" });
 
   return json(
-    { member: { email: member.email, role: member.role } },
+    {
+      member: {
+        email: member.email,
+        role: member.role,
+        role_label: getRoleMeta(member.role).label,
+        capabilities: getCapabilitiesForRole(member.role)
+      }
+    },
     200,
     { "set-cookie": buildSessionCookie(request, rawToken, SESSION_TTL_SECONDS) }
   );
@@ -476,14 +483,20 @@ async function adminApi(request, env, ctx, member) {
   const subAction = parts[5] || "";
   const userLevel = ROLES[member.role] || 0;
 
-  // 1. Current user identity / session info & password change
+  // 1. Current user identity / session info & role catalog
   if (request.method === "GET" && resource === "me") {
     return json({
       member: {
         email: member.email,
-        role: member.role
+        role: member.role,
+        role_label: getRoleMeta(member.role).label,
+        capabilities: getCapabilitiesForRole(member.role)
       }
     });
+  }
+
+  if (request.method === "GET" && resource === "roles") {
+    return json({ roles: ROLE_CATALOG });
   }
 
   if (request.method === "POST" && resource === "auth" && id === "change-password") {
@@ -656,7 +669,7 @@ async function adminApi(request, env, ctx, member) {
 
     // Create entry
     if (request.method === "POST" && !id) {
-      if (userLevel < ROLES.editor) return json({ error: "Forbidden: editor role required" }, 403);
+      if (!hasCapability(member.role, "content.write")) return json({ error: "Forbidden: content.write permission required" }, 403);
 
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
@@ -702,7 +715,11 @@ async function adminApi(request, env, ctx, member) {
 
     // Update entry (PATCH)
     if (request.method === "PATCH" && id) {
-      if (userLevel < ROLES.editor) return json({ error: "Forbidden: editor role required" }, 403);
+      const canWriteContent = hasCapability(member.role, "content.write");
+      const canWriteSeo = hasCapability(member.role, "content.seo.write");
+      if (!canWriteContent && !canWriteSeo) {
+        return json({ error: "Forbidden: content.write or content.seo.write permission required" }, 403);
+      }
 
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
@@ -710,6 +727,16 @@ async function adminApi(request, env, ctx, member) {
 
       const current = await env.DB.prepare("SELECT * FROM cms_entries WHERE id = ?").bind(id).first();
       if (!current) return json({ error: "Not found" }, 404);
+
+      if (!canWriteContent) {
+        const titleChanged = body.title !== undefined && String(body.title).trim().slice(0, 240) !== current.title;
+        const slugChanged = body.slug !== undefined && slug(body.slug) !== current.slug;
+        const typeChanged = body.content_type !== undefined && String(body.content_type).trim().toLowerCase() !== current.content_type;
+        const dataChanged = body.data !== undefined && JSON.stringify(body.data) !== current.data_json;
+        if (titleChanged || slugChanged || typeChanged || dataChanged) {
+          return json({ error: "Forbidden: role can only update SEO metadata" }, 403);
+        }
+      }
 
       const title = body.title !== undefined ? String(body.title).trim().slice(0, 240) : current.title;
       const entrySlug = body.slug !== undefined ? slug(body.slug) : current.slug;
@@ -755,7 +782,7 @@ async function adminApi(request, env, ctx, member) {
 
     // Publish entry
     if (request.method === "POST" && id && subAction === "publish") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "content.publish")) return json({ error: "Forbidden: content.publish permission required" }, 403);
       const current = await env.DB.prepare("SELECT slug, status FROM cms_entries WHERE id = ?").bind(id).first();
       if (!current) return json({ error: "Not found" }, 404);
 
@@ -771,7 +798,7 @@ async function adminApi(request, env, ctx, member) {
 
     // Unpublish entry
     if (request.method === "POST" && id && subAction === "unpublish") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "content.publish")) return json({ error: "Forbidden: content.publish permission required" }, 403);
       const current = await env.DB.prepare("SELECT slug, status FROM cms_entries WHERE id = ?").bind(id).first();
       if (!current) return json({ error: "Not found" }, 404);
 
@@ -787,7 +814,7 @@ async function adminApi(request, env, ctx, member) {
 
     // Archive entry (POST /entries/:id/archive or DELETE /entries/:id)
     if ((request.method === "POST" && id && subAction === "archive") || (request.method === "DELETE" && id)) {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "content.publish")) return json({ error: "Forbidden: content.publish permission required" }, 403);
       const current = await env.DB.prepare("SELECT slug, status FROM cms_entries WHERE id = ?").bind(id).first();
       if (!current) return json({ error: "Not found" }, 404);
 
@@ -814,7 +841,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "POST") {
-      if (userLevel < ROLES.editor) return json({ error: "Forbidden: editor role required" }, 403);
+      if (!hasCapability(member.role, "media.write")) return json({ error: "Forbidden: media.write permission required" }, 403);
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -837,7 +864,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "DELETE" && id) {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "content.publish")) return json({ error: "Forbidden: admin role required" }, 403);
       const result = await env.DB.prepare("DELETE FROM cms_media_assets WHERE id = ?").bind(id).run();
       if (!result.meta.changes) return json({ error: "Not found" }, 404);
       await audit(env, member, "media.delete", "media", id);
@@ -855,7 +882,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "POST") {
-      if (userLevel < ROLES.seo_manager) return json({ error: "Forbidden: seo_manager role required" }, 403);
+      if (!hasCapability(member.role, "redirects.write")) return json({ error: "Forbidden: redirects.write permission required" }, 403);
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -889,7 +916,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "PATCH" && id) {
-      if (userLevel < ROLES.seo_manager) return json({ error: "Forbidden: seo_manager role required" }, 403);
+      if (!hasCapability(member.role, "redirects.write")) return json({ error: "Forbidden: redirects.write permission required" }, 403);
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -910,7 +937,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "DELETE" && id) {
-      if (userLevel < ROLES.seo_manager) return json({ error: "Forbidden: seo_manager role required" }, 403);
+      if (!hasCapability(member.role, "redirects.write")) return json({ error: "Forbidden: redirects.write permission required" }, 403);
       const result = await env.DB.prepare("DELETE FROM cms_redirects WHERE id = ?").bind(id).run();
       if (!result.meta.changes) return json({ error: "Not found" }, 404);
       await audit(env, member, "redirect.delete", "redirect", id);
@@ -921,7 +948,7 @@ async function adminApi(request, env, ctx, member) {
   // 6. Team & Access Control
   if (resource === "members") {
     if (request.method === "GET") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "members.read")) return json({ error: "Forbidden: members.read permission required" }, 403);
       const { results = [] } = await env.DB.prepare(
         "SELECT email, role, active, password_updated_at, created_at, updated_at, (password_hash IS NOT NULL AND password_hash != '') AS has_password FROM cms_members ORDER BY role = 'owner' DESC, role, email"
       ).all();
@@ -929,7 +956,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "POST") {
-      if (userLevel < ROLES.owner) return json({ error: "Forbidden: owner role required to manage team members" }, 403);
+      if (!hasCapability(member.role, "members.manage")) return json({ error: "Forbidden: owner role required to manage team members" }, 403);
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -940,7 +967,7 @@ async function adminApi(request, env, ctx, member) {
       const rawPassword = typeof body.password === "string" ? body.password : "";
 
       if (!email || !email.includes("@")) return json({ error: "Valid email is required" }, 400);
-      if (!ROLES[role]) return json({ error: `Invalid role. Must be one of: ${Object.keys(ROLES).join(", ")}` }, 400);
+      if (!isValidRole(role)) return json({ error: `Invalid role. Must be one of: ${Object.keys(ROLES).join(", ")}` }, 400);
 
       if (role === "owner") {
         return json({ error: "Cannot create an additional owner. There can be only one owner." }, 400);
@@ -986,7 +1013,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "PATCH" && id) {
-      if (userLevel < ROLES.owner) return json({ error: "Forbidden: owner role required to modify team members" }, 403);
+      if (!hasCapability(member.role, "members.manage")) return json({ error: "Forbidden: owner role required to modify team members" }, 403);
       const targetEmail = decodeURIComponent(id).toLowerCase().trim();
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
@@ -1008,7 +1035,7 @@ async function adminApi(request, env, ctx, member) {
 
       const requestedRole = body.role !== undefined ? String(body.role).toLowerCase().trim() : target.role;
 
-      if (!ROLES[requestedRole]) return json({ error: `Invalid role` }, 400);
+      if (!isValidRole(requestedRole)) return json({ error: `Invalid role` }, 400);
 
       // Never allow the sole owner to be demoted or have role changed
       if (target.role === "owner" && requestedRole !== "owner") {
@@ -1058,7 +1085,9 @@ async function adminApi(request, env, ctx, member) {
   // 7. Site Settings
   if (resource === "settings") {
     if (request.method === "GET") {
-      const { results = [] } = await env.DB.prepare("SELECT setting_key, value_json, updated_by, updated_at FROM cms_settings").all();
+      const { results = [] } = await env.DB.prepare(
+        "SELECT setting_key, value_json, updated_by, updated_at FROM cms_settings WHERE setting_key NOT LIKE '%_enc'"
+      ).all();
       const settings = {};
       for (const row of results) {
         try {
@@ -1071,7 +1100,7 @@ async function adminApi(request, env, ctx, member) {
     }
 
     if (request.method === "PATCH") {
-      if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+      if (!hasCapability(member.role, "settings.write")) return json({ error: "Forbidden: settings.write permission required" }, 403);
       const parsed = await parseJsonBody(request);
       if (parsed.error) return parsed.error;
       const body = parsed.data;
@@ -1102,7 +1131,7 @@ async function adminApi(request, env, ctx, member) {
 
   // 8. Audit Log
   if (resource === "audit" && request.method === "GET") {
-    if (userLevel < ROLES.admin) return json({ error: "Forbidden: admin role required" }, 403);
+    if (!hasCapability(member.role, "audit.read")) return json({ error: "Forbidden: audit.read permission required" }, 403);
     const { results = [] } = await env.DB.prepare(
       "SELECT id, actor_email, action, entity_type, entity_id, detail_json, created_at FROM cms_audit_logs ORDER BY created_at DESC LIMIT 50"
     ).all();
@@ -1155,7 +1184,9 @@ export default {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405, { "access-control-allow-origin": "*" });
       }
-      const { results = [] } = await env.DB.prepare("SELECT setting_key, value_json, updated_at FROM cms_settings").all();
+      const { results = [] } = await env.DB.prepare(
+        "SELECT setting_key, value_json, updated_at FROM cms_settings WHERE setting_key NOT LIKE '%_enc'"
+      ).all();
       const settings = {};
       for (const row of results) {
         try {

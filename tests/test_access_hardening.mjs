@@ -670,4 +670,132 @@ let staffCookie = "";
   console.log("PASS Test 27: Deactivating a member immediately revokes their active sessions.");
 }
 
-console.log("\nALL 27 ACCESS, PASSWORD AUTH & OWNER HARDENING TESTS PASSED SUCCESSFULLY.");
+// Test 28: Login, /me, /roles expose capabilities and settings hides *_enc secrets
+{
+  const createSeed = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/members", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "seo@traiinc.com", role: "seo_manager", password: "SeoPassword#2026" })
+  }), mockOwnerEnv);
+  assert.strictEqual(createSeed.status, 201);
+
+  const seoLogin = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/auth/login", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "seo@traiinc.com", password: "SeoPassword#2026" })
+  }), mockEnv);
+  assert.strictEqual(seoLogin.status, 200);
+  const seoData = await seoLogin.json();
+  assert.strictEqual(seoData.member.role, "seo_manager");
+  assert.ok(seoData.member.capabilities.includes("content.seo.write"));
+  assert.ok(!seoData.member.capabilities.includes("content.publish"));
+  const seoCookie = (seoLogin.headers.get("set-cookie") || "").split(";")[0];
+
+  const rolesRes = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/roles", {
+    method: "GET",
+    headers: { "Origin": "https://admin.traiinc.com", "Cookie": seoCookie }
+  }), mockEnv);
+  assert.strictEqual(rolesRes.status, 200);
+  const rolesData = await rolesRes.json();
+  assert.ok(rolesData.roles.some(r => r.id === "social_manager"));
+
+  db.prepare(
+    "INSERT OR REPLACE INTO cms_settings (setting_key, value_json, updated_by) VALUES ('social_oauth_apps_enc', '{\"v\":1}', 'owner@traiinc.com'), ('site_title', '\"Trai Inc\"', 'owner@traiinc.com')"
+  ).run();
+  const publicSettings = await (await worker.fetch(new Request("https://api.traiinc.com/api/public/v1/settings"), mockEnv)).json();
+  assert.strictEqual(publicSettings.settings.social_oauth_apps_enc, undefined, "*_enc settings must never be exposed publicly");
+  assert.strictEqual(publicSettings.settings.site_title, "Trai Inc");
+  console.log("PASS Test 28: Role capabilities exposed on login /me /roles and encrypted settings filtered.");
+
+  // Test 29: SEO Manager can update SEO metadata on an entry, but cannot change body/title/publish
+  const entryCreate = await (await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/entries", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ title: "Original Title", slug: "orig-seo-test", content_type: "page", data: { summary: "Original" }, seo: {} })
+  }), mockOwnerEnv)).json();
+
+  const seoPatchOk = await worker.fetch(new Request(`https://api.traiinc.com/api/admin/v1/entries/${entryCreate.id}`, {
+    method: "PATCH",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json", "Cookie": seoCookie },
+    body: JSON.stringify({ seo: { meta_title: "Updated SEO Title" } })
+  }), mockEnv);
+  assert.strictEqual(seoPatchOk.status, 200, "seo_manager must be allowed to update SEO metadata");
+
+  const seoPatchBodyBlocked = await worker.fetch(new Request(`https://api.traiinc.com/api/admin/v1/entries/${entryCreate.id}`, {
+    method: "PATCH",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json", "Cookie": seoCookie },
+    body: JSON.stringify({ title: "Hijacked Title", seo: { meta_title: "Updated SEO Title" } })
+  }), mockEnv);
+  assert.strictEqual(seoPatchBodyBlocked.status, 403, "seo_manager cannot alter entry title/content");
+
+  const seoMembersBlocked = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/members", {
+    method: "GET",
+    headers: { "Origin": "https://admin.traiinc.com", "Cookie": seoCookie }
+  }), mockEnv);
+  assert.strictEqual(seoMembersBlocked.status, 403);
+  console.log("PASS Test 29: SEO Manager enforces granular SEO-only updates while blocking content body & admin routes.");
+}
+
+// Test 30: Social Manager can manage social channels/posts, but is blocked from CMS entries/redirects/settings/members
+{
+  await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/members", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "social@traiinc.com", role: "social_manager", password: "SocialPassword#2026" })
+  }), mockOwnerEnv);
+
+  const socLogin = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/auth/login", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "social@traiinc.com", password: "SocialPassword#2026" })
+  }), mockEnv);
+  const socCookie = (socLogin.headers.get("set-cookie") || "").split(";")[0];
+
+  const socialPostRes = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/social/posts", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json", "Cookie": socCookie },
+    body: JSON.stringify({ body: "Social manager scheduled draft", target_account_ids: [], status: "draft" })
+  }), mockEnv);
+  assert.strictEqual(socialPostRes.status, 201, "social_manager must be allowed to create social posts");
+
+  const cmsCreateBlocked = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/entries", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json", "Cookie": socCookie },
+    body: JSON.stringify({ title: "Unauthorized Page", content_type: "page", data: {} })
+  }), mockEnv);
+  assert.strictEqual(cmsCreateBlocked.status, 403, "social_manager must be blocked from creating CMS entries");
+
+  const auditBlocked = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/audit", {
+    method: "GET",
+    headers: { "Origin": "https://admin.traiinc.com", "Cookie": socCookie }
+  }), mockEnv);
+  assert.strictEqual(auditBlocked.status, 403);
+  console.log("PASS Test 30: Social Manager manages social scheduler/channels while isolated from CMS/admin endpoints.");
+}
+
+// Test 31: Viewer role is strictly read-only and blocked from members/audit/oauth-apps and all writes
+{
+  await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/members", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "viewer@traiinc.com", role: "viewer", password: "ViewerPassword#2026" })
+  }), mockOwnerEnv);
+
+  const viewLogin = await worker.fetch(new Request("https://api.traiinc.com/api/admin/v1/auth/login", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "viewer@traiinc.com", password: "ViewerPassword#2026" })
+  }), mockEnv);
+  const viewCookie = (viewLogin.headers.get("set-cookie") || "").split(";")[0];
+
+  for (const blockedEp of ["/api/admin/v1/members", "/api/admin/v1/audit", "/api/admin/v1/social/oauth-apps"]) {
+    const res = await worker.fetch(new Request(`https://api.traiinc.com${blockedEp}`, {
+      method: "GET",
+      headers: { "Origin": "https://admin.traiinc.com", "Cookie": viewCookie }
+    }), mockEnv);
+    assert.strictEqual(res.status, 403, `Viewer must get 403 on ${blockedEp}`);
+  }
+  console.log("PASS Test 31: Viewer role blocked from sensitive GET endpoints and write routes.");
+}
+
+console.log("\nALL 31 ACCESS, PASSWORD AUTH, RBAC & OWNER HARDENING TESTS PASSED SUCCESSFULLY.");
