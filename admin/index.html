@@ -862,6 +862,53 @@ dialog::backdrop {
   color: #065f46;
   border: 1px solid #a7f3d0;
 }
+.guide-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.guide-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guide-steps {
+  margin: 10px 0 10px 18px;
+  color: #334155;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.guide-steps li + li { margin-top: 4px; }
+.guide-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.guide-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--red);
+  font-weight: 600;
+  font-size: 11px;
+  text-decoration: none;
+}
+.guide-link-btn:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
 .account-group-box {
   margin-bottom: 10px;
   border: 1px solid var(--border);
@@ -2020,6 +2067,14 @@ dialog::backdrop {
         <input class="form-input" id="saName" required placeholder="e.g. Tushar Rai — LinkedIn or Trai Inc Official">
       </div>
 
+      <details id="saSetupGuideDetails" class="guide-box" open>
+        <summary>
+          <span>How to Get Access &amp; Official Portal Links</span>
+          <span class="slug-tag" id="saGuideDifficulty">—</span>
+        </summary>
+        <div id="saSetupGuideBody"></div>
+      </details>
+
       <div id="saOAuthBanner" class="hidden" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:12px;border-radius:8px;margin-bottom:16px">
         <div style="font-size:12px;font-weight:700;color:#15803d;margin-bottom:6px">OAuth 2.0 Configured</div>
         <p style="font-size:12px;color:#166534;margin-bottom:10px">Authorize directly in your browser or paste a manual access token below.</p>
@@ -2053,6 +2108,7 @@ dialog::backdrop {
           <button type="button" class="btn sm" onclick="navigator.clipboard.writeText($('#oaRedirectUri').value); showToast('Callback URL copied', 'info')">Copy</button>
         </div>
       </div>
+      <div id="oaSetupGuideBox" class="guide-box"></div>
       <div class="form-group">
         <label class="form-label" for="oaClientId">OAuth Client ID / App ID <span style="color:var(--red)">*</span></label>
         <input class="form-input" id="oaClientId" required placeholder="Paste Client ID">
@@ -2067,6 +2123,27 @@ dialog::backdrop {
       <button type="submit" class="btn primary">Save Encrypted Credentials</button>
     </div>
   </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: PLATFORM CONNECTION GUIDE & DIRECT LINKS                         -->
+<!-- ========================================================================= -->
+<dialog id="platformGuideDialog" aria-labelledby="pgModalTitle" style="max-width:640px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="pgModalTitle">Platform Setup Guide</h2>
+      <div class="form-desc" id="pgModalSubtitle">Step-by-step instructions and official API links</div>
+    </div>
+    <button type="button" class="modal-close" onclick="platformGuideDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <div class="modal-body" id="pgModalBody"></div>
+  <div class="modal-footer">
+    <button type="button" class="btn" onclick="platformGuideDialog.close()">Close</button>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="btn hidden" id="pgOAuthAppBtn">Configure OAuth App</button>
+      <button type="button" class="btn primary" id="pgConnectBtn">＋ Connect Channel</button>
+    </div>
+  </div>
 </dialog>
 
 <!-- Toasts container -->
@@ -3535,12 +3612,11 @@ function renderSocialAccountsViewContent() {
           Max ${p.maxChars.toLocaleString()} chars · Media: ${escapeHtml(p.supportedMedia.join(", "))}<br>
           ${escapeHtml(p.notes)}
         </div>
-        ${canManageChannels ? `
-          <div class="platform-card-actions">
-            <button class="btn sm primary" onclick="openSocialAccountModal('${p.id}', null, '${defaultNewProfile}')">＋ Connect</button>
-            ${p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
-          </div>
-        ` : ""}
+        <div class="platform-card-actions" style="flex-wrap:wrap">
+          ${canManageChannels ? `<button class="btn sm primary" onclick="openSocialAccountModal('${p.id}', null, '${defaultNewProfile}')">＋ Connect</button>` : ""}
+          ${canManageChannels && p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
+          <button class="btn sm" onclick="openPlatformGuideModal('${p.id}')">Guide ↗</button>
+        </div>
       </div>
     `;
   }).join("");
@@ -3868,6 +3944,71 @@ async function openSocialAccountModal(defaultPlatform = "linkedin", editId = nul
   socialAccountDialog.showModal();
 }
 
+function buildPlatformGuideHtml(spec) {
+  const guide = spec?.setupGuide;
+  if (!guide) {
+    return `<div class="form-desc">${escapeHtml(spec?.notes || "Configure API credentials to connect.")}</div>`;
+  }
+  const stepsHtml = (guide.steps || []).map(step => `<li>${escapeHtml(step)}</li>`).join("");
+  const linksHtml = (guide.links || []).map(l =>
+    `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="guide-link-btn">${escapeHtml(l.label)}</a>`
+  ).join("");
+  const scopesHtml = (spec.oauthScopes && spec.oauthScopes.length)
+    ? `<div style="margin-top:8px;color:var(--muted);font-size:11px">Required Scopes: <code style="font-family:var(--mono)">${escapeHtml(spec.oauthScopes.join(", "))}</code></div>`
+    : "";
+
+  return `
+    <ol class="guide-steps">${stepsHtml}</ol>
+    ${scopesHtml}
+    ${linksHtml ? `<div class="guide-links">${linksHtml}</div>` : ""}
+  `;
+}
+
+function openPlatformGuideModal(platformId) {
+  const spec = socialPlatformsCatalog.find(p => p.id === platformId);
+  if (!spec) return;
+  const guide = spec.setupGuide || {};
+  $("#pgModalTitle").textContent = `${spec.name} — Connection Guide`;
+  $("#pgModalSubtitle").textContent = guide.difficulty || spec.notes || "";
+
+  const callbackBox = spec.supportsOAuth
+    ? `<div class="form-group" style="margin-bottom:14px">
+         <label class="form-label">OAuth Callback / Redirect URI</label>
+         <div style="display:flex;gap:8px">
+           <input class="form-input" id="pgCallbackCopyInput" readonly value="${escapeHtml(`${API_BASE}/api/admin/v1/social/oauth/callback`)}" style="background:#f9fafb;font-family:var(--mono);font-size:12px">
+           <button type="button" class="btn sm" onclick="navigator.clipboard.writeText($('#pgCallbackCopyInput').value); showToast('Callback URL copied', 'info')">Copy</button>
+         </div>
+       </div>`
+    : "";
+
+  $("#pgModalBody").innerHTML = `
+    ${callbackBox}
+    <div class="guide-box" style="margin-bottom:0">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong style="color:#0f172a">Step-by-Step Setup &amp; Official Links</strong>
+        ${guide.difficulty ? `<span class="slug-tag">${escapeHtml(guide.difficulty)}</span>` : ""}
+      </div>
+      ${buildPlatformGuideHtml(spec)}
+    </div>
+  `;
+
+  const canManage = hasCap("social.channels.manage");
+  const oauthBtn = $("#pgOAuthAppBtn");
+  const connBtn = $("#pgConnectBtn");
+  oauthBtn.classList.toggle("hidden", !(canManage && spec.supportsOAuth));
+  connBtn.classList.toggle("hidden", !canManage);
+  oauthBtn.onclick = () => {
+    platformGuideDialog.close();
+    openOAuthAppModal(spec.id);
+  };
+  connBtn.onclick = () => {
+    platformGuideDialog.close();
+    openSocialAccountModal(spec.id, null, socialAccountsProfileFilter || "founder");
+  };
+
+  platformGuideDialog.showModal();
+}
+
 function renderSocialAccountDynamicFields(editId = null) {
   const platformId = $("#saPlatform").value;
   const spec = socialPlatformsCatalog.find(p => p.id === platformId);
@@ -3875,6 +4016,21 @@ function renderSocialAccountDynamicFields(editId = null) {
   if (!spec) return;
 
   $("#saPlatformNotes").textContent = spec.notes || "";
+  if ($("#saGuideDifficulty")) {
+    $("#saGuideDifficulty").textContent = spec.setupGuide?.difficulty || (spec.supportsOAuth ? "OAuth 2.0" : "Token / Key");
+  }
+  if ($("#saSetupGuideBody")) {
+    const oauthCallout = (spec.supportsOAuth && !spec.oauth_configured && !editId)
+      ? `<div style="margin-top:8px;padding:8px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;color:#92400e">
+           OAuth App Client ID/Secret not saved yet. <a href="javascript:void(0)" style="color:var(--red);font-weight:700" onclick="socialAccountDialog.close(); openOAuthAppModal('${spec.id}')">Configure OAuth App first →</a> (or paste a manual Access Token below).
+         </div>`
+      : "";
+    $("#saSetupGuideBody").innerHTML = buildPlatformGuideHtml(spec) + oauthCallout;
+  }
+  if ($("#saSetupGuideDetails")) {
+    $("#saSetupGuideDetails").open = !existing;
+  }
+
   if (spec.supportsOAuth && spec.oauth_configured && !editId) {
     $("#saOAuthBanner").classList.remove("hidden");
   } else {
@@ -3961,6 +4117,11 @@ async function openOAuthAppModal(platformId) {
   $("#oauthAppForm").reset();
   $("#oaPlatform").value = platformId;
   $("#oauthAppModalTitle").textContent = `${spec?.name || platformId} — OAuth 2.0 App Setup`;
+  if ($("#oaSetupGuideBox")) {
+    $("#oaSetupGuideBox").innerHTML = spec
+      ? `<strong style="color:#0f172a">Where to Get Client ID &amp; Secret</strong>${buildPlatformGuideHtml(spec)}`
+      : "";
+  }
   try {
     socialOAuthAppsCache = await api("/api/admin/v1/social/oauth-apps");
     $("#oaRedirectUri").value = socialOAuthAppsCache.redirect_uri || `${API_BASE}/api/admin/v1/social/oauth/callback`;

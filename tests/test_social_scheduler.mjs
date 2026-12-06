@@ -145,8 +145,11 @@ async function adminCall(pathArg, method = "GET", body = null) {
   const ids = new Set(data.platforms.map(p => p.id));
   for (const required of ["linkedin", "facebook", "instagram", "threads", "x", "youtube", "gbp", "bluesky", "mastodon", "telegram", "devto", "webhook"]) {
     assert.ok(ids.has(required), `Missing platform ${required}`);
+    const plat = data.platforms.find(p => p.id === required);
+    assert.ok(plat.setupGuide && Array.isArray(plat.setupGuide.steps) && plat.setupGuide.steps.length >= 3, `${required} must include step-by-step setupGuide`);
+    assert.ok(Array.isArray(plat.setupGuide.links) && plat.setupGuide.links.length >= 1 && plat.setupGuide.links.every(l => l.url.startsWith("https://")), `${required} must include https setup links`);
   }
-  console.log("PASS Test 2: All 12 social & distribution platforms exposed cleanly.");
+  console.log("PASS Test 2: All 12 social & distribution platforms exposed cleanly with official setup guides and links.");
 }
 
 // Test 3: Connect accounts across platforms; credentials stored encrypted and never leaked

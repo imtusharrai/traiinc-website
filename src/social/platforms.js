@@ -25,7 +25,22 @@ export const PLATFORMS = {
     configFields: [
       { key: "author_urn", label: "Author URN", placeholder: "urn:li:organization:123456 or urn:li:person:abc" }
     ],
-    notes: "Supports Personal Profile (urn:li:person:...) or Company Page (urn:li:organization:...)."
+    notes: "Supports Personal Profile (urn:li:person:...) or Company Page (urn:li:organization:...).",
+    setupGuide: {
+      difficulty: "OAuth 2.0 App (~5 min)",
+      steps: [
+        "Open LinkedIn Developer Portal and click Create App.",
+        "Link your Trai Inc LinkedIn Company Page under App Info and verify it.",
+        "Under the Products tab, request 'Share on LinkedIn' and 'Sign In with LinkedIn using OpenID Connect' (and Community Management API if posting to a Company Page).",
+        "Under Auth -> OAuth 2.0 settings, add this exact Redirect URL: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
+        "Copy Client ID & Primary Client Secret into OAuth App here. Founder profile auto-sets urn:li:person:...; for Company Page, connect a second LinkedIn channel with Author URN = urn:li:organization:<PAGE_ID>."
+      ],
+      links: [
+        { label: "LinkedIn Developer Portal ↗", url: "https://developer.linkedin.com/" },
+        { label: "Create / Manage Apps ↗", url: "https://www.linkedin.com/developers/apps" },
+        { label: "LinkedIn Posts API Docs ↗", url: "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api" }
+      ]
+    }
   },
   facebook: {
     id: "facebook",
@@ -44,7 +59,21 @@ export const PLATFORMS = {
     configFields: [
       { key: "page_id", label: "Facebook Page ID", placeholder: "123456789012345" }
     ],
-    notes: "Publishes text, link previews, photos, and videos to your Facebook Page via Meta Graph API."
+    notes: "Publishes text, link previews, photos, and videos to your Facebook Page via Meta Graph API.",
+    setupGuide: {
+      difficulty: "OAuth 2.0 App (~10 min)",
+      steps: [
+        "Open Meta for Developers -> My Apps -> Create App (choose Business use case / Authenticate & manage Pages).",
+        "Add the 'Facebook Login for Business' product and paste the Redirect URI: https://api.traiinc.com/api/admin/v1/social/oauth/callback into Valid OAuth Redirect URIs.",
+        "Copy App ID (Client ID) and App Secret from App Settings -> Basic into OAuth App here.",
+        "Click + Connect (Company Profile) -> Authorize with OAuth Popup -> grant Pages permissions. If you manage multiple Pages, paste your specific Facebook Page ID into Config."
+      ],
+      links: [
+        { label: "Meta App Dashboard ↗", url: "https://developers.facebook.com/apps/" },
+        { label: "Meta Graph API Explorer (Quick Token) ↗", url: "https://developers.facebook.com/tools/explorer/" },
+        { label: "Pages Publishing Docs ↗", url: "https://developers.facebook.com/docs/pages-api/posts" }
+      ]
+    }
   },
   instagram: {
     id: "instagram",
@@ -63,7 +92,21 @@ export const PLATFORMS = {
     configFields: [
       { key: "ig_user_id", label: "Instagram Business Account ID", placeholder: "17841400000000000" }
     ],
-    notes: "Instagram API requires an image or video URL (text-only posts are rejected by Meta)."
+    notes: "Instagram API requires an image or video URL (text-only posts are rejected by Meta).",
+    setupGuide: {
+      difficulty: "OAuth 2.0 App (~10 min)",
+      steps: [
+        "Switch your Instagram account(s) to a Business or Creator account and link it to your Facebook Page (Instagram Settings -> Account Type / Linked Accounts).",
+        "Use the same Meta App ID & Secret from Facebook (configure under OAuth App for Instagram with Redirect URI: https://api.traiinc.com/api/admin/v1/social/oauth/callback).",
+        "Enable Instagram Graph API / instagram_content_publish permissions in your Meta App.",
+        "Click + Connect (choose Founder Profile for personal Creator IG or Company Profile for brand IG) -> Authorize with OAuth Popup."
+      ],
+      links: [
+        { label: "Meta App Dashboard ↗", url: "https://developers.facebook.com/apps/" },
+        { label: "IG Content Publishing Docs ↗", url: "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/content-publishing" },
+        { label: "Graph API Explorer ↗", url: "https://developers.facebook.com/tools/explorer/" }
+      ]
+    }
   },
   threads: {
     id: "threads",
@@ -82,7 +125,20 @@ export const PLATFORMS = {
     configFields: [
       { key: "threads_user_id", label: "Threads User ID", placeholder: "1234567890" }
     ],
-    notes: "Publishes text, image, and video posts up to 500 characters via Meta Threads API."
+    notes: "Publishes text, image, and video posts up to 500 characters via Meta Threads API.",
+    setupGuide: {
+      difficulty: "OAuth 2.0 App (~10 min)",
+      steps: [
+        "In Meta App Dashboard, create/open your app and add the 'Access the Threads API' use case.",
+        "Go to Use Cases -> Access the Threads API -> Settings, and add Redirect Callback URL: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
+        "Note: Threads uses the Threads App ID & Threads App Secret shown inside the Threads API Settings tab (different from the main Facebook App Secret!).",
+        "Save those in OAuth App, then click Authorize with OAuth Popup. The scheduler automatically exchanges for a 60-day long-lived token."
+      ],
+      links: [
+        { label: "Meta App Dashboard ↗", url: "https://developers.facebook.com/apps/" },
+        { label: "Threads API Overview ↗", url: "https://developers.facebook.com/docs/threads" }
+      ]
+    }
   },
   x: {
     id: "x",
@@ -103,7 +159,21 @@ export const PLATFORMS = {
     configFields: [
       { key: "username", label: "X Handle", placeholder: "@inctrai" }
     ],
-    notes: "Enforces 280-character limit on standard posts via X API v2."
+    notes: "Enforces 280-character limit on standard posts via X API v2.",
+    setupGuide: {
+      difficulty: "OAuth 2.0 PKCE (~5 min)",
+      steps: [
+        "Open X Developer Portal -> Projects & Apps -> Select/create your App.",
+        "Open User Authentication Settings -> Set Up: set App permissions to 'Read and write' and Type of App to 'Web App' (OAuth 2.0 with PKCE).",
+        "Set Callback URI to: https://api.traiinc.com/api/admin/v1/social/oauth/callback and Website URL to https://traiinc.com",
+        "Copy the OAuth 2.0 Client ID and Client Secret into OAuth App here, then authorize once for your Founder X account and once for your Company X account."
+      ],
+      links: [
+        { label: "X Developer Portal ↗", url: "https://developer.x.com/" },
+        { label: "X API Console ↗", url: "https://console.x.com/" },
+        { label: "X OAuth 2.0 PKCE Guide ↗", url: "https://developer.x.com/en/docs/authentication/oauth-2-0/authorization-code" }
+      ]
+    }
   },
   youtube: {
     id: "youtube",
@@ -127,7 +197,21 @@ export const PLATFORMS = {
       { key: "channel_id", label: "Channel ID", placeholder: "UC..." },
       { key: "default_privacy", label: "Default Privacy (public|unlisted|private)", placeholder: "public" }
     ],
-    notes: "Uploads Shorts and Videos via YouTube Data API v3. Requires a direct video URL (<=20MB in Worker)."
+    notes: "Uploads Shorts and Videos via YouTube Data API v3. Requires a direct video URL (<=20MB in Worker).",
+    setupGuide: {
+      difficulty: "OAuth 2.0 App (~5 min)",
+      steps: [
+        "Open Google Cloud Console -> Select or create a project -> Enable 'YouTube Data API v3'.",
+        "Configure OAuth Consent Screen (add your Founder & Company Google emails as Test Users while in Testing, or publish the app for your org).",
+        "Under APIs & Services -> Credentials -> Create Credentials -> OAuth client ID (Web application), add Redirect URI: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
+        "Paste Client ID & Client Secret in OAuth App, then authorize each YouTube channel (Founder & Company) via OAuth Popup."
+      ],
+      links: [
+        { label: "Enable YouTube API v3 ↗", url: "https://console.cloud.google.com/apis/library/youtube.googleapis.com" },
+        { label: "Google Cloud Credentials ↗", url: "https://console.cloud.google.com/apis/credentials" },
+        { label: "OAuth Consent Screen ↗", url: "https://console.cloud.google.com/apis/consent" }
+      ]
+    }
   },
   gbp: {
     id: "gbp",
@@ -148,7 +232,21 @@ export const PLATFORMS = {
       { key: "account_id", label: "GBP Account ID", placeholder: "123456789012345678901" },
       { key: "location_id", label: "GBP Location ID", placeholder: "9876543210987654321" }
     ],
-    notes: "Publishes Google Business Profile Updates & CTAs for your Lucknow/Bengaluru/global locations."
+    notes: "Publishes Google Business Profile Updates & CTAs for your Lucknow/Bengaluru/global locations.",
+    setupGuide: {
+      difficulty: "OAuth + Google Review",
+      steps: [
+        "Submit Google's Business Profile API Access Request Form for your Google Cloud Project (Google requires approval before enabling GBP APIs).",
+        "Once approved, enable 'My Business Account Management API' and 'Google My Business API' in Google Cloud Console.",
+        "Use your Google Cloud OAuth 2.0 Web Client with Redirect URI: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
+        "Authorize via OAuth Popup (auto-populates GBP Account ID), then click Edit on the connected channel to add your specific GBP Location ID."
+      ],
+      links: [
+        { label: "Request GBP API Access Form ↗", url: "https://support.google.com/business/contact/business_profile_api" },
+        { label: "GBP API Prerequisites Docs ↗", url: "https://developers.google.com/my-business/content/prerequisites" },
+        { label: "Google Cloud Credentials ↗", url: "https://console.cloud.google.com/apis/credentials" }
+      ]
+    }
   },
   bluesky: {
     id: "bluesky",
@@ -165,7 +263,18 @@ export const PLATFORMS = {
       { key: "handle", label: "Bluesky Handle", placeholder: "traiinc.bsky.social" },
       { key: "pds_url", label: "PDS URL (optional)", placeholder: "https://bsky.social" }
     ],
-    notes: "Instant setup using a Bluesky App Password (no app review required)."
+    notes: "Instant setup using a Bluesky App Password (no app review required).",
+    setupGuide: {
+      difficulty: "Instant (~1 min)",
+      steps: [
+        "Open Bluesky App Passwords settings using the direct link below (sign in to your Founder or Company Bluesky account).",
+        "Click '+ Add App Password', name it 'Trai CMS Scheduler', and copy the 19-character token (xxxx-xxxx-xxxx-xxxx).",
+        "Enter your Bluesky Handle (e.g. tusharrai.bsky.social or traiinc.bsky.social) and paste the App Password here."
+      ],
+      links: [
+        { label: "Open Bluesky App Passwords ↗", url: "https://bsky.app/settings/app-passwords" }
+      ]
+    }
   },
   mastodon: {
     id: "mastodon",
@@ -181,7 +290,20 @@ export const PLATFORMS = {
     configFields: [
       { key: "instance_url", label: "Instance URL", placeholder: "https://mastodon.social" }
     ],
-    notes: "Instant setup using a personal access token from your Mastodon instance."
+    notes: "Instant setup using a personal access token from your Mastodon instance.",
+    setupGuide: {
+      difficulty: "Instant (~2 min)",
+      steps: [
+        "Open your Mastodon server -> Preferences -> Development -> Click 'New application'.",
+        "Name it 'Trai CMS Scheduler', ensure 'write:statuses' scope is checked, and click Submit.",
+        "Open the created application and copy 'Your access token'.",
+        "Enter your Instance URL (e.g. https://mastodon.social) and paste the Access Token."
+      ],
+      links: [
+        { label: "Mastodon Apps Settings (mastodon.social) ↗", url: "https://mastodon.social/settings/applications" },
+        { label: "Mastodon Statuses API Docs ↗", url: "https://docs.joinmastodon.org/methods/statuses/" }
+      ]
+    }
   },
   telegram: {
     id: "telegram",
@@ -197,7 +319,19 @@ export const PLATFORMS = {
     configFields: [
       { key: "chat_id", label: "Channel Username or Chat ID", placeholder: "@traiinc_official" }
     ],
-    notes: "Add your Telegram Bot as an admin in your channel and enter @channel_handle."
+    notes: "Add your Telegram Bot as an admin in your channel and enter @channel_handle.",
+    setupGuide: {
+      difficulty: "Instant (~2 min)",
+      steps: [
+        "Open @BotFather in Telegram (link below), send /newbot, and copy the HTTP API Bot Token it gives you.",
+        "Open your Telegram Channel -> Administrators -> Add Admin -> search your bot's username and grant 'Post Messages' permission.",
+        "Enter your Channel Handle (e.g. @traiinc_official for public channels, or -100... chat_id for private channels) and paste the Bot Token."
+      ],
+      links: [
+        { label: "Open @BotFather in Telegram ↗", url: "https://t.me/BotFather" },
+        { label: "Telegram Bot API Docs ↗", url: "https://core.telegram.org/bots/api#sendmessage" }
+      ]
+    }
   },
   devto: {
     id: "devto",
@@ -213,7 +347,19 @@ export const PLATFORMS = {
     configFields: [
       { key: "default_tags", label: "Default Tags (comma-separated, max 4)", placeholder: "ai,software,startup,cloud" }
     ],
-    notes: "Syndicates full engineering articles with canonical_url pointing back to traiinc.com."
+    notes: "Syndicates full engineering articles with canonical_url pointing back to traiinc.com.",
+    setupGuide: {
+      difficulty: "Instant (~1 min)",
+      steps: [
+        "Open your Dev.to Extensions Settings page (direct link below) and scroll to 'DEV Community API Keys'.",
+        "Enter description 'Trai CMS Scheduler' and click 'Generate API Key'.",
+        "Copy the API Key and enter up to 4 comma-separated default tags (e.g. ai,software,startup,cloud)."
+      ],
+      links: [
+        { label: "Open Dev.to API Keys Settings ↗", url: "https://dev.to/settings/extensions" },
+        { label: "DEV API Articles Docs ↗", url: "https://developers.forem.com/api/v1#tag/articles/operation/createArticle" }
+      ]
+    }
   },
   webhook: {
     id: "webhook",
@@ -228,7 +374,20 @@ export const PLATFORMS = {
       { key: "signing_secret", label: "HMAC Signing Secret (optional)", secret: true, required: false }
     ],
     configFields: [],
-    notes: "Delivers structured signed JSON payloads to Slack, Discord, Zapier, Make, or n8n workflows."
+    notes: "Delivers structured signed JSON payloads to Slack, Discord, Zapier, Make, or n8n workflows.",
+    setupGuide: {
+      difficulty: "Instant (~2 min)",
+      steps: [
+        "In Slack (Incoming Webhooks), Discord (Channel -> Integrations -> Webhooks), n8n (Webhook Trigger node), or Make, create a Webhook URL.",
+        "Copy the HTTPS Webhook URL and paste it here (optional: enter an HMAC-SHA256 Signing Secret verified via X-Trai-Signature header).",
+        "Each scheduled post delivers title, body, link_url, media_url, brand_name, and profile_type as JSON."
+      ],
+      links: [
+        { label: "Slack Incoming Webhooks ↗", url: "https://api.slack.com/messaging/webhooks" },
+        { label: "Discord Webhooks Guide ↗", url: "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks" },
+        { label: "n8n Webhook Docs ↗", url: "https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/" }
+      ]
+    }
   }
 };
 
@@ -245,9 +404,11 @@ export function getPublicPlatformsList() {
     requiresMedia: p.requiresMedia,
     supportedMedia: p.supportedMedia,
     authModes: p.authModes,
+    oauthScopes: p.oauthScopes || [],
     credentialFields: p.credentialFields,
     configFields: p.configFields,
-    notes: p.notes
+    notes: p.notes,
+    setupGuide: p.setupGuide || null
   }));
 }
 
