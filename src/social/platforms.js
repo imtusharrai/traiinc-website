@@ -251,12 +251,20 @@ export function getPublicPlatformsList() {
   }));
 }
 
-export function composePlatformText(post, platformId) {
+export function composePlatformText(post, platformId, profileType = "company") {
   const overrides = post.per_platform || {};
-  const override = overrides[platformId] || {};
-  const baseText = typeof override.body === "string" && override.body.trim()
-    ? override.body.trim()
-    : String(post.body || "").trim();
+  const profileOverride = overrides[profileType === "founder" ? "__founder" : "__company"] || {};
+  const platformOverride = overrides[platformId] || {};
+  const scopedPlatformOverride = overrides[`${platformId}:${profileType}`] || {};
+
+  let baseText = String(post.body || "").trim();
+  if (typeof scopedPlatformOverride.body === "string" && scopedPlatformOverride.body.trim()) {
+    baseText = scopedPlatformOverride.body.trim();
+  } else if (typeof platformOverride.body === "string" && platformOverride.body.trim()) {
+    baseText = platformOverride.body.trim();
+  } else if (typeof profileOverride.body === "string" && profileOverride.body.trim()) {
+    baseText = profileOverride.body.trim();
+  }
 
   const link = String(post.link_url || "").trim();
   if (!link || baseText.includes(link)) {
@@ -273,7 +281,7 @@ export function validatePostForAccount(post, account) {
   const spec = getPlatformSpec(account.platform);
   if (!spec) return `Unsupported platform '${account.platform}'`;
 
-  const composed = composePlatformText(post, account.platform);
+  const composed = composePlatformText(post, account.platform, account.profile_type || "company");
   if (!composed) {
     return `${spec.name}: post text cannot be empty`;
   }
@@ -515,7 +523,7 @@ export async function refreshOAuthTokenIfNeeded({
 
 export async function publishToPlatform({ account, credentials, config, post, fetchImpl = fetch }) {
   const platform = account.platform;
-  const text = composePlatformText(post, platform);
+  const text = composePlatformText(post, platform, account.profile_type || "company");
   const overrides = post.per_platform?.[platform] || {};
 
   if (platform === "linkedin") {

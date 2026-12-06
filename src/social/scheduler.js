@@ -279,6 +279,26 @@ export async function runSocialCron(env, ctx, options = {}) {
   return processed;
 }
 
+async function validatePostTargetsAndScope(db, candidatePost, targetIds, requestedScope) {
+  const scopes = new Set();
+  for (const accId of targetIds) {
+    const acc = await db.prepare("SELECT id, platform, profile_type, active FROM cms_social_accounts WHERE id = ?").bind(accId).first();
+    if (!acc || acc.active !== 1) {
+      return { error: `Selected account '${accId}' is missing or inactive` };
+    }
+    const vErr = validatePostForAccount(candidatePost, acc);
+    if (vErr) return { error: vErr };
+    scopes.add(acc.profile_type === "founder" ? "founder" : "company");
+  }
+  let profileScope = ["founder", "company", "both"].includes(requestedScope) ? requestedScope : "";
+  if (!profileScope) {
+    if (scopes.has("founder") && scopes.has("company")) profileScope = "both";
+    else if (scopes.has("founder")) profileScope = "founder";
+    else profileScope = "company";
+  }
+  return { profileScope };
+}
+
 export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
   const url = new URL(request.url);
   const parts = url.pathname.split("/").filter(Boolean);
@@ -355,7 +375,11 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
 
     const platform = String(parsed.data.platform || "").toLowerCase().trim();
     const accountName = String(parsed.data.account_name || "").trim();
-    const config = parsed.data.config && typeof parsed.data.config === "object" ? parsed.data.config : {};
+    const profileType = parsed.data.profile_type === "founder" ? "founder" : "company";
+    const brandName = String(parsed.data.brand_name || (profileType === "founder" ? "Founder Profile" : "Trai Inc")).trim();
+    const config = parsed.data.config && typeof parsed.data.config === "object" ? { ...parsed.data.config } : {};
+    config.__profile_type = profileType;
+    config.__brand_name = brandName;
     const spec = getPlatformSpec(platform);
     if (!spec || !spec.supportsOAuth) {
       return json({ error: "Platform does not support OAuth2" }, 400);
@@ -432,6 +456,10 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       });
 
       const userConfig = JSON.parse(stateRow.config_json || "{}");
+      const profileType = userConfig.__profile_type === "founder" ? "founder" : "company";
+      const brandName = String(userConfig.__brand_name || (profileType === "founder" ? "Founder Profile" : "Trai Inc")).trim();
+      delete userConfig.__profile_type;
+      delete userConfig.__brand_name;
       const mergedConfig = { ...(exchanged.discovered?.config || {}), ...userConfig };
       const externalId = exchanged.discovered?.externalAccountId || mergedConfig.author_urn || mergedConfig.page_id || mergedConfig.ig_user_id || mergedConfig.threads_user_id || mergedConfig.channel_id || mergedConfig.account_id || "";
       const accountName = stateRow.account_name || exchanged.discovered?.accountName || `${getPlatformSpec(stateRow.platform)?.name || stateRow.platform} Account`;
@@ -442,10 +470,10 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
 
       const accountId = crypto.randomUUID();
       await env.DB.prepare(
-        "INSERT INTO cms_social_accounts (id, platform, account_name, external_account_id, auth_mode, credentials_enc, token_expires_at, config_json, active, last_verified_at, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'oauth2', ?, ?, ?, 1, datetime('now'), ?, datetime('now'), datetime('now'))"
-      ).bind(accountId, stateRow.platform, accountName, externalId, encrypted, exchanged.expires_at || null, JSON.stringify(mergedConfig), member.email).run();
+        "INSERT INTO cms_social_accounts (id, platform, profile_type, brand_name, account_name, external_account_id, auth_mode, credentials_enc, token_expires_at, config_json, active, last_verified_at, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'oauth2', ?, ?, ?, 1, datetime('now'), ?, datetime('now'), datetime('now'))"
+      ).bind(accountId, stateRow.platform, profileType, brandName, accountName, externalId, encrypted, exchanged.expires_at || null, JSON.stringify(mergedConfig), member.email).run();
 
-      await auditFn(env, member, "social.account.connect_oauth", "social_account", accountId, { platform: stateRow.platform, account_name: accountName });
+      await auditFn(env, member, "social.account.connect_oauth", "social_account", accountId, { platform: stateRow.platform, profile_type: profileType, brand_name: brandName, account_name: accountName });
       return htmlResponse(renderOAuthPopupResult(true, `Connected ${accountName}`, adminOrigin), 200);
     } catch (err) {
       return htmlResponse(renderOAuthPopupResult(false, err.message || "OAuth connection failed", adminOrigin), 500);
@@ -455,9 +483,15 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
   // 4. Connected Social Accounts CRUD
   if (subResource === "accounts") {
     if (request.method === "GET") {
-      const { results = [] } = await env.DB.prepare(
-        "SELECT id, platform, account_name, external_account_id, auth_mode, token_expires_at, config_json, active, last_verified_at, last_error, created_by, created_at, updated_at, (credentials_enc IS NOT NULL AND credentials_enc != '') AS has_credentials FROM cms_social_accounts ORDER BY platform, created_at DESC"
-      ).all();
+      const profileType = url.searchParams.get("profile_type");
+      let sql = "SELECT id, platform, profile_type, brand_name, account_name, external_account_id, auth_mode, token_expires_at, config_json, active, last_verified_at, last_error, created_by, created_at, updated_at, (credentials_enc IS NOT NULL AND credentials_enc != '') AS has_credentials FROM cms_social_accounts";
+      const bindings = [];
+      if (profileType && ["company", "founder"].includes(profileType)) {
+        sql += " WHERE profile_type = ?";
+        bindings.push(profileType);
+      }
+      sql += " ORDER BY profile_type DESC, platform, created_at DESC";
+      const { results = [] } = await env.DB.prepare(sql).bind(...bindings).all();
       return json({
         items: results.map(r => ({
           ...r,
@@ -479,6 +513,9 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       const accountName = String(body.account_name || "").trim();
       if (!accountName) return json({ error: "Account name is required" }, 400);
 
+      const profileType = body.profile_type === "founder" ? "founder" : "company";
+      const brandName = String(body.brand_name || (profileType === "founder" ? "Founder Profile" : "Trai Inc")).trim();
+
       const credentials = body.credentials && typeof body.credentials === "object" ? body.credentials : {};
       for (const field of spec.credentialFields) {
         if (field.required && !String(credentials[field.key] || "").trim()) {
@@ -498,11 +535,11 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       const accountId = crypto.randomUUID();
 
       await env.DB.prepare(
-        "INSERT INTO cms_social_accounts (id, platform, account_name, external_account_id, auth_mode, credentials_enc, config_json, active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'), datetime('now'))"
-      ).bind(accountId, platform, accountName, externalId, authMode, encrypted, JSON.stringify(config), member.email).run();
+        "INSERT INTO cms_social_accounts (id, platform, profile_type, brand_name, account_name, external_account_id, auth_mode, credentials_enc, config_json, active, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, datetime('now'), datetime('now'))"
+      ).bind(accountId, platform, profileType, brandName, accountName, externalId, authMode, encrypted, JSON.stringify(config), member.email).run();
 
-      await auditFn(env, member, "social.account.create", "social_account", accountId, { platform, account_name: accountName });
-      return json({ id: accountId, platform, account_name: accountName, external_account_id: externalId, active: 1 }, 201);
+      await auditFn(env, member, "social.account.create", "social_account", accountId, { platform, profile_type: profileType, brand_name: brandName, account_name: accountName });
+      return json({ id: accountId, platform, profile_type: profileType, brand_name: brandName, account_name: accountName, external_account_id: externalId, active: 1 }, 201);
     }
 
     if (request.method === "PATCH" && id) {
@@ -515,6 +552,10 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       const body = parsed.data;
 
       const accountName = body.account_name !== undefined ? String(body.account_name).trim() : current.account_name;
+      const profileType = body.profile_type !== undefined && ["company", "founder"].includes(body.profile_type)
+        ? body.profile_type
+        : (current.profile_type || "company");
+      const brandName = body.brand_name !== undefined ? String(body.brand_name).trim() : (current.brand_name || "Trai Inc");
       const active = body.active !== undefined ? (body.active ? 1 : 0) : current.active;
       const currentConfig = JSON.parse(current.config_json || "{}");
       const nextConfig = body.config && typeof body.config === "object" ? { ...currentConfig, ...body.config } : currentConfig;
@@ -527,11 +568,11 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       }
 
       await env.DB.prepare(
-        "UPDATE cms_social_accounts SET account_name = ?, external_account_id = ?, credentials_enc = ?, config_json = ?, active = ?, updated_at = datetime('now') WHERE id = ?"
-      ).bind(accountName, externalId, nextEncrypted, JSON.stringify(nextConfig), active, id).run();
+        "UPDATE cms_social_accounts SET profile_type = ?, brand_name = ?, account_name = ?, external_account_id = ?, credentials_enc = ?, config_json = ?, active = ?, updated_at = datetime('now') WHERE id = ?"
+      ).bind(profileType, brandName, accountName, externalId, nextEncrypted, JSON.stringify(nextConfig), active, id).run();
 
-      await auditFn(env, member, "social.account.update", "social_account", id, { account_name: accountName, active });
-      return json({ id, account_name: accountName, active });
+      await auditFn(env, member, "social.account.update", "social_account", id, { profile_type: profileType, brand_name: brandName, account_name: accountName, active });
+      return json({ id, profile_type: profileType, brand_name: brandName, account_name: accountName, active });
     }
 
     if (request.method === "DELETE" && id) {
@@ -548,6 +589,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
     if (request.method === "GET" && !id) {
       const status = url.searchParams.get("status");
       const category = url.searchParams.get("category");
+      const profileScope = url.searchParams.get("profile_scope");
       let sql = "SELECT * FROM cms_social_posts WHERE 1=1";
       const bindings = [];
 
@@ -559,6 +601,12 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
         sql += " AND category = ?";
         bindings.push(category);
       }
+      if (profileScope === "founder" || profileScope === "company") {
+        sql += " AND (profile_scope = ? OR profile_scope = 'both')";
+        bindings.push(profileScope);
+      } else if (profileScope === "both") {
+        sql += " AND profile_scope = 'both'";
+      }
       sql += " ORDER BY COALESCE(scheduled_at, created_at) DESC LIMIT 100";
 
       const { results: posts = [] } = await env.DB.prepare(sql).bind(...bindings).all();
@@ -567,7 +615,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
 
       if (postIds.length > 0) {
         const { results: allDelivs = [] } = await env.DB.prepare(
-          "SELECT d.*, a.account_name FROM cms_social_deliveries d LEFT JOIN cms_social_accounts a ON a.id = d.account_id ORDER BY d.updated_at DESC"
+          "SELECT d.*, a.account_name, a.profile_type, a.brand_name FROM cms_social_deliveries d LEFT JOIN cms_social_accounts a ON a.id = d.account_id ORDER BY d.updated_at DESC"
         ).all();
         for (const d of allDelivs) {
           if (!deliveriesByPost[d.post_id]) deliveriesByPost[d.post_id] = [];
@@ -575,13 +623,20 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
         }
       }
 
-      const cadence = await env.DB.prepare(
-        "SELECT SUM(category != 'pitch') AS value_posts, SUM(category = 'pitch') AS pitch_posts, SUM(status = 'scheduled') AS scheduled_count, SUM(status = 'published') AS published_count, SUM(status IN ('failed','partial_failed')) AS failed_count FROM cms_social_posts"
-      ).first();
+      let cadenceSql = "SELECT SUM(category != 'pitch') AS value_posts, SUM(category = 'pitch') AS pitch_posts, SUM(status = 'scheduled') AS scheduled_count, SUM(status = 'published') AS published_count, SUM(status IN ('failed','partial_failed')) AS failed_count FROM cms_social_posts WHERE 1=1";
+      const cadenceBindings = [];
+      if (profileScope === "founder" || profileScope === "company") {
+        cadenceSql += " AND (profile_scope = ? OR profile_scope = 'both')";
+        cadenceBindings.push(profileScope);
+      } else if (profileScope === "both") {
+        cadenceSql += " AND profile_scope = 'both'";
+      }
+      const cadence = await env.DB.prepare(cadenceSql).bind(...cadenceBindings).first();
 
       return json({
         items: posts.map(p => ({
           ...p,
+          profile_scope: p.profile_scope || "company",
           per_platform: JSON.parse(p.per_platform_json || "{}"),
           target_account_ids: JSON.parse(p.target_account_ids_json || "[]"),
           deliveries: deliveriesByPost[p.id] || []
@@ -625,32 +680,26 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
         return json({ error: "Select at least one target social account before scheduling" }, 400);
       }
 
-      // Validate post constraints against every selected account
       const candidatePost = { title, body: text, link_url: linkUrl, media_url: mediaUrl, media_type: mediaType, per_platform: perPlatform };
-      for (const accId of targetIds) {
-        const acc = await env.DB.prepare("SELECT id, platform, active FROM cms_social_accounts WHERE id = ?").bind(accId).first();
-        if (!acc || acc.active !== 1) {
-          return json({ error: `Selected account '${accId}' is missing or inactive` }, 400);
-        }
-        const vErr = validatePostForAccount(candidatePost, acc);
-        if (vErr) return json({ error: vErr }, 400);
-      }
+      const targetCheck = await validatePostTargetsAndScope(env.DB, candidatePost, targetIds, body.profile_scope);
+      if (targetCheck.error) return json({ error: targetCheck.error }, 400);
+      const profileScope = targetCheck.profileScope;
 
       const postId = crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO cms_social_posts (
           id, title, body, link_url, media_url, media_type, cta_type, category,
-          per_platform_json, target_account_ids_json, status, scheduled_at, source_entry_id,
+          profile_scope, per_platform_json, target_account_ids_json, status, scheduled_at, source_entry_id,
           created_by, updated_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`
       ).bind(
         postId, title, text, linkUrl, mediaUrl, mediaType, ctaType, category,
-        JSON.stringify(perPlatform), JSON.stringify(targetIds), requestedStatus, scheduledAt, body.source_entry_id || null,
+        profileScope, JSON.stringify(perPlatform), JSON.stringify(targetIds), requestedStatus, scheduledAt, body.source_entry_id || null,
         member.email, member.email
       ).run();
 
-      await auditFn(env, member, "social.post.create", "social_post", postId, { status: requestedStatus, targets: targetIds.length });
-      return json({ id: postId, status: requestedStatus, scheduled_at: scheduledAt }, 201);
+      await auditFn(env, member, "social.post.create", "social_post", postId, { status: requestedStatus, targets: targetIds.length, profile_scope: profileScope });
+      return json({ id: postId, status: requestedStatus, scheduled_at: scheduledAt, profile_scope: profileScope }, 201);
     }
 
     if (request.method === "PATCH" && id && !action) {
@@ -685,25 +734,23 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       }
 
       const candidatePost = { title, body: text, link_url: linkUrl, media_url: mediaUrl, media_type: mediaType, per_platform: perPlatform };
-      for (const accId of targetIds) {
-        const acc = await env.DB.prepare("SELECT id, platform, active FROM cms_social_accounts WHERE id = ?").bind(accId).first();
-        if (!acc || acc.active !== 1) return json({ error: `Target account '${accId}' is missing or inactive` }, 400);
-        const vErr = validatePostForAccount(candidatePost, acc);
-        if (vErr) return json({ error: vErr }, 400);
-      }
+      const requestedScope = body.profile_scope !== undefined ? body.profile_scope : (body.target_account_ids !== undefined ? "auto" : current.profile_scope);
+      const targetCheck = await validatePostTargetsAndScope(env.DB, candidatePost, targetIds, requestedScope);
+      if (targetCheck.error) return json({ error: targetCheck.error }, 400);
+      const profileScope = targetCheck.profileScope;
 
       await env.DB.prepare(
         `UPDATE cms_social_posts SET
           title = ?, body = ?, link_url = ?, media_url = ?, media_type = ?, cta_type = ?, category = ?,
-          per_platform_json = ?, target_account_ids_json = ?, status = ?, scheduled_at = ?, updated_by = ?, updated_at = datetime('now')
+          profile_scope = ?, per_platform_json = ?, target_account_ids_json = ?, status = ?, scheduled_at = ?, updated_by = ?, updated_at = datetime('now')
          WHERE id = ?`
       ).bind(
         title, text, linkUrl, mediaUrl, mediaType, ctaType, category,
-        JSON.stringify(perPlatform), JSON.stringify(targetIds), status, scheduledAt, member.email, id
+        profileScope, JSON.stringify(perPlatform), JSON.stringify(targetIds), status, scheduledAt, member.email, id
       ).run();
 
-      await auditFn(env, member, "social.post.update", "social_post", id, { status });
-      return json({ id, status, scheduled_at: scheduledAt });
+      await auditFn(env, member, "social.post.update", "social_post", id, { status, profile_scope: profileScope });
+      return json({ id, status, scheduled_at: scheduledAt, profile_scope: profileScope });
     }
 
     if (request.method === "POST" && id && action === "publish-now") {

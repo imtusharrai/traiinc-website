@@ -305,4 +305,95 @@ const accountIds = {};
   console.log("PASS Test 6: Cron dispatch, multi-platform delivery tracking, future-queue skipping, and failed-only retry verified.");
 }
 
-console.log("\nALL 6 SOCIAL MEDIA SCHEDULER & MULTI-PLATFORM API TESTS PASSED!");
+// Test 7: Founder Profile vs Company Profile channels, filtering, OAuth persistence, and simultaneous dual-voice publishing
+{
+  const founderLiRes = await adminCall("/api/admin/v1/social/accounts", "POST", {
+    platform: "linkedin",
+    profile_type: "founder",
+    brand_name: "Tushar Rai",
+    account_name: "Tushar Rai LinkedIn",
+    config: { author_urn: "urn:li:person:tushar99" },
+    credentials: { access_token: "li_founder_sec" }
+  });
+  assert.strictEqual(founderLiRes.status, 201);
+  const founderLi = await founderLiRes.json();
+  assert.strictEqual(founderLi.profile_type, "founder");
+  assert.strictEqual(founderLi.brand_name, "Tushar Rai");
+
+  // Filter checks on GET /accounts
+  const founderOnlyAccs = await (await adminCall("/api/admin/v1/social/accounts?profile_type=founder")).json();
+  assert.ok(founderOnlyAccs.items.some(a => a.id === founderLi.id));
+  assert.ok(founderOnlyAccs.items.every(a => a.profile_type === "founder"));
+
+  const companyOnlyAccs = await (await adminCall("/api/admin/v1/social/accounts?profile_type=company")).json();
+  assert.ok(companyOnlyAccs.items.some(a => a.id === accountIds.linkedin));
+  assert.ok(companyOnlyAccs.items.every(a => a.profile_type === "company"));
+
+  // OAuth start/callback preserves Founder profile metadata
+  const startFounderOAuth = await (await adminCall("/api/admin/v1/social/oauth/start", "POST", {
+    platform: "x",
+    profile_type: "founder",
+    brand_name: "Tushar Rai",
+    account_name: "Tushar Rai Personal X"
+  })).json();
+  const stateFounder = new URL(startFounderOAuth.authorize_url).searchParams.get("state");
+  const cbFounder = await adminCall(`/api/admin/v1/social/oauth/callback?code=founder_code&state=${encodeURIComponent(stateFounder)}`);
+  assert.strictEqual(cbFounder.status, 200);
+  const founderRow = db.sqlite.prepare("SELECT profile_type, brand_name FROM cms_social_accounts WHERE account_name = ?").get("Tushar Rai Personal X");
+  assert.strictEqual(founderRow.profile_type, "founder");
+  assert.strictEqual(founderRow.brand_name, "Tushar Rai");
+
+  // Create Founder-only draft & dual-profile scheduled post
+  const founderDraftRes = await adminCall("/api/admin/v1/social/posts", "POST", {
+    title: "Founder Only Draft",
+    body: "Lessons from building AI systems as a founder.",
+    target_account_ids: [founderLi.id],
+    status: "draft"
+  });
+  assert.strictEqual(founderDraftRes.status, 201);
+  const founderDraft = await founderDraftRes.json();
+  assert.strictEqual(founderDraft.profile_scope, "founder");
+
+  const bothPostRes = await adminCall("/api/admin/v1/social/posts", "POST", {
+    title: "Launch Announcement",
+    body: "Fallback master caption",
+    per_platform: {
+      __founder: { body: "Personal founder take from Tushar!" },
+      __company: { body: "Official Trai Inc engineering update." }
+    },
+    target_account_ids: [founderLi.id, accountIds.linkedin],
+    status: "scheduled",
+    scheduled_at: new Date(Date.now() + 3600000).toISOString()
+  });
+  assert.strictEqual(bothPostRes.status, 201);
+  const bothPost = await bothPostRes.json();
+  assert.strictEqual(bothPost.profile_scope, "both");
+
+  // Filter GET /posts by profile_scope
+  const founderPosts = await (await adminCall("/api/admin/v1/social/posts?profile_scope=founder")).json();
+  assert.ok(founderPosts.items.some(p => p.id === founderDraft.id));
+  assert.ok(founderPosts.items.some(p => p.id === bothPost.id));
+
+  const companyPosts = await (await adminCall("/api/admin/v1/social/posts?profile_scope=company")).json();
+  assert.ok(!companyPosts.items.some(p => p.id === founderDraft.id), "Founder-only post must not appear in Company-only view");
+  assert.ok(companyPosts.items.some(p => p.id === bothPost.id), "Both-profile post should appear in Company view");
+
+  // Publish simultaneously to Founder LinkedIn + Company LinkedIn and verify separate voice copy
+  mockApiCalls.length = 0;
+  const pubRes = await adminCall(`/api/admin/v1/social/posts/${bothPost.id}/publish-now`, "POST", {});
+  assert.strictEqual(pubRes.status, 200);
+  const pubData = await pubRes.json();
+  assert.strictEqual(pubData.status, "published");
+
+  const liPayloads = mockApiCalls
+    .filter(c => c.url.includes("api.linkedin.com/rest/posts"))
+    .map(c => JSON.parse(c.body));
+  assert.strictEqual(liPayloads.length, 2);
+  const founderCall = liPayloads.find(p => p.author === "urn:li:person:tushar99");
+  const companyCall = liPayloads.find(p => p.author === "urn:li:organization:101");
+  assert.ok(founderCall && founderCall.commentary.includes("Personal founder take from Tushar!"));
+  assert.ok(companyCall && companyCall.commentary.includes("Official Trai Inc engineering update."));
+  console.log("PASS Test 7: Founder & Company profiles, filtering, OAuth persistence, and simultaneous dual-voice publishing verified.");
+}
+
+console.log("\nALL 7 SOCIAL MEDIA SCHEDULER & MULTI-PLATFORM API TESTS PASSED!");

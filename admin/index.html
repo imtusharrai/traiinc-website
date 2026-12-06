@@ -805,6 +805,71 @@ dialog::backdrop {
   border-color: #d1d5db;
   background: #fafafa;
 }
+.profile-tabs {
+  display: inline-flex;
+  align-items: center;
+  background: #f3f4f6;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+.profile-tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.profile-tab-btn:hover { color: var(--text); }
+.profile-tab-btn.active {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.profile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.profile-badge.founder {
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+}
+.profile-badge.company {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.profile-badge.both {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+.account-group-box {
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  background: #fcfcfd;
+}
+.account-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
 
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
@@ -1311,6 +1376,11 @@ dialog::backdrop {
 
         <div class="panel">
           <div class="toolbar">
+            <div class="profile-tabs" id="socialSchedulerProfileTabs">
+              <button type="button" class="profile-tab-btn active" data-profile="" onclick="setSocialProfileFilter('scheduler', '')">All Profiles</button>
+              <button type="button" class="profile-tab-btn" data-profile="founder" onclick="setSocialProfileFilter('scheduler', 'founder')">Founder Profile</button>
+              <button type="button" class="profile-tab-btn" data-profile="company" onclick="setSocialProfileFilter('scheduler', 'company')">Company Profile</button>
+            </div>
             <select class="filter-select" id="socialStatusFilter" onchange="loadSocialPosts()">
               <option value="">All Statuses</option>
               <option value="scheduled">Scheduled</option>
@@ -1336,6 +1406,7 @@ dialog::backdrop {
               <thead>
                 <tr>
                   <th>Post & Copy</th>
+                  <th>Profile</th>
                   <th>Category</th>
                   <th>Channels & Delivery</th>
                   <th>Schedule / Published</th>
@@ -1344,7 +1415,7 @@ dialog::backdrop {
                 </tr>
               </thead>
               <tbody id="socialPostsTableBody">
-                <tr><td colspan="6" class="empty-state">Loading scheduled posts…</td></tr>
+                <tr><td colspan="7" class="empty-state">Loading scheduled posts…</td></tr>
               </tbody>
             </table>
           </div>
@@ -1365,14 +1436,20 @@ dialog::backdrop {
         </div>
 
         <div class="panel" style="margin-bottom:20px">
-          <div class="panel-header">
+          <div class="panel-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
             <h2 class="panel-title">Connected Accounts</h2>
+            <div class="profile-tabs" id="socialAccountsProfileTabs">
+              <button type="button" class="profile-tab-btn active" data-profile="" onclick="setSocialProfileFilter('accounts', '')">All Profiles</button>
+              <button type="button" class="profile-tab-btn" data-profile="founder" onclick="setSocialProfileFilter('accounts', 'founder')">Founder Profile</button>
+              <button type="button" class="profile-tab-btn" data-profile="company" onclick="setSocialProfileFilter('accounts', 'company')">Company Profile</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Account Name</th>
+                  <th>Profile / Brand</th>
                   <th>Platform</th>
                   <th>Account / Channel ID</th>
                   <th>Auth Mode</th>
@@ -1382,7 +1459,7 @@ dialog::backdrop {
                 </tr>
               </thead>
               <tbody id="socialAccountsTableBody">
-                <tr><td colspan="7" class="empty-state">Loading connected channels…</td></tr>
+                <tr><td colspan="8" class="empty-state">Loading connected channels…</td></tr>
               </tbody>
             </table>
           </div>
@@ -1823,20 +1900,33 @@ dialog::backdrop {
       </div>
 
       <div class="form-group">
-        <label class="form-label">Target Connected Accounts <span style="color:var(--red)">*</span></label>
-        <div id="spAccountsList" class="account-checks"></div>
+        <div class="flex-between" style="margin-bottom:8px">
+          <label class="form-label" style="margin-bottom:0">Target Connected Accounts <span style="color:var(--red)">*</span></label>
+          <span id="spProfileScopeBadge" class="profile-badge company">Select channels</span>
+        </div>
+        <div id="spAccountsList"></div>
       </div>
 
       <details style="margin-bottom:16px;border:1px solid var(--border);border-radius:8px;padding:10px 12px">
-        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)">Optional Per-Platform Text Overrides (e.g. shorter 280-char copy for X)</summary>
+        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--muted)">Optional Per-Profile &amp; Per-Platform Text Overrides</summary>
         <div style="margin-top:12px">
+          <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+            <div class="form-group">
+              <label class="form-label" for="spOverrideFounder">Founder Profile Voice Override</label>
+              <textarea class="form-textarea" id="spOverrideFounder" rows="2" placeholder="Optional 1st-person founder copy when posting to Founder + Company together"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="spOverrideCompany">Company Profile Voice Override</label>
+              <textarea class="form-textarea" id="spOverrideCompany" rows="2" placeholder="Optional brand/company voice copy when posting to Founder + Company together"></textarea>
+            </div>
+          </div>
           <div class="form-group">
             <label class="form-label" for="spOverrideX">X (Twitter) Custom Copy (max 280 chars)</label>
-            <textarea class="form-textarea" id="spOverrideX" rows="2" placeholder="Leave blank to use master copy"></textarea>
+            <textarea class="form-textarea" id="spOverrideX" rows="2" placeholder="Leave blank to use master/profile copy"></textarea>
           </div>
           <div class="form-group" style="margin-bottom:0">
             <label class="form-label" for="spOverrideIG">Instagram / Threads Hashtags & Caption Override</label>
-            <textarea class="form-textarea" id="spOverrideIG" rows="2" placeholder="Leave blank to use master copy"></textarea>
+            <textarea class="form-textarea" id="spOverrideIG" rows="2" placeholder="Leave blank to use master/profile copy"></textarea>
           </div>
         </div>
       </details>
@@ -1874,6 +1964,19 @@ dialog::backdrop {
   <form id="socialAccountForm" onsubmit="event.preventDefault(); saveSocialAccount();">
     <input type="hidden" id="saEditId">
     <div class="modal-body">
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="saProfileType">Profile Owner <span style="color:var(--red)">*</span></label>
+          <select class="form-select" id="saProfileType" onchange="onSocialProfileTypeChange()">
+            <option value="founder">Founder Profile (Personal Brand)</option>
+            <option value="company">Company Profile (Brand / Org)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="saBrandName">Brand / Identity Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="saBrandName" required placeholder="e.g. Tushar Rai or Trai Inc">
+        </div>
+      </div>
       <div class="form-group">
         <label class="form-label" for="saPlatform">Platform <span style="color:var(--red)">*</span></label>
         <select class="form-select" id="saPlatform" onchange="renderSocialAccountDynamicFields()"></select>
@@ -1881,7 +1984,7 @@ dialog::backdrop {
       </div>
       <div class="form-group">
         <label class="form-label" for="saName">Account Display Label <span style="color:var(--red)">*</span></label>
-        <input class="form-input" id="saName" required placeholder="e.g. Trai Inc Official LinkedIn">
+        <input class="form-input" id="saName" required placeholder="e.g. Tushar Rai — LinkedIn or Trai Inc Official">
       </div>
 
       <div id="saOAuthBanner" class="hidden" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:12px;border-radius:8px;margin-bottom:16px">
@@ -3105,6 +3208,31 @@ let socialPlatformsCatalog = [];
 let socialAccountsCache = [];
 let socialPostsCache = [];
 let socialOAuthAppsCache = { apps: {}, redirect_uri: "" };
+let socialSchedulerProfileFilter = "";
+let socialAccountsProfileFilter = "";
+
+function renderProfileBadge(profileType, brandName = "") {
+  const pt = profileType === "founder" ? "founder" : (profileType === "both" ? "both" : "company");
+  const label = pt === "founder" ? "Founder" : (pt === "both" ? "Founder + Company" : "Company");
+  const suffix = brandName && pt !== "both" ? ` · ${escapeHtml(brandName)}` : "";
+  return `<span class="profile-badge ${pt}">${label}${suffix}</span>`;
+}
+
+function setSocialProfileFilter(area, profile) {
+  if (area === "scheduler") {
+    socialSchedulerProfileFilter = profile || "";
+    $$("#socialSchedulerProfileTabs .profile-tab-btn").forEach(btn => {
+      btn.classList.toggle("active", (btn.dataset.profile || "") === socialSchedulerProfileFilter);
+    });
+    loadSocialPosts();
+  } else {
+    socialAccountsProfileFilter = profile || "";
+    $$("#socialAccountsProfileTabs .profile-tab-btn").forEach(btn => {
+      btn.classList.toggle("active", (btn.dataset.profile || "") === socialAccountsProfileFilter);
+    });
+    renderSocialAccountsViewContent();
+  }
+}
 
 async function ensureSocialMetadata() {
   const [platRes, accRes] = await Promise.all([
@@ -3133,6 +3261,7 @@ async function loadSocialPosts() {
   let query = "/api/admin/v1/social/posts?";
   if (status) query += `status=${encodeURIComponent(status)}&`;
   if (category) query += `category=${encodeURIComponent(category)}&`;
+  if (socialSchedulerProfileFilter) query += `profile_scope=${encodeURIComponent(socialSchedulerProfileFilter)}&`;
 
   try {
     const data = await api(query);
@@ -3144,11 +3273,13 @@ async function loadSocialPosts() {
     $("#social-metric-value").textContent = m.value_posts ?? 0;
     $("#social-metric-pitch").textContent = m.pitch_posts ?? 0;
     $("#social-metric-failed").textContent = m.failed ?? 0;
-    if ($("#badge-social-scheduled")) $("#badge-social-scheduled").textContent = m.scheduled ?? 0;
+    if (!socialSchedulerProfileFilter && $("#badge-social-scheduled")) {
+      $("#badge-social-scheduled").textContent = m.scheduled ?? 0;
+    }
 
     const tbody = $("#socialPostsTableBody");
     if (!socialPostsCache.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="empty-state"><h3>No social posts yet</h3><p>Compose a post or repurpose a published blog article across all platforms.</p><button class="btn sm primary" onclick="openSocialPostModal()">＋ Compose Post</button></td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><h3>No social posts yet</h3><p>Compose a post for your Founder Profile, Company Profile, or both across all platforms.</p><button class="btn sm primary" onclick="openSocialPostModal()">＋ Compose Post</button></td></tr>';
       return;
     }
 
@@ -3157,15 +3288,17 @@ async function loadSocialPosts() {
         ? p.deliveries.map(d => {
             const cls = d.status === "published" ? "published" : (d.status === "failed" ? "failed" : "pending");
             const icon = d.status === "published" ? "✓" : (d.status === "failed" ? "✕" : "•");
+            const pTag = d.profile_type === "founder" ? "[F] " : (d.profile_type === "company" ? "[C] " : "");
             const titleAttr = d.error_message ? ` title="${escapeHtml(d.error_message)}"` : "";
-            const label = `${icon} ${escapeHtml(d.account_name || d.platform)}`;
+            const label = `${icon} ${pTag}${escapeHtml(d.account_name || d.platform)}`;
             return d.external_post_url
               ? `<a href="${escapeHtml(d.external_post_url)}" target="_blank" class="delivery-pill ${cls}"${titleAttr}>${label} ↗</a>`
               : `<span class="delivery-pill ${cls}"${titleAttr}>${label}</span>`;
           }).join("")
         : (p.target_account_ids || []).map(aid => {
             const acc = socialAccountsCache.find(a => a.id === aid);
-            return `<span class="delivery-pill pending">${escapeHtml(acc ? `${acc.platform}: ${acc.account_name}` : aid)}</span>`;
+            const pTag = acc ? (acc.profile_type === "founder" ? "[F] " : "[C] ") : "";
+            return `<span class="delivery-pill pending">${pTag}${escapeHtml(acc ? `${acc.platform}: ${acc.account_name}` : aid)}</span>`;
           }).join("");
 
       const timeDisplay = p.published_at
@@ -3179,10 +3312,11 @@ async function loadSocialPosts() {
 
       return `
         <tr>
-          <td style="max-width:300px">
+          <td style="max-width:280px">
             ${p.title ? `<strong>${escapeHtml(p.title)}</strong><br>` : ""}
             <span style="font-size:12px;color:var(--muted)">${escapeHtml((p.body || "").slice(0, 110))}${(p.body || "").length > 110 ? "…" : ""}</span>
           </td>
+          <td>${renderProfileBadge(p.profile_scope || "company")}</td>
           <td><span class="slug-tag">${escapeHtml(p.category)}</span></td>
           <td><div class="delivery-list">${deliveriesHtml || '<span class="text-muted">—</span>'}</div></td>
           <td style="font-size:12px;white-space:nowrap">${timeDisplay}</td>
@@ -3203,67 +3337,116 @@ async function loadSocialPosts() {
   }
 }
 
+function renderSocialAccountsViewContent() {
+  const visibleAccounts = socialAccountsProfileFilter
+    ? socialAccountsCache.filter(acc => (acc.profile_type || "company") === socialAccountsProfileFilter)
+    : socialAccountsCache;
+
+  const tbody = $("#socialAccountsTableBody");
+  if (!visibleAccounts.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="empty-state"><h3>No ${socialAccountsProfileFilter ? escapeHtml(socialAccountsProfileFilter) + " " : ""}channels connected yet</h3><p>Connect Founder Profile (personal) or Company Profile channels below using OAuth 2.0, bot token, or app password.</p></td></tr>`;
+  } else {
+    tbody.innerHTML = visibleAccounts.map(acc => `
+      <tr>
+        <td><strong>${escapeHtml(acc.account_name)}</strong></td>
+        <td>${renderProfileBadge(acc.profile_type || "company", acc.brand_name)}</td>
+        <td><span class="slug-tag">${escapeHtml(acc.platform)}</span></td>
+        <td style="font-size:12px;font-family:var(--mono)">${escapeHtml(acc.external_account_id || "—")}</td>
+        <td><span class="slug-tag">${escapeHtml(acc.auth_mode)}</span></td>
+        <td style="font-size:12px">
+          ${acc.last_error
+            ? `<span style="color:var(--red)" title="${escapeHtml(acc.last_error)}">Error: ${escapeHtml(acc.last_error.slice(0, 40))}…</span>`
+            : (acc.last_verified_at ? `<span style="color:var(--green)">Verified ${formatDate(acc.last_verified_at)}</span>` : "Ready")}
+        </td>
+        <td>${acc.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Paused</span>'}</td>
+        <td style="text-align:right">
+          <div class="row-actions" style="justify-content:flex-end">
+            <button class="btn sm" onclick="toggleSocialAccount('${acc.id}', ${acc.active ? 0 : 1})">${acc.active ? "Pause" : "Activate"}</button>
+            <button class="btn sm" onclick="openSocialAccountModal('${acc.platform}', '${acc.id}')">Edit</button>
+            <button class="btn sm danger" onclick="deleteSocialAccount('${acc.id}')">Remove</button>
+          </div>
+        </td>
+      </tr>
+    `).join("");
+  }
+
+  const defaultNewProfile = socialAccountsProfileFilter || "founder";
+  const grid = $("#socialPlatformsGrid");
+  grid.innerHTML = socialPlatformsCatalog.map(p => {
+    const founderCount = socialAccountsCache.filter(a => a.platform === p.id && a.active && a.profile_type === "founder").length;
+    const companyCount = socialAccountsCache.filter(a => a.platform === p.id && a.active && a.profile_type !== "founder").length;
+    const count = founderCount + companyCount;
+    return `
+      <div class="platform-card">
+        <div class="platform-card-head">
+          <span class="platform-card-name">${escapeHtml(p.name)}</span>
+          ${count > 0
+            ? `<span class="badge published"><span class="badge-dot"></span>${founderCount}F / ${companyCount}C</span>`
+            : (p.supportsOAuth
+              ? `<span class="badge ${p.oauth_configured ? 'draft' : 'archived'}">${p.oauth_configured ? 'OAuth Ready' : 'Needs OAuth App'}</span>`
+              : '<span class="badge draft">Token / Key</span>')}
+        </div>
+        <div class="platform-card-meta">
+          Max ${p.maxChars.toLocaleString()} chars · Media: ${escapeHtml(p.supportedMedia.join(", "))}<br>
+          ${escapeHtml(p.notes)}
+        </div>
+        <div class="platform-card-actions">
+          <button class="btn sm primary" onclick="openSocialAccountModal('${p.id}', null, '${defaultNewProfile}')">＋ Connect</button>
+          ${p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
 async function loadSocialAccountsView() {
   try {
     await ensureSocialMetadata();
     if (["owner", "admin"].includes(currentUser.role)) {
       socialOAuthAppsCache = await api("/api/admin/v1/social/oauth-apps");
     }
-
-    const tbody = $("#socialAccountsTableBody");
-    if (!socialAccountsCache.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="empty-state"><h3>No social channels connected yet</h3><p>Connect your first platform below using OAuth 2.0, bot token, or app password.</p></td></tr>';
-    } else {
-      tbody.innerHTML = socialAccountsCache.map(acc => `
-        <tr>
-          <td><strong>${escapeHtml(acc.account_name)}</strong></td>
-          <td><span class="slug-tag">${escapeHtml(acc.platform)}</span></td>
-          <td style="font-size:12px;font-family:var(--mono)">${escapeHtml(acc.external_account_id || "—")}</td>
-          <td><span class="slug-tag">${escapeHtml(acc.auth_mode)}</span></td>
-          <td style="font-size:12px">
-            ${acc.last_error
-              ? `<span style="color:var(--red)" title="${escapeHtml(acc.last_error)}">Error: ${escapeHtml(acc.last_error.slice(0, 40))}…</span>`
-              : (acc.last_verified_at ? `<span style="color:var(--green)">Verified ${formatDate(acc.last_verified_at)}</span>` : "Ready")}
-          </td>
-          <td>${acc.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Paused</span>'}</td>
-          <td style="text-align:right">
-            <div class="row-actions" style="justify-content:flex-end">
-              <button class="btn sm" onclick="toggleSocialAccount('${acc.id}', ${acc.active ? 0 : 1})">${acc.active ? "Pause" : "Activate"}</button>
-              <button class="btn sm" onclick="openSocialAccountModal('${acc.platform}', '${acc.id}')">Edit</button>
-              <button class="btn sm danger" onclick="deleteSocialAccount('${acc.id}')">Remove</button>
-            </div>
-          </td>
-        </tr>
-      `).join("");
-    }
-
-    const grid = $("#socialPlatformsGrid");
-    grid.innerHTML = socialPlatformsCatalog.map(p => {
-      const count = socialAccountsCache.filter(a => a.platform === p.id && a.active).length;
-      return `
-        <div class="platform-card">
-          <div class="platform-card-head">
-            <span class="platform-card-name">${escapeHtml(p.name)}</span>
-            ${count > 0
-              ? `<span class="badge published"><span class="badge-dot"></span>${count} Connected</span>`
-              : (p.supportsOAuth
-                ? `<span class="badge ${p.oauth_configured ? 'draft' : 'archived'}">${p.oauth_configured ? 'OAuth Ready' : 'Needs OAuth App'}</span>`
-                : '<span class="badge draft">Token / Key</span>')}
-          </div>
-          <div class="platform-card-meta">
-            Max ${p.maxChars.toLocaleString()} chars · Media: ${escapeHtml(p.supportedMedia.join(", "))}<br>
-            ${escapeHtml(p.notes)}
-          </div>
-          <div class="platform-card-actions">
-            <button class="btn sm primary" onclick="openSocialAccountModal('${p.id}')">＋ Connect</button>
-            ${p.supportsOAuth ? `<button class="btn sm" onclick="openOAuthAppModal('${p.id}')">OAuth App</button>` : ""}
-          </div>
-        </div>
-      `;
-    }).join("");
+    renderSocialAccountsViewContent();
   } catch (err) {
     showToast(err.message, "error");
   }
+}
+
+function renderSocialAccountGroupHtml(title, profileType, accounts, selectedIds) {
+  if (!accounts.length) return "";
+  const cards = accounts.map(acc => `
+    <label class="account-check-item">
+      <input type="checkbox" class="sp-account-check" value="${acc.id}" data-platform="${escapeHtml(acc.platform)}" data-profile-type="${escapeHtml(acc.profile_type || "company")}" ${selectedIds.has(acc.id) ? "checked" : ""} onchange="updateSocialCharCounter()">
+      <div>
+        <div style="font-weight:700">${escapeHtml(acc.account_name)}</div>
+        <div style="color:var(--muted);font-size:11px">${escapeHtml(acc.platform)}${acc.brand_name ? ` · ${escapeHtml(acc.brand_name)}` : ""}</div>
+      </div>
+    </label>
+  `).join("");
+  return `
+    <div class="account-group-box">
+      <div class="account-group-head">
+        <span>${renderProfileBadge(profileType)} <strong style="font-size:12px;margin-left:6px">${escapeHtml(title)}</strong></span>
+        <button type="button" class="btn sm" style="padding:3px 8px;font-size:11px" onclick="toggleAccountGroup('${profileType}')">Toggle All</button>
+      </div>
+      <div class="account-checks">${cards}</div>
+    </div>
+  `;
+}
+
+function toggleAccountGroup(profileType) {
+  const boxes = Array.from($$(`.sp-account-check[data-profile-type="${profileType}"]`));
+  const shouldCheck = boxes.some(b => !b.checked);
+  boxes.forEach(b => { b.checked = shouldCheck; });
+  updateSocialCharCounter();
+}
+
+function deriveSelectedProfileScope() {
+  const checked = Array.from($$(".sp-account-check:checked"));
+  if (!checked.length) return "";
+  const hasFounder = checked.some(cb => cb.dataset.profileType === "founder");
+  const hasCompany = checked.some(cb => cb.dataset.profileType !== "founder");
+  if (hasFounder && hasCompany) return "both";
+  return hasFounder ? "founder" : "company";
 }
 
 async function openSocialPostModal(postId = null) {
@@ -3284,21 +3467,17 @@ async function openSocialPostModal(postId = null) {
   const existing = postId ? socialPostsCache.find(p => p.id === postId) : null;
   const selectedIds = new Set(existing?.target_account_ids || []);
 
-  // Render target accounts checklist
+  // Render target accounts grouped into Founder Profile & Company Profile
   const listEl = $("#spAccountsList");
   const activeAccounts = socialAccountsCache.filter(a => a.active);
   if (!activeAccounts.length) {
     listEl.innerHTML = '<div class="form-desc">No active social channels connected yet. <a href="javascript:void(0)" style="color:var(--red);font-weight:600" onclick="socialPostDialog.close(); switchView(\'social_accounts\')">Connect channels first →</a></div>';
   } else {
-    listEl.innerHTML = activeAccounts.map(acc => `
-      <label class="account-check-item">
-        <input type="checkbox" class="sp-account-check" value="${acc.id}" data-platform="${escapeHtml(acc.platform)}" ${selectedIds.has(acc.id) ? "checked" : ""} onchange="updateSocialCharCounter()">
-        <div>
-          <div style="font-weight:700">${escapeHtml(acc.account_name)}</div>
-          <div style="color:var(--muted);font-size:11px">${escapeHtml(acc.platform)}${acc.external_account_id ? ` · ${escapeHtml(acc.external_account_id)}` : ""}</div>
-        </div>
-      </label>
-    `).join("");
+    const founderAccounts = activeAccounts.filter(a => a.profile_type === "founder");
+    const companyAccounts = activeAccounts.filter(a => a.profile_type !== "founder");
+    listEl.innerHTML =
+      renderSocialAccountGroupHtml("Founder Profile Channels", "founder", founderAccounts, selectedIds) +
+      renderSocialAccountGroupHtml("Company Profile Channels", "company", companyAccounts, selectedIds);
   }
 
   if (existing) {
@@ -3310,6 +3489,8 @@ async function openSocialPostModal(postId = null) {
     $("#spMediaType").value = existing.media_type || "none";
     $("#spMediaUrl").value = existing.media_url || "";
     $("#spCtaType").value = existing.cta_type || "LEARN_MORE";
+    $("#spOverrideFounder").value = existing.per_platform?.__founder?.body || "";
+    $("#spOverrideCompany").value = existing.per_platform?.__company?.body || "";
     $("#spOverrideX").value = existing.per_platform?.x?.body || "";
     $("#spOverrideIG").value = existing.per_platform?.instagram?.body || "";
     $("#spActionMode").value = existing.status === "scheduled" ? "scheduled" : "draft";
@@ -3339,6 +3520,13 @@ function toggleSocialScheduleField() {
 function updateSocialCharCounter() {
   const len = ($("#spBody").value || "").length;
   $("#spCharCounter").textContent = `${len} chars`;
+  const scope = deriveSelectedProfileScope();
+  const badge = $("#spProfileScopeBadge");
+  if (badge) {
+    badge.className = `profile-badge ${scope || "company"}`;
+    badge.textContent = scope === "both" ? "Founder + Company" : (scope === "founder" ? "Founder Profile" : (scope === "company" ? "Company Profile" : "Select channels"));
+  }
+
   const checkedPlatforms = Array.from($$(".sp-account-check:checked")).map(cb => cb.dataset.platform);
   const warnings = [];
   if (checkedPlatforms.includes("x") && len > 280 && !$("#spOverrideX").value.trim()) {
@@ -3392,8 +3580,12 @@ async function saveSocialPost() {
   const targetIds = Array.from($$(".sp-account-check:checked")).map(cb => cb.value);
 
   const perPlatform = {};
+  const founderText = $("#spOverrideFounder").value.trim();
+  const companyText = $("#spOverrideCompany").value.trim();
   const xText = $("#spOverrideX").value.trim();
   const igText = $("#spOverrideIG").value.trim();
+  if (founderText) perPlatform.__founder = { body: founderText };
+  if (companyText) perPlatform.__company = { body: companyText };
   if (xText) perPlatform.x = { body: xText };
   if (igText) {
     perPlatform.instagram = { body: igText };
@@ -3410,9 +3602,11 @@ async function saveSocialPost() {
     scheduledAtIso = new Date(localVal).toISOString();
   }
 
+  const profileScope = deriveSelectedProfileScope() || "company";
   const payload = {
     title: $("#spTitle").value.trim(),
     category: $("#spCategory").value,
+    profile_scope: profileScope,
     body: $("#spBody").value.trim(),
     link_url: $("#spLinkUrl").value.trim(),
     media_type: $("#spMediaType").value,
@@ -3480,7 +3674,15 @@ async function deleteSocialPost(id) {
   }
 }
 
-async function openSocialAccountModal(defaultPlatform = "linkedin", editId = null) {
+function onSocialProfileTypeChange() {
+  const pt = $("#saProfileType").value;
+  const currentBrand = ($("#saBrandName").value || "").trim();
+  if (!currentBrand || currentBrand === "Trai Inc" || currentBrand === "Tushar Rai") {
+    $("#saBrandName").value = pt === "founder" ? "Tushar Rai" : "Trai Inc";
+  }
+}
+
+async function openSocialAccountModal(defaultPlatform = "linkedin", editId = null, defaultProfileType = null) {
   await ensureSocialMetadata();
   $("#socialAccountForm").reset();
   $("#saEditId").value = editId || "";
@@ -3495,10 +3697,15 @@ async function openSocialAccountModal(defaultPlatform = "linkedin", editId = nul
     if (acc) {
       $("#socialAccountModalTitle").textContent = `Edit ${acc.account_name}`;
       sel.value = acc.platform;
+      $("#saProfileType").value = acc.profile_type === "founder" ? "founder" : "company";
+      $("#saBrandName").value = acc.brand_name || ($("#saProfileType").value === "founder" ? "Tushar Rai" : "Trai Inc");
       $("#saName").value = acc.account_name;
     }
   } else {
     $("#socialAccountModalTitle").textContent = "Connect Social Channel";
+    const pt = (defaultProfileType || socialAccountsProfileFilter || "founder") === "company" ? "company" : "founder";
+    $("#saProfileType").value = pt;
+    $("#saBrandName").value = pt === "founder" ? "Tushar Rai" : "Trai Inc";
   }
 
   renderSocialAccountDynamicFields(editId);
@@ -3538,6 +3745,8 @@ function renderSocialAccountDynamicFields(editId = null) {
 async function saveSocialAccount() {
   const editId = $("#saEditId").value;
   const platform = $("#saPlatform").value;
+  const profile_type = $("#saProfileType").value;
+  const brand_name = $("#saBrandName").value.trim() || (profile_type === "founder" ? "Tushar Rai" : "Trai Inc");
   const account_name = $("#saName").value.trim();
 
   const config = {};
@@ -3552,14 +3761,14 @@ async function saveSocialAccount() {
 
   try {
     if (editId) {
-      const payload = { account_name, config };
+      const payload = { account_name, profile_type, brand_name, config };
       if (Object.keys(credentials).length > 0) payload.credentials = credentials;
       await api(`/api/admin/v1/social/accounts/${editId}`, { method: "PATCH", body: JSON.stringify(payload) });
       showToast("Channel updated", "success");
     } else {
       await api("/api/admin/v1/social/accounts", {
         method: "POST",
-        body: JSON.stringify({ platform, account_name, config, credentials })
+        body: JSON.stringify({ platform, profile_type, brand_name, account_name, config, credentials })
       });
       showToast("Channel connected with encrypted credentials", "success");
     }
@@ -3629,6 +3838,8 @@ async function saveOAuthAppConfig() {
 
 async function startPlatformOAuth() {
   const platform = $("#saPlatform").value;
+  const profile_type = $("#saProfileType").value;
+  const brand_name = $("#saBrandName").value.trim() || (profile_type === "founder" ? "Tushar Rai" : "Trai Inc");
   const account_name = $("#saName").value.trim();
   const config = {};
   $$(".sa-config-field").forEach(el => {
@@ -3638,7 +3849,7 @@ async function startPlatformOAuth() {
   try {
     const res = await api("/api/admin/v1/social/oauth/start", {
       method: "POST",
-      body: JSON.stringify({ platform, account_name, config })
+      body: JSON.stringify({ platform, profile_type, brand_name, account_name, config })
     });
     if (res.authorize_url) {
       window.open(res.authorize_url, "trai_oauth", "width=640,height=720");
