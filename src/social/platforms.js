@@ -29,15 +29,15 @@ export const PLATFORMS = {
     setupGuide: {
       difficulty: "OAuth 2.0 App (~5 min)",
       steps: [
-        "Open LinkedIn Developer Portal and click Create App.",
-        "Link your Trai Inc LinkedIn Company Page under App Info and verify it.",
+        "First sign in at www.linkedin.com/login in this browser, THEN open My LinkedIn Apps (clicking Sign In inside developer.linkedin.com can hit a broken linkedin.com/developers/login 404 page).",
+        "Click Create App, link your Trai Inc LinkedIn Company Page under App Info, and click Verify.",
         "Under the Products tab, request 'Share on LinkedIn' and 'Sign In with LinkedIn using OpenID Connect' (and Community Management API if posting to a Company Page).",
         "Under Auth -> OAuth 2.0 settings, add this exact Redirect URL: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
         "Copy Client ID & Primary Client Secret into OAuth App here. Founder profile auto-sets urn:li:person:...; for Company Page, connect a second LinkedIn channel with Author URN = urn:li:organization:<PAGE_ID>."
       ],
       links: [
-        { label: "LinkedIn Developer Portal ↗", url: "https://developer.linkedin.com/" },
-        { label: "Create / Manage Apps ↗", url: "https://www.linkedin.com/developers/apps" },
+        { label: "1. Sign into LinkedIn First ↗", url: "https://www.linkedin.com/login" },
+        { label: "2. Open My LinkedIn Apps ↗", url: "https://www.linkedin.com/developers/apps" },
         { label: "LinkedIn Posts API Docs ↗", url: "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api" }
       ]
     }
@@ -242,8 +242,8 @@ export const PLATFORMS = {
         "Authorize via OAuth Popup (auto-populates GBP Account ID), then click Edit on the connected channel to add your specific GBP Location ID."
       ],
       links: [
-        { label: "Request GBP API Access Form ↗", url: "https://support.google.com/business/contact/business_profile_api" },
-        { label: "GBP API Prerequisites Docs ↗", url: "https://developers.google.com/my-business/content/prerequisites" },
+        { label: "Request GBP API Access Form ↗", url: "https://support.google.com/business/contact/api_default" },
+        { label: "GBP API Prerequisites Docs ↗", url: "https://developers.google.com/my-business/content/prereqs" },
         { label: "Google Cloud Credentials ↗", url: "https://console.cloud.google.com/apis/credentials" }
       ]
     }
@@ -479,10 +479,15 @@ async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs = 15000)
   }
 }
 
-export function buildOAuthAuthorizeUrl({ platformId, clientId, redirectUri, state, codeChallenge }) {
+export function buildOAuthAuthorizeUrl({ platformId, clientId, redirectUri, state, codeChallenge, profileType = "company" }) {
   const spec = getPlatformSpec(platformId);
   if (!spec || !spec.supportsOAuth) {
     throw new Error(`Platform '${platformId}' does not use OAuth2`);
+  }
+
+  let scopes = spec.oauthScopes;
+  if (platformId === "linkedin" && profileType !== "company") {
+    scopes = scopes.filter(s => s !== "w_organization_social");
   }
 
   const params = new URLSearchParams({
@@ -490,7 +495,7 @@ export function buildOAuthAuthorizeUrl({ platformId, clientId, redirectUri, stat
     client_id: clientId,
     redirect_uri: redirectUri,
     state,
-    scope: spec.oauthScopes.join(platformId === "facebook" || platformId === "instagram" || platformId === "threads" ? "," : " ")
+    scope: scopes.join(platformId === "facebook" || platformId === "instagram" || platformId === "threads" ? "," : " ")
   });
 
   if (platformId === "x" && codeChallenge) {

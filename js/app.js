@@ -3844,11 +3844,11 @@ function renderLegal(data) {
 
     <section class="container fade-in legal-body" data-cms-section="legal-sections">
         ${data.intro ? `<p class="legal-intro">${data.intro}</p>` : ''}
-        ${data.sections.map(s => `
+        ${(data.sections || []).map(s => `
             <div class="legal-section">
-                <h2 class="legal-section-title">${s.heading}</h2>
-                ${s.body.map(p => `<p class="legal-para">${p}</p>`).join('')}
-                ${s.list ? `<ul class="legal-list">${s.list.map(li => `<li>${li}</li>`).join('')}</ul>` : ''}
+                <h2 class="legal-section-title">${s.heading || ''}</h2>
+                ${(Array.isArray(s.body) ? s.body : String(s.body || '').split(/\n\n+/).filter(Boolean)).map(p => `<p class="legal-para">${p}</p>`).join('')}
+                ${s.list && s.list.length ? `<ul class="legal-list">${s.list.map(li => `<li>${li}</li>`).join('')}</ul>` : ''}
             </div>
         `).join('')}
         <div class="legal-contact">

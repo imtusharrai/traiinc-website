@@ -315,6 +315,7 @@ function collectEntries() {
       let sections = [];
       if (raw.sections && Array.isArray(raw.sections)) {
         sections = raw.sections.map(sec => ({
+          ...sec,
           heading: sec.heading || sec.title || '',
           body: Array.isArray(sec.paragraphs) ? sec.paragraphs.join('\n\n') : (sec.body || sec.desc || '')
         }));

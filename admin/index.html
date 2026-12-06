@@ -2115,7 +2115,10 @@ dialog::backdrop {
       </div>
       <div class="form-group">
         <label class="form-label" for="oaClientSecret">OAuth Client Secret <span style="color:var(--red)">*</span></label>
-        <input class="form-input" type="password" id="oaClientSecret" placeholder="Paste Client Secret (stored encrypted with AES-256-GCM)">
+        <div class="password-wrap">
+          <input class="form-input" type="password" id="oaClientSecret" placeholder="Paste Client Secret (stored encrypted with AES-256-GCM)">
+          <button type="button" id="oaClientSecretToggle" class="password-toggle" onclick="toggleOAuthSecretReveal(this)" aria-label="Reveal or hide OAuth client secret" title="Show / hide client secret" style="display:inline-flex;align-items:center"></button>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -2189,8 +2192,18 @@ const changePasswordDialog = document.getElementById("changePasswordDialog");
 const socialPostDialog = document.getElementById("socialPostDialog");
 const socialAccountDialog = document.getElementById("socialAccountDialog");
 const oauthAppDialog = document.getElementById("oauthAppDialog");
+const platformGuideDialog = document.getElementById("platformGuideDialog");
 
-[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog].forEach(setupDialogLightDismiss);
+[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog, platformGuideDialog].forEach(setupDialogLightDismiss);
+
+const SVG_EYE_SHOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+const SVG_EYE_HIDE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+function setSecretEyeButton(btn, visible) {
+  if (!btn) return;
+  btn.innerHTML = visible ? SVG_EYE_HIDE : SVG_EYE_SHOW;
+  btn.setAttribute("aria-pressed", visible ? "true" : "false");
+}
 
 function togglePasswordVisibility(inputId, btn) {
   const input = document.getElementById(inputId);
@@ -2651,6 +2664,8 @@ function addSectionBlock(sectionData = {}) {
   const blockEl = document.createElement("div");
   blockEl.className = "section-item";
   blockEl.id = `section-block-${blockIndex}`;
+  blockEl.dataset.blockIndex = String(blockIndex);
+  const bodyStr = Array.isArray(sectionData.body) ? sectionData.body.join("\n\n") : (sectionData.body || "");
   blockEl.innerHTML = `
     <div class="section-item-header">
       <span class="section-title-label">Section Block #${blockIndex + 1}</span>
@@ -2662,7 +2677,7 @@ function addSectionBlock(sectionData = {}) {
     </div>
     <div class="form-group">
       <label class="form-label">Body Content</label>
-      <textarea class="form-textarea section-body" rows="4" placeholder="Section paragraph content or description...">${escapeHtml(sectionData.body || "")}</textarea>
+      <textarea class="form-textarea section-body" rows="4" placeholder="Section paragraph content or description...">${escapeHtml(bodyStr)}</textarea>
     </div>
     <div class="grid" style="grid-template-columns:1fr 1fr; margin-bottom:0">
       <div class="form-group">
@@ -2686,12 +2701,15 @@ function removeSectionBlock(index) {
 function gatherSectionBlocks() {
   const blocks = [];
   $$(".section-item").forEach(item => {
+    const idx = parseInt(item.dataset.blockIndex || "-1", 10);
+    const prev = idx >= 0 && currentSectionBlocks[idx] ? currentSectionBlocks[idx] : {};
     const heading = item.querySelector(".section-heading")?.value.trim() || "";
-    const body = item.querySelector(".section-body")?.value.trim() || "";
+    const rawBody = item.querySelector(".section-body")?.value.trim() || "";
+    const body = Array.isArray(prev.body) ? rawBody.split(/\n\n+/).filter(Boolean) : rawBody;
     const cta_text = item.querySelector(".section-cta-text")?.value.trim() || "";
     const cta_link = item.querySelector(".section-cta-link")?.value.trim() || "";
-    if (heading || body || cta_text || cta_link) {
-      blocks.push({ heading, body, cta_text, cta_link });
+    if (heading || rawBody || cta_text || cta_link || (prev.list && prev.list.length)) {
+      blocks.push({ ...prev, heading, body, cta_text, cta_link });
     }
   });
   return blocks;
@@ -4044,14 +4062,69 @@ function renderSocialAccountDynamicFields(editId = null) {
     </div>
   `).join("");
 
-  const credHtml = (spec.credentialFields || []).map(f => `
-    <div class="form-group">
-      <label class="form-label">${escapeHtml(f.label)} ${f.required && !existing ? '<span style="color:var(--red)">*</span>' : ""}</label>
-      <input class="form-input sa-cred-field" type="${f.secret ? "password" : "text"}" data-key="${escapeHtml(f.key)}" placeholder="${existing ? "Leave blank to keep existing encrypted token" : ""}">
-    </div>
-  `).join("");
+  const credHtml = (spec.credentialFields || []).map(f => {
+    const inputId = `saCredInput_${f.key}`;
+    const inputEl = `<input class="form-input sa-cred-field" id="${escapeHtml(inputId)}" type="${f.secret ? "password" : "text"}" data-key="${escapeHtml(f.key)}" placeholder="${existing ? "Leave blank to keep existing encrypted token" : ""}">`;
+    return `
+      <div class="form-group">
+        <label class="form-label" for="${escapeHtml(inputId)}">${escapeHtml(f.label)} ${f.required && !existing ? '<span style="color:var(--red)">*</span>' : ""}</label>
+        ${f.secret
+          ? `<div class="password-wrap">${inputEl}<button type="button" class="password-toggle" onclick="toggleAccountSecretReveal('${escapeHtml(inputId)}', '${escapeHtml(f.key)}', this)" aria-label="Reveal or hide ${escapeHtml(f.label)}" style="display:inline-flex;align-items:center">${SVG_EYE_SHOW}</button></div>`
+          : inputEl}
+      </div>
+    `;
+  }).join("");
 
   $("#saDynamicFields").innerHTML = configHtml + credHtml;
+}
+
+async function toggleAccountSecretReveal(inputId, fieldKey, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  if (input.type === "text") {
+    input.type = "password";
+    setSecretEyeButton(btn, false);
+    return;
+  }
+  const editId = $("#saEditId").value;
+  if (!input.value && editId && hasCap("members.manage")) {
+    try {
+      const res = await api(`/api/admin/v1/social/accounts/${editId}/reveal`, { method: "POST", body: JSON.stringify({}) });
+      if (res.credentials && res.credentials[fieldKey]) {
+        input.value = res.credentials[fieldKey];
+      }
+    } catch (err) {
+      showToast(err.message, "error");
+      return;
+    }
+  }
+  input.type = "text";
+  setSecretEyeButton(btn, true);
+}
+
+async function toggleOAuthSecretReveal(btn) {
+  const input = $("#oaClientSecret");
+  if (!input) return;
+  if (input.type === "text") {
+    input.type = "password";
+    setSecretEyeButton(btn, false);
+    return;
+  }
+  const platformId = $("#oaPlatform").value;
+  const existing = socialOAuthAppsCache.apps?.[platformId];
+  if (!input.value && existing?.has_secret && hasCap("members.manage")) {
+    try {
+      const res = await api(`/api/admin/v1/social/oauth-apps/${platformId}/reveal`, { method: "POST", body: JSON.stringify({}) });
+      if (res.client_secret) {
+        input.value = res.client_secret;
+      }
+    } catch (err) {
+      showToast(err.message, "error");
+      return;
+    }
+  }
+  input.type = "text";
+  setSecretEyeButton(btn, true);
 }
 
 async function saveSocialAccount() {
@@ -4116,6 +4189,8 @@ async function openOAuthAppModal(platformId) {
   const spec = socialPlatformsCatalog.find(p => p.id === platformId);
   $("#oauthAppForm").reset();
   $("#oaPlatform").value = platformId;
+  $("#oaClientSecret").type = "password";
+  setSecretEyeButton($("#oaClientSecretToggle"), false);
   $("#oauthAppModalTitle").textContent = `${spec?.name || platformId} — OAuth 2.0 App Setup`;
   if ($("#oaSetupGuideBox")) {
     $("#oaSetupGuideBox").innerHTML = spec

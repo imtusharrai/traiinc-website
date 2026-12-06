@@ -53,11 +53,14 @@
         html += '<h2>' + escapeHtml(sec.heading) + '</h2>';
       }
       if (sec.body) {
-        var paras = String(sec.body).split(/\n\n+/);
+        var paras = Array.isArray(sec.body) ? sec.body : String(sec.body).split(/\n\n+/);
         for (var i = 0; i < paras.length; i++) {
-          var p = paras[i].trim();
+          var p = String(paras[i] || '').trim();
           if (p) html += '<p>' + escapeHtml(p) + '</p>';
         }
+      }
+      if (Array.isArray(sec.list) && sec.list.length > 0) {
+        html += '<ul>' + sec.list.map(function(li) { return '<li>' + escapeHtml(String(li || '').replace(/<[^>]+>/g, '')) + '</li>'; }).join('') + '</ul>';
       }
       return html;
     }).join('');
@@ -452,8 +455,9 @@
       }
     }
 
-    // 3. Hydrate content sections [data-cms-section]
-    var contentSection = document.querySelector('[data-cms-section="blog-content"], [data-cms-section="legal-sections"]');
+    // 3. Hydrate content sections [data-cms-section] (skip legal-sections when page renderer handles full layout)
+    var hasCustomRenderer = Boolean(window.__TRAI_RENDERERS__ && typeof window.__TRAI_RENDERERS__[slug] === 'function' && item.content_type !== 'blog');
+    var contentSection = document.querySelector(hasCustomRenderer ? '[data-cms-section="blog-content"]' : '[data-cms-section="blog-content"], [data-cms-section="legal-sections"]');
     if (contentSection) {
       var newContentHtml = '';
       if (Array.isArray(data.content) && data.content.length > 0) {

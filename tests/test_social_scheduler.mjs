@@ -205,6 +205,19 @@ const accountIds = {};
   assert.strictEqual(getAppsData.apps.x.has_secret, true);
   assert.strictEqual(getAppsData.apps.x.client_secret, undefined, "client_secret must never be returned");
 
+  // Explicit owner-only audited secret reveal returns secret, while non-owners get 403
+  const revealOwnerRes = await adminCall("/api/admin/v1/social/oauth-apps/x/reveal", "POST", {});
+  assert.strictEqual(revealOwnerRes.status, 200);
+  const revealOwnerData = await revealOwnerRes.json();
+  assert.strictEqual(revealOwnerData.client_secret, "x_client_secret_xyz");
+
+  const revealNonOwnerRes = await workerModule.fetch(new Request("https://api.traiinc.com/api/admin/v1/social/oauth-apps/x/reveal", {
+    method: "POST",
+    headers: { "Origin": "https://admin.traiinc.com", "Content-Type": "application/json" },
+    body: "{}"
+  }), { ...env, __testMember: { email: "social@traiinc.com", role: "social_manager" } }, { waitUntil() {} });
+  assert.strictEqual(revealNonOwnerRes.status, 403, "Non-owner roles must be blocked from revealing stored OAuth secrets");
+
   const startRes = await adminCall("/api/admin/v1/social/oauth/start", "POST", {
     platform: "x",
     account_name: "Trai Inc OAuth X"

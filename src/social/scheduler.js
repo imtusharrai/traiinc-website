@@ -364,6 +364,19 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       await auditFn(env, member, "social.oauth_app.update", "social_oauth", spec.id, { client_id: nextClientId });
       return json({ ok: true, platform: spec.id, client_id: nextClientId, has_secret: true });
     }
+
+    if (request.method === "POST" && id && action === "reveal") {
+      if (!hasCapability(member.role, "members.manage")) {
+        return json({ error: "Forbidden: owner role required to reveal stored OAuth secrets" }, 403);
+      }
+      const spec = getPlatformSpec(id);
+      if (!spec || !spec.supportsOAuth) return json({ error: "Unsupported OAuth platform" }, 400);
+      const oauthMap = await loadOAuthAppsMap(env);
+      const entry = oauthMap[spec.id];
+      if (!entry || !entry.client_secret) return json({ error: "No stored client secret found" }, 404);
+      await auditFn(env, member, "social.oauth_app.reveal", "social_oauth", spec.id, {});
+      return json({ platform: spec.id, client_secret: entry.client_secret });
+    }
   }
 
   // 3. OAuth Start & Callback
@@ -403,7 +416,8 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       clientId: oauthCreds.client_id,
       redirectUri,
       state,
-      codeChallenge: pkce.challenge
+      codeChallenge: pkce.challenge,
+      profileType
     });
 
     return json({ authorize_url: authorizeUrl, redirect_uri: redirectUri });
@@ -572,6 +586,17 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
 
       await auditFn(env, member, "social.account.update", "social_account", id, { profile_type: profileType, brand_name: brandName, account_name: accountName, active });
       return json({ id, profile_type: profileType, brand_name: brandName, account_name: accountName, active });
+    }
+
+    if (request.method === "POST" && id && action === "reveal") {
+      if (!hasCapability(member.role, "members.manage")) {
+        return json({ error: "Forbidden: owner role required to reveal stored credentials" }, 403);
+      }
+      const current = await env.DB.prepare("SELECT id, platform, credentials_enc FROM cms_social_accounts WHERE id = ?").bind(id).first();
+      if (!current) return json({ error: "Account not found" }, 404);
+      const credentials = current.credentials_enc ? await decryptCredentials(env, current.credentials_enc) : {};
+      await auditFn(env, member, "social.account.reveal", "social_account", id, { platform: current.platform });
+      return json({ id: current.id, credentials });
     }
 
     if (request.method === "DELETE" && id) {
@@ -788,6 +813,17 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       if (!res?.meta?.changes) return json({ error: "Post cannot be cancelled in its current state" }, 409);
       await auditFn(env, member, "social.post.cancel", "social_post", id, {});
       return json({ id, status: "cancelled" });
+    }
+
+    if (request.method === "POST" && id && action === "reveal") {
+      if (!hasCapability(member.role, "members.manage")) {
+        return json({ error: "Forbidden: owner role required to reveal stored credentials" }, 403);
+      }
+      const current = await env.DB.prepare("SELECT id, platform, credentials_enc FROM cms_social_accounts WHERE id = ?").bind(id).first();
+      if (!current) return json({ error: "Account not found" }, 404);
+      const credentials = current.credentials_enc ? await decryptCredentials(env, current.credentials_enc) : {};
+      await auditFn(env, member, "social.account.reveal", "social_account", id, { platform: current.platform });
+      return json({ id: current.id, credentials });
     }
 
     if (request.method === "DELETE" && id) {
