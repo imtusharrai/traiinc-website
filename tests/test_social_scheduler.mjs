@@ -409,7 +409,28 @@ const accountIds = {};
   const companyCall = liPayloads.find(p => p.author === "urn:li:organization:101");
   assert.ok(founderCall && founderCall.commentary.includes("Personal founder take from Tushar!"));
   assert.ok(companyCall && companyCall.commentary.includes("Official Trai Inc engineering update."));
-  console.log("PASS Test 7: Founder & Company profiles, filtering, OAuth persistence, and simultaneous dual-voice publishing verified.");
+
+  // Switching an account to profile_type="both" makes it appear in BOTH Personal and Company filters
+  const patchBothRes = await adminCall(`/api/admin/v1/social/accounts/${founderLi.id}`, "PATCH", {
+    profile_type: "both",
+    brand_name: "Tushar Rai & Trai Inc"
+  });
+  assert.strictEqual(patchBothRes.status, 200);
+  const personalFiltered = await (await adminCall("/api/admin/v1/social/accounts?profile_type=founder")).json();
+  const companyFiltered = await (await adminCall("/api/admin/v1/social/accounts?profile_type=company")).json();
+  assert.ok(personalFiltered.items.some(a => a.id === founderLi.id), "'both' channel must appear in Personal Profile filter");
+  assert.ok(companyFiltered.items.some(a => a.id === founderLi.id), "'both' channel must appear in Company Profile filter");
+
+  const sharedPostRes = await adminCall("/api/admin/v1/social/posts", "POST", {
+    title: "Shared Channel Draft",
+    body: "Shared channel post across personal and company visibility.",
+    target_account_ids: [founderLi.id],
+    status: "draft"
+  });
+  assert.strictEqual(sharedPostRes.status, 201);
+  const sharedPost = await sharedPostRes.json();
+  assert.strictEqual(sharedPost.profile_scope, "both");
+  console.log("PASS Test 7: Personal & Company profiles, shared 'both' visibility, filtering, OAuth persistence, and dual-voice publishing verified.");
 }
 
 console.log("\nALL 7 SOCIAL MEDIA SCHEDULER & MULTI-PLATFORM API TESTS PASSED!");

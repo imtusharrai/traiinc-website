@@ -288,7 +288,12 @@ async function validatePostTargetsAndScope(db, candidatePost, targetIds, request
     }
     const vErr = validatePostForAccount(candidatePost, acc);
     if (vErr) return { error: vErr };
-    scopes.add(acc.profile_type === "founder" ? "founder" : "company");
+    if (acc.profile_type === "both") {
+      scopes.add("founder");
+      scopes.add("company");
+    } else {
+      scopes.add(acc.profile_type === "founder" ? "founder" : "company");
+    }
   }
   let profileScope = ["founder", "company", "both"].includes(requestedScope) ? requestedScope : "";
   if (!profileScope) {
@@ -387,8 +392,8 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
 
     const platform = String(parsed.data.platform || "").toLowerCase().trim();
     const accountName = String(parsed.data.account_name || "").trim();
-    const profileType = parsed.data.profile_type === "founder" ? "founder" : "company";
-    const brandName = String(parsed.data.brand_name || (profileType === "founder" ? "Founder Profile" : "Trai Inc")).trim();
+    const profileType = ["company", "founder", "both"].includes(parsed.data.profile_type) ? parsed.data.profile_type : "company";
+    const brandName = String(parsed.data.brand_name || (profileType === "founder" ? "Tushar Rai" : (profileType === "both" ? "Tushar Rai & Trai Inc" : "Trai Inc"))).trim();
     const config = parsed.data.config && typeof parsed.data.config === "object" ? { ...parsed.data.config } : {};
     config.__profile_type = profileType;
     config.__brand_name = brandName;
@@ -469,8 +474,8 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       });
 
       const userConfig = JSON.parse(stateRow.config_json || "{}");
-      const profileType = userConfig.__profile_type === "founder" ? "founder" : "company";
-      const brandName = String(userConfig.__brand_name || (profileType === "founder" ? "Founder Profile" : "Trai Inc")).trim();
+      const profileType = ["company", "founder", "both"].includes(userConfig.__profile_type) ? userConfig.__profile_type : "company";
+      const brandName = String(userConfig.__brand_name || (profileType === "founder" ? "Tushar Rai" : (profileType === "both" ? "Tushar Rai & Trai Inc" : "Trai Inc"))).trim();
       delete userConfig.__profile_type;
       delete userConfig.__brand_name;
       const mergedConfig = { ...(exchanged.discovered?.config || {}), ...userConfig };
@@ -499,9 +504,11 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       const profileType = url.searchParams.get("profile_type");
       let sql = "SELECT id, platform, profile_type, brand_name, account_name, external_account_id, auth_mode, token_expires_at, config_json, active, last_verified_at, last_error, created_by, created_at, updated_at, (credentials_enc IS NOT NULL AND credentials_enc != '') AS has_credentials FROM cms_social_accounts";
       const bindings = [];
-      if (profileType && ["company", "founder"].includes(profileType)) {
-        sql += " WHERE profile_type = ?";
+      if (profileType === "company" || profileType === "founder") {
+        sql += " WHERE (profile_type = ? OR profile_type = 'both')";
         bindings.push(profileType);
+      } else if (profileType === "both") {
+        sql += " WHERE profile_type = 'both'";
       }
       sql += " ORDER BY profile_type DESC, platform, created_at DESC";
       const { results = [] } = await env.DB.prepare(sql).bind(...bindings).all();
@@ -526,8 +533,8 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       const accountName = String(body.account_name || "").trim();
       if (!accountName) return json({ error: "Account name is required" }, 400);
 
-      const profileType = body.profile_type === "founder" ? "founder" : "company";
-      const brandName = String(body.brand_name || (profileType === "founder" ? "Founder Profile" : "Trai Inc")).trim();
+      const profileType = ["company", "founder", "both"].includes(body.profile_type) ? body.profile_type : "company";
+      const brandName = String(body.brand_name || (profileType === "founder" ? "Tushar Rai" : (profileType === "both" ? "Tushar Rai & Trai Inc" : "Trai Inc"))).trim();
 
       const credentials = body.credentials && typeof body.credentials === "object" ? body.credentials : {};
       for (const field of spec.credentialFields) {
@@ -565,7 +572,7 @@ export async function handleSocialAdminApi(request, env, ctx, member, auditFn) {
       const body = parsed.data;
 
       const accountName = body.account_name !== undefined ? String(body.account_name).trim() : current.account_name;
-      const profileType = body.profile_type !== undefined && ["company", "founder"].includes(body.profile_type)
+      const profileType = body.profile_type !== undefined && ["company", "founder", "both"].includes(body.profile_type)
         ? body.profile_type
         : (current.profile_type || "company");
       const brandName = body.brand_name !== undefined ? String(body.brand_name).trim() : (current.brand_name || "Trai Inc");

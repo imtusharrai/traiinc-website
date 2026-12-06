@@ -68,6 +68,30 @@ def main():
     assert preserved == 1, "Active session must survive cms_members rebuild in 0006_rbac_roles.sql"
     print("Test 2B PASS: Existing cms_sessions preserved across 0006_rbac_roles.sql migration.")
 
+    # Verify social account + delivery preservation during 0007_social_profile_both.sql rebuild
+    social_db = sqlite3.connect(":memory:")
+    social_db.execute("PRAGMA foreign_keys = ON;")
+    for fp in sorted(glob.glob("migrations/*.sql")):
+        if os.path.basename(fp) == "0007_social_profile_both.sql":
+            social_db.execute(
+                "INSERT INTO cms_social_accounts (id, platform, account_name, external_account_id, auth_mode, credentials_enc, created_by, profile_type, brand_name) VALUES ('acc1', 'linkedin', 'Personal LI', 'urn:li:person:1', 'oauth2', 'enc', 'owner@traiinc.com', 'founder', 'Tushar Rai')"
+            )
+            social_db.execute(
+                "INSERT INTO cms_social_posts (id, body, target_account_ids_json, profile_scope, status, created_by, updated_by) VALUES ('post1', 'Hello', '[\"acc1\"]', 'founder', 'scheduled', 'owner@traiinc.com', 'owner@traiinc.com')"
+            )
+            social_db.execute(
+                "INSERT INTO cms_social_deliveries (id, post_id, account_id, platform, status) VALUES ('del1', 'post1', 'acc1', 'linkedin', 'published')"
+            )
+        with open(fp, "r", encoding="utf-8") as f:
+            social_db.executescript(f.read())
+    social_db.execute(
+        "UPDATE cms_social_accounts SET profile_type = 'both', brand_name = 'Tushar Rai & Trai Inc' WHERE id = 'acc1'"
+    )
+    acc_pt = social_db.execute("SELECT profile_type FROM cms_social_accounts WHERE id = 'acc1'").fetchone()[0]
+    del_cnt = social_db.execute("SELECT COUNT(*) FROM cms_social_deliveries WHERE id = 'del1'").fetchone()[0]
+    assert acc_pt == "both" and del_cnt == 1, "0007 migration must allow profile_type='both' without dropping linked deliveries"
+    print("Test 2C PASS: Existing cms_social_accounts & cms_social_deliveries preserved and profile_type='both' accepted.")
+
     # Invariant Test 3: Reject second owner (Partial Unique Index)
     try:
         db.execute(

@@ -33,7 +33,7 @@ export const PLATFORMS = {
         "Click Create App, link your Trai Inc LinkedIn Company Page under App Info, and click Verify.",
         "Under the Products tab, request 'Share on LinkedIn' and 'Sign In with LinkedIn using OpenID Connect' (and Community Management API if posting to a Company Page).",
         "Under Auth -> OAuth 2.0 settings, add this exact Redirect URL: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
-        "Copy Client ID & Primary Client Secret into OAuth App here. Founder profile auto-sets urn:li:person:...; for Company Page, connect a second LinkedIn channel with Author URN = urn:li:organization:<PAGE_ID>."
+        "Copy Client ID & Primary Client Secret into OAuth App here. Personal profile auto-sets urn:li:person:...; for Company Page, connect a second LinkedIn channel with Author URN = urn:li:organization:<PAGE_ID>."
       ],
       links: [
         { label: "1. Sign into LinkedIn First ↗", url: "https://www.linkedin.com/login" },
@@ -99,7 +99,7 @@ export const PLATFORMS = {
         "Switch your Instagram account(s) to a Business or Creator account and link it to your Facebook Page (Instagram Settings -> Account Type / Linked Accounts).",
         "Use the same Meta App ID & Secret from Facebook (configure under OAuth App for Instagram with Redirect URI: https://api.traiinc.com/api/admin/v1/social/oauth/callback).",
         "Enable Instagram Graph API / instagram_content_publish permissions in your Meta App.",
-        "Click + Connect (choose Founder Profile for personal Creator IG or Company Profile for brand IG) -> Authorize with OAuth Popup."
+        "Click + Connect (choose Personal Profile for personal Creator IG or Company Profile for brand IG) -> Authorize with OAuth Popup."
       ],
       links: [
         { label: "Meta App Dashboard ↗", url: "https://developers.facebook.com/apps/" },
@@ -166,7 +166,7 @@ export const PLATFORMS = {
         "Open X Developer Portal -> Projects & Apps -> Select/create your App.",
         "Open User Authentication Settings -> Set Up: set App permissions to 'Read and write' and Type of App to 'Web App' (OAuth 2.0 with PKCE).",
         "Set Callback URI to: https://api.traiinc.com/api/admin/v1/social/oauth/callback and Website URL to https://traiinc.com",
-        "Copy the OAuth 2.0 Client ID and Client Secret into OAuth App here, then authorize once for your Founder X account and once for your Company X account."
+        "Copy the OAuth 2.0 Client ID and Client Secret into OAuth App here, then authorize once for your Personal X account and once for your Company X account."
       ],
       links: [
         { label: "X Developer Portal ↗", url: "https://developer.x.com/" },
@@ -202,7 +202,7 @@ export const PLATFORMS = {
       difficulty: "OAuth 2.0 App (~5 min)",
       steps: [
         "Open Google Cloud Console -> Select or create a project -> Enable 'YouTube Data API v3'.",
-        "Configure OAuth Consent Screen (add your Founder & Company Google emails as Test Users while in Testing, or publish the app for your org).",
+        "Configure OAuth Consent Screen (add your Personal & Company Google emails as Test Users while in Testing, or publish the app for your org).",
         "Under APIs & Services -> Credentials -> Create Credentials -> OAuth client ID (Web application), add Redirect URI: https://api.traiinc.com/api/admin/v1/social/oauth/callback",
         "Paste Client ID & Client Secret in OAuth App, then authorize each YouTube channel (Founder & Company) via OAuth Popup."
       ],
@@ -267,7 +267,7 @@ export const PLATFORMS = {
     setupGuide: {
       difficulty: "Instant (~1 min)",
       steps: [
-        "Open Bluesky App Passwords settings using the direct link below (sign in to your Founder or Company Bluesky account).",
+        "Open Bluesky App Passwords settings using the direct link below (sign in to your Personal or Company Bluesky account).",
         "Click '+ Add App Password', name it 'Trai CMS Scheduler', and copy the 19-character token (xxxx-xxxx-xxxx-xxxx).",
         "Enter your Bluesky Handle (e.g. tusharrai.bsky.social or traiinc.bsky.social) and paste the App Password here."
       ],
@@ -414,7 +414,9 @@ export function getPublicPlatformsList() {
 
 export function composePlatformText(post, platformId, profileType = "company") {
   const overrides = post.per_platform || {};
-  const profileOverride = overrides[profileType === "founder" ? "__founder" : "__company"] || {};
+  const profileOverride = profileType === "founder"
+    ? (overrides.__founder || {})
+    : (profileType === "company" ? (overrides.__company || {}) : {});
   const platformOverride = overrides[platformId] || {};
   const scopedPlatformOverride = overrides[`${platformId}:${profileType}`] || {};
 
