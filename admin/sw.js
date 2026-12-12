@@ -1,4 +1,4 @@
-const CACHE_NAME = "trai-admin-pwa-v2";
+const CACHE_NAME = "trai-admin-pwa-v3";
 const PRECACHE_URLS = [
   "/manifest.webmanifest",
   "/favicon.ico",
