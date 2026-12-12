@@ -31,6 +31,8 @@ export const ROLE_CATALOG = [
       "social.posts.publish",
       "social.channels.read",
       "social.channels.manage",
+      "accounts.read",
+      "accounts.write",
       "settings.write",
       "audit.read",
       "members.read",
@@ -53,6 +55,8 @@ export const ROLE_CATALOG = [
       "social.posts.publish",
       "social.channels.read",
       "social.channels.manage",
+      "accounts.read",
+      "accounts.write",
       "settings.write",
       "audit.read",
       "members.read"

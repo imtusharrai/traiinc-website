@@ -92,6 +92,28 @@ def main():
     assert acc_pt == "both" and del_cnt == 1, "0007 migration must allow profile_type='both' without dropping linked deliveries"
     print("Test 2C PASS: Existing cms_social_accounts & cms_social_deliveries preserved and profile_type='both' accepted.")
 
+    # Verify 0008_accounts_invoicing.sql default ICICI / Tushar Rai bank profile + doc_type constraint
+    bp = db.execute(
+        "SELECT account_holder_name, account_number, ifsc_code, account_type, branch_name FROM cms_billing_profiles WHERE id = 'default'"
+    ).fetchone()
+    assert bp == ("Tushar Rai", "125801501377", "ICIC0006959", "Savings Account", "Lucknow - Central Academy"), f"Unexpected billing profile: {bp}"
+    try:
+        db.execute(
+            "INSERT INTO cms_invoices (id, doc_type, doc_number, issue_date, client_name, created_by, updated_by) VALUES ('bad1', 'random_doc', 'X-1', '2026-12-12', 'Test', 'a', 'a')"
+        )
+        print("FAIL: Invalid doc_type was not rejected by 0008 CHECK constraint!")
+        sys.exit(1)
+    except sqlite3.IntegrityError:
+        pass
+    print("Test 2D PASS: 0008_accounts_invoicing.sql seeded bank profile and doc_type constraints verified.")
+
+    # Verify 0009_accounts_clients_presets.sql seeded banks, presets, catalog, and clients schema
+    preset_cnt = db.execute("SELECT COUNT(*) FROM cms_billing_presets WHERE category = 'hsn'").fetchone()[0]
+    cat_cnt = db.execute("SELECT COUNT(*) FROM cms_billing_catalog").fetchone()[0]
+    bank_def = db.execute("SELECT account_number, is_default FROM cms_billing_bank_accounts WHERE id = 'bank-default-icici'").fetchone()
+    assert preset_cnt >= 8 and cat_cnt >= 5 and bank_def == ("125801501377", 1)
+    print("Test 2E PASS: 0009_accounts_clients_presets.sql seeded HSN presets, default catalog & bank account verified.")
+
     # Invariant Test 3: Reject second owner (Partial Unique Index)
     try:
         db.execute(

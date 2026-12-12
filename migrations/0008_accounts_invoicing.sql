@@ -1,0 +1,126 @@
+-- Migration: 0008_accounts_invoicing.sql
+-- Accounts & Invoicing module: billing/bank profile, services catalog with HSN/SAC codes,
+-- and Proforma Invoices (no HSN), Tax Invoices (with HSN), and Sales Invoices (with HSN).
+
+CREATE TABLE IF NOT EXISTS cms_billing_profiles (
+  id TEXT PRIMARY KEY,
+  business_name TEXT NOT NULL DEFAULT 'Trai Inc',
+  legal_name TEXT NOT NULL DEFAULT 'Trai Inc',
+  gstin TEXT NOT NULL DEFAULT '',
+  pan TEXT NOT NULL DEFAULT '',
+  state_name TEXT NOT NULL DEFAULT 'Uttar Pradesh',
+  state_code TEXT NOT NULL DEFAULT '09',
+  address TEXT NOT NULL DEFAULT 'B-2, 11th Floor, DLF MyPad, Opposite Hyatt Regency, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010, India',
+  email TEXT NOT NULL DEFAULT 'support@traiinc.com',
+  phone TEXT NOT NULL DEFAULT '+91 79054 95478',
+  website TEXT NOT NULL DEFAULT 'https://traiinc.com',
+  account_holder_name TEXT NOT NULL DEFAULT 'Tushar Rai',
+  bank_name TEXT NOT NULL DEFAULT 'ICICI Bank',
+  account_number TEXT NOT NULL DEFAULT '125801501377',
+  ifsc_code TEXT NOT NULL DEFAULT 'ICIC0006959',
+  branch_name TEXT NOT NULL DEFAULT 'Lucknow - Central Academy',
+  swift_code TEXT NOT NULL DEFAULT '',
+  upi_id TEXT NOT NULL DEFAULT '',
+  account_type TEXT NOT NULL DEFAULT 'Savings Account',
+  default_currency TEXT NOT NULL DEFAULT 'INR',
+  default_tax_rate REAL NOT NULL DEFAULT 18,
+  pi_prefix TEXT NOT NULL DEFAULT 'PI-',
+  tax_invoice_prefix TEXT NOT NULL DEFAULT 'TI-',
+  sales_invoice_prefix TEXT NOT NULL DEFAULT 'SI-',
+  next_pi_seq INTEGER NOT NULL DEFAULT 1,
+  next_tax_seq INTEGER NOT NULL DEFAULT 1,
+  next_sales_seq INTEGER NOT NULL DEFAULT 1,
+  default_terms TEXT NOT NULL DEFAULT '1. Payment is due within 15 days of invoice date via NEFT/RTGS/IMPS, UPI, or Wire Transfer.\n2. Please mention the Invoice / PI Number in the payment reference.\n3. All disputes are subject to Lucknow jurisdiction.',
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+INSERT OR IGNORE INTO cms_billing_profiles (
+  id, business_name, legal_name, state_name, state_code, address, email, phone, website,
+  account_holder_name, bank_name, account_number, ifsc_code, branch_name, swift_code, upi_id, account_type
+) VALUES (
+  'default',
+  'Trai Inc',
+  'Trai Inc',
+  'Uttar Pradesh',
+  '09',
+  'B-2, 11th Floor, DLF MyPad, Opposite Hyatt Regency, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010, India',
+  'support@traiinc.com',
+  '+91 79054 95478',
+  'https://traiinc.com',
+  'Tushar Rai',
+  'ICICI Bank',
+  '125801501377',
+  'ICIC0006959',
+  'Lucknow - Central Academy',
+  '',
+  '',
+  'Savings Account'
+);
+
+CREATE TABLE IF NOT EXISTS cms_billing_catalog (
+  id TEXT PRIMARY KEY,
+  source_entry_id TEXT,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  hsn_code TEXT NOT NULL DEFAULT '998314',
+  unit TEXT NOT NULL DEFAULT 'Project',
+  default_rate REAL NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'INR',
+  tax_rate REAL NOT NULL DEFAULT 18,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  created_by TEXT NOT NULL DEFAULT 'system',
+  updated_by TEXT NOT NULL DEFAULT 'system',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_billing_catalog_active ON cms_billing_catalog(active, name);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_catalog_source ON cms_billing_catalog(source_entry_id) WHERE source_entry_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS cms_invoices (
+  id TEXT PRIMARY KEY,
+  doc_type TEXT NOT NULL CHECK (doc_type IN ('proforma_invoice', 'tax_invoice', 'sales_invoice')),
+  doc_number TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'issued', 'sent', 'partially_paid', 'paid', 'overdue', 'cancelled', 'converted')),
+  source_pi_id TEXT REFERENCES cms_invoices(id) ON DELETE SET NULL,
+  issue_date TEXT NOT NULL,
+  due_date TEXT NOT NULL DEFAULT '',
+  supply_date TEXT NOT NULL DEFAULT '',
+  client_name TEXT NOT NULL,
+  client_company TEXT NOT NULL DEFAULT '',
+  client_email TEXT NOT NULL DEFAULT '',
+  client_phone TEXT NOT NULL DEFAULT '',
+  client_gstin TEXT NOT NULL DEFAULT '',
+  client_pan TEXT NOT NULL DEFAULT '',
+  client_state TEXT NOT NULL DEFAULT '',
+  client_state_code TEXT NOT NULL DEFAULT '',
+  billing_address TEXT NOT NULL DEFAULT '',
+  place_of_supply TEXT NOT NULL DEFAULT '',
+  currency TEXT NOT NULL DEFAULT 'INR',
+  tax_mode TEXT NOT NULL DEFAULT 'cgst_sgst' CHECK (tax_mode IN ('none', 'cgst_sgst', 'igst')),
+  show_hsn INTEGER NOT NULL DEFAULT 1 CHECK (show_hsn IN (0, 1)),
+  include_bank_details INTEGER NOT NULL DEFAULT 1 CHECK (include_bank_details IN (0, 1)),
+  items_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(items_json)),
+  subtotal REAL NOT NULL DEFAULT 0,
+  discount_amount REAL NOT NULL DEFAULT 0,
+  taxable_amount REAL NOT NULL DEFAULT 0,
+  cgst_total REAL NOT NULL DEFAULT 0,
+  sgst_total REAL NOT NULL DEFAULT 0,
+  igst_total REAL NOT NULL DEFAULT 0,
+  tax_total REAL NOT NULL DEFAULT 0,
+  round_off REAL NOT NULL DEFAULT 0,
+  grand_total REAL NOT NULL DEFAULT 0,
+  amount_paid REAL NOT NULL DEFAULT 0,
+  bank_snapshot_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(bank_snapshot_json)),
+  seller_snapshot_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(seller_snapshot_json)),
+  notes TEXT NOT NULL DEFAULT '',
+  terms TEXT NOT NULL DEFAULT '',
+  payment_reference TEXT NOT NULL DEFAULT '',
+  paid_at TEXT,
+  created_by TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_invoices_type_date ON cms_invoices(doc_type, issue_date DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_invoices_status ON cms_invoices(status, due_date);

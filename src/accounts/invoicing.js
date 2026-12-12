@@ -1,0 +1,1208 @@
+/**
+ * src/accounts/invoicing.js
+ *
+ * Accounts & Billing Admin API module:
+ * - Business & Bank Account profile (ICICI / Tushar Rai pre-seeded + editable)
+ * - Services & HSN/SAC Catalog (manual + one-click sync from Website CMS services)
+ * - Proforma Invoices (PI — strictly NO HSN codes), Tax Invoices (with HSN), and Sales Invoices (with HSN)
+ * - Sequential document numbering, server-side GST calculation, and PI -> Tax/Sales conversion
+ */
+
+import { hasCapability } from "../rbac.js";
+
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+
+export const VALID_DOC_TYPES = new Set(["proforma_invoice", "tax_invoice", "sales_invoice"]);
+export const VALID_TAX_MODES = new Set(["none", "cgst_sgst", "igst"]);
+export const VALID_INVOICE_STATUSES = new Set([
+  "draft", "issued", "sent", "partially_paid", "paid", "overdue", "cancelled", "converted"
+]);
+
+const DOC_TYPE_CONFIG = {
+  proforma_invoice: { prefixCol: "pi_prefix", seqCol: "next_pi_seq", defaultPrefix: "PI-", showHsn: false },
+  tax_invoice: { prefixCol: "tax_invoice_prefix", seqCol: "next_tax_seq", defaultPrefix: "TI-", showHsn: true },
+  sales_invoice: { prefixCol: "sales_invoice_prefix", seqCol: "next_sales_seq", defaultPrefix: "SI-", showHsn: true }
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+function round2(n) {
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function cleanStr(val, maxLen = 500) {
+  return String(val ?? "").trim().slice(0, maxLen);
+}
+
+async function parseBody(request) {
+  try {
+    const text = await request.text();
+    if (text.length > 524288) return { error: json({ error: "Payload too large" }, 413) };
+    if (!text.trim()) return { data: {} };
+    const data = JSON.parse(text);
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      return { error: json({ error: "JSON body must be an object" }, 400) };
+    }
+    return { data };
+  } catch {
+    return { error: json({ error: "Invalid JSON body" }, 400) };
+  }
+}
+
+export async function ensureDefaultBillingProfile(env) {
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO cms_billing_profiles (
+       id, business_name, legal_name, state_name, state_code, address, email, phone, website,
+       account_holder_name, bank_name, account_number, ifsc_code, branch_name, swift_code, upi_id, account_type
+     ) VALUES (
+       'default', 'Trai Inc', 'Trai Inc', 'Uttar Pradesh', '09',
+       'B-2, 11th Floor, DLF MyPad, Opposite Hyatt Regency, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010, India',
+       'support@traiinc.com', '+91 79054 95478', 'https://traiinc.com',
+       'Tushar Rai', 'ICICI Bank', '125801501377', 'ICIC0006959', 'Lucknow - Central Academy', '', '', 'Savings Account'
+     )`
+  ).run();
+  return await env.DB.prepare("SELECT * FROM cms_billing_profiles WHERE id = 'default'").first();
+}
+
+export function computeInvoiceTotals(rawItems, opts = {}) {
+  const docType = VALID_DOC_TYPES.has(opts.docType) ? opts.docType : "proforma_invoice";
+  const showHsn = docType !== "proforma_invoice";
+  const taxMode = VALID_TAX_MODES.has(opts.taxMode)
+    ? opts.taxMode
+    : (docType === "tax_invoice" ? "cgst_sgst" : "none");
+  const defaultTaxRate = Math.min(100, Math.max(0, Number(opts.defaultTaxRate ?? 18) || 0));
+  const catalogHsnMap = opts.catalogHsnMap || new Map();
+
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    return { error: "At least one service line item is required" };
+  }
+  if (rawItems.length > 50) {
+    return { error: "Maximum 50 line items allowed per invoice" };
+  }
+
+  let subtotal = 0;
+  let discountAmount = 0;
+  let taxableAmount = 0;
+  let cgstTotal = 0;
+  let sgstTotal = 0;
+  let igstTotal = 0;
+
+  const items = [];
+  for (let i = 0; i < rawItems.length; i++) {
+    const raw = rawItems[i];
+    if (!raw || typeof raw !== "object") {
+      return { error: `Line item ${i + 1} must be an object` };
+    }
+    const name = cleanStr(raw.name, 200);
+    if (!name) {
+      return { error: `Line item ${i + 1} requires a service/item name` };
+    }
+    const qty = Math.max(0, Number(raw.qty ?? 1));
+    const rate = Math.max(0, Number(raw.rate ?? 0));
+    if (!Number.isFinite(qty) || !Number.isFinite(rate)) {
+      return { error: `Line item ${i + 1} has invalid quantity or rate` };
+    }
+
+    const gross = round2(qty * rate);
+    const discountPct = Math.min(100, Math.max(0, Number(raw.discount_pct ?? 0) || 0));
+    const lineDiscount = (raw.discount_amount !== undefined && raw.discount_amount !== "" && raw.discount_amount !== null)
+      ? Math.min(gross, Math.max(0, round2(raw.discount_amount)))
+      : round2(gross * (discountPct / 100));
+    const lineTaxable = round2(gross - lineDiscount);
+    const itemTaxRate = taxMode === "none"
+      ? 0
+      : Math.min(100, Math.max(0, Number(raw.tax_rate !== undefined && raw.tax_rate !== "" ? raw.tax_rate : defaultTaxRate) || 0));
+
+    let cgst = 0;
+    let sgst = 0;
+    let igst = 0;
+    if (taxMode === "cgst_sgst") {
+      cgst = round2(lineTaxable * (itemTaxRate / 200));
+      sgst = round2(lineTaxable * (itemTaxRate / 200));
+    } else if (taxMode === "igst") {
+      igst = round2(lineTaxable * (itemTaxRate / 100));
+    }
+    const lineTotal = round2(lineTaxable + cgst + sgst + igst);
+
+    const catalogId = cleanStr(raw.catalog_id, 64);
+    const matchedCatalogHsn = (catalogId && catalogHsnMap.get(catalogId))
+      || catalogHsnMap.get(name.toLowerCase())
+      || "998314";
+    // Proforma Invoices must never carry or expose HSN codes; Tax & Sales Invoices always include them.
+    const resolvedHsn = showHsn ? cleanStr(raw.hsn_code || matchedCatalogHsn, 24) : "";
+
+    items.push({
+      catalog_id: catalogId,
+      name,
+      description: cleanStr(raw.description, 400),
+      ...(showHsn ? { hsn_code: resolvedHsn } : {}),
+      qty: round2(qty),
+      unit: cleanStr(raw.unit || "Project", 40),
+      rate: round2(rate),
+      discount_pct: round2(discountPct),
+      discount_amount: lineDiscount,
+      taxable_amount: lineTaxable,
+      tax_rate: round2(itemTaxRate),
+      cgst,
+      sgst,
+      igst,
+      total: lineTotal
+    });
+
+    subtotal = round2(subtotal + gross);
+    discountAmount = round2(discountAmount + lineDiscount);
+    taxableAmount = round2(taxableAmount + lineTaxable);
+    cgstTotal = round2(cgstTotal + cgst);
+    sgstTotal = round2(sgstTotal + sgst);
+    igstTotal = round2(igstTotal + igst);
+  }
+
+  const taxTotal = round2(cgstTotal + sgstTotal + igstTotal);
+  const rawGrand = round2(taxableAmount + taxTotal);
+  const roundOff = opts.autoRoundOff ? round2(Math.round(rawGrand) - rawGrand) : round2(opts.roundOff || 0);
+  const grandTotal = round2(rawGrand + roundOff);
+
+  return {
+    items,
+    show_hsn: showHsn ? 1 : 0,
+    tax_mode: taxMode,
+    subtotal,
+    discount_amount: discountAmount,
+    taxable_amount: taxableAmount,
+    cgst_total: cgstTotal,
+    sgst_total: sgstTotal,
+    igst_total: igstTotal,
+    tax_total: taxTotal,
+    round_off: roundOff,
+    grand_total: grandTotal
+  };
+}
+
+function buildSellerSnapshot(profile, overrides = {}) {
+  return {
+    business_name: cleanStr(overrides.business_name ?? profile.business_name, 160),
+    legal_name: cleanStr(overrides.legal_name ?? profile.legal_name, 160),
+    gstin: cleanStr(overrides.gstin ?? profile.gstin, 40).toUpperCase(),
+    pan: cleanStr(overrides.pan ?? profile.pan, 40).toUpperCase(),
+    state_name: cleanStr(overrides.state_name ?? profile.state_name, 80),
+    state_code: cleanStr(overrides.state_code ?? profile.state_code, 10),
+    address: cleanStr(overrides.address ?? profile.address, 400),
+    email: cleanStr(overrides.email ?? profile.email, 160),
+    phone: cleanStr(overrides.phone ?? profile.phone, 60),
+    website: cleanStr(overrides.website ?? profile.website, 200)
+  };
+}
+
+function buildBankSnapshot(profile, overrides = {}) {
+  return {
+    bank_account_id: cleanStr(overrides.id ?? overrides.bank_account_id ?? profile.bank_account_id ?? "", 64),
+    account_holder_name: cleanStr(overrides.account_holder_name ?? profile.account_holder_name, 160),
+    bank_name: cleanStr(overrides.bank_name ?? profile.bank_name, 120),
+    account_number: cleanStr(overrides.account_number ?? profile.account_number, 60),
+    ifsc_code: cleanStr(overrides.ifsc_code ?? profile.ifsc_code, 24).toUpperCase(),
+    branch_name: cleanStr(overrides.branch_name ?? profile.branch_name, 160),
+    swift_code: cleanStr(overrides.swift_code ?? profile.swift_code, 32).toUpperCase(),
+    upi_id: cleanStr(overrides.upi_id ?? profile.upi_id, 120),
+    account_type: cleanStr(overrides.account_type ?? profile.account_type, 80)
+  };
+}
+
+async function resolveBankSnapshot(env, profile, bankAccountId, fallbackSource, overrides = {}) {
+  if (bankAccountId) {
+    const bankRow = await env.DB.prepare("SELECT * FROM cms_billing_bank_accounts WHERE id = ?").bind(bankAccountId).first();
+    if (bankRow) {
+      return buildBankSnapshot(bankRow, { ...overrides, bank_account_id: bankRow.id });
+    }
+  }
+  return buildBankSnapshot(fallbackSource || profile, overrides);
+}
+
+async function maybeUpsertClientFromInvoice(env, member, b) {
+  const name = cleanStr(b.client_name, 160);
+  if (!name) return null;
+  const company = cleanStr(b.client_company, 160);
+  const email = cleanStr(b.client_email, 160);
+  const existing = email
+    ? await env.DB.prepare("SELECT id FROM cms_billing_clients WHERE lower(email) = lower(?) LIMIT 1").bind(email).first()
+    : await env.DB.prepare("SELECT id FROM cms_billing_clients WHERE lower(name) = lower(?) AND lower(company) = lower(?) LIMIT 1").bind(name, company).first();
+
+  if (existing) {
+    await env.DB.prepare(
+      `UPDATE cms_billing_clients SET
+         phone = CASE WHEN ? != '' THEN ? ELSE phone END,
+         gstin = CASE WHEN ? != '' THEN ? ELSE gstin END,
+         state_name = CASE WHEN ? != '' THEN ? ELSE state_name END,
+         state_code = CASE WHEN ? != '' THEN ? ELSE state_code END,
+         place_of_supply = CASE WHEN ? != '' THEN ? ELSE place_of_supply END,
+         billing_address = CASE WHEN ? != '' THEN ? ELSE billing_address END,
+         default_currency = CASE WHEN ? != '' THEN ? ELSE default_currency END,
+         updated_by = ?, updated_at = datetime('now')
+       WHERE id = ?`
+    ).bind(
+      cleanStr(b.client_phone, 60), cleanStr(b.client_phone, 60),
+      cleanStr(b.client_gstin, 40).toUpperCase(), cleanStr(b.client_gstin, 40).toUpperCase(),
+      cleanStr(b.client_state, 80), cleanStr(b.client_state, 80),
+      cleanStr(b.client_state_code, 10), cleanStr(b.client_state_code, 10),
+      cleanStr(b.place_of_supply, 120), cleanStr(b.place_of_supply, 120),
+      cleanStr(b.billing_address, 500), cleanStr(b.billing_address, 500),
+      cleanStr(b.currency, 10).toUpperCase(), cleanStr(b.currency, 10).toUpperCase(),
+      member.email, existing.id
+    ).run();
+    return existing.id;
+  }
+
+  const newClientId = crypto.randomUUID();
+  await env.DB.prepare(
+    `INSERT INTO cms_billing_clients
+       (id, name, company, email, phone, gstin, pan, state_name, state_code, place_of_supply, billing_address, default_currency, created_by, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    newClientId, name, company, email,
+    cleanStr(b.client_phone, 60),
+    cleanStr(b.client_gstin, 40).toUpperCase(),
+    cleanStr(b.client_pan, 40).toUpperCase(),
+    cleanStr(b.client_state || "Uttar Pradesh", 80),
+    cleanStr(b.client_state_code || "09", 10),
+    cleanStr(b.place_of_supply, 120),
+    cleanStr(b.billing_address, 500),
+    cleanStr(b.currency || "INR", 10).toUpperCase(),
+    member.email, member.email
+  ).run();
+  return newClientId;
+}
+
+async function allocateDocNumber(env, profile, docType) {
+  const cfg = DOC_TYPE_CONFIG[docType] || DOC_TYPE_CONFIG.proforma_invoice;
+  const year = new Date().getUTCFullYear();
+  const prefix = cleanStr(profile[cfg.prefixCol] || cfg.defaultPrefix, 24) || cfg.defaultPrefix;
+  let seq = Math.max(1, parseInt(profile[cfg.seqCol] || "1", 10) || 1);
+
+  for (let attempts = 0; attempts < 50; attempts++) {
+    const candidate = `${prefix}${year}-${String(seq).padStart(4, "0")}`;
+    const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ?").bind(candidate).first();
+    if (!clash) {
+      await env.DB.prepare(
+        `UPDATE cms_billing_profiles SET ${cfg.seqCol} = ?, updated_at = datetime('now') WHERE id = 'default'`
+      ).bind(seq + 1).run();
+      return candidate;
+    }
+    seq++;
+  }
+  return `${prefix}${year}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+}
+
+async function getCatalogHsnMap(env) {
+  const { results = [] } = await env.DB.prepare("SELECT id, name, hsn_code FROM cms_billing_catalog").all();
+  const map = new Map();
+  for (const r of results) {
+    if (r.id) map.set(r.id, r.hsn_code || "998314");
+    if (r.name) map.set(String(r.name).toLowerCase(), r.hsn_code || "998314");
+  }
+  return map;
+}
+
+function serializeInvoice(row) {
+  if (!row) return null;
+  let items = [];
+  let bankSnapshot = {};
+  let sellerSnapshot = {};
+  try { items = JSON.parse(row.items_json || "[]"); } catch {}
+  try { bankSnapshot = JSON.parse(row.bank_snapshot_json || "{}"); } catch {}
+  try { sellerSnapshot = JSON.parse(row.seller_snapshot_json || "{}"); } catch {}
+
+  const showHsn = row.doc_type !== "proforma_invoice";
+  const normalizedItems = Array.isArray(items)
+    ? items.map(item => {
+        if (!showHsn) {
+          const { hsn_code: _omitted, ...rest } = item;
+          return rest;
+        }
+        return { ...item, hsn_code: item.hsn_code || "998314" };
+      })
+    : [];
+
+  return {
+    id: row.id,
+    doc_type: row.doc_type,
+    doc_number: row.doc_number,
+    status: row.status,
+    source_pi_id: row.source_pi_id,
+    issue_date: row.issue_date,
+    due_date: row.due_date,
+    supply_date: row.supply_date,
+    client_name: row.client_name,
+    client_company: row.client_company,
+    client_email: row.client_email,
+    client_phone: row.client_phone,
+    client_gstin: row.client_gstin,
+    client_pan: row.client_pan,
+    client_state: row.client_state,
+    client_state_code: row.client_state_code,
+    billing_address: row.billing_address,
+    place_of_supply: row.place_of_supply,
+    currency: row.currency,
+    tax_mode: row.tax_mode,
+    show_hsn: showHsn,
+    include_bank_details: Boolean(row.include_bank_details),
+    items: normalizedItems,
+    subtotal: Number(row.subtotal || 0),
+    discount_amount: Number(row.discount_amount || 0),
+    taxable_amount: Number(row.taxable_amount || 0),
+    cgst_total: Number(row.cgst_total || 0),
+    sgst_total: Number(row.sgst_total || 0),
+    igst_total: Number(row.igst_total || 0),
+    tax_total: Number(row.tax_total || 0),
+    round_off: Number(row.round_off || 0),
+    grand_total: Number(row.grand_total || 0),
+    amount_paid: Number(row.amount_paid || 0),
+    balance_due: round2(Math.max(0, Number(row.grand_total || 0) - Number(row.amount_paid || 0))),
+    bank_snapshot: bankSnapshot,
+    seller_snapshot: sellerSnapshot,
+    notes: row.notes,
+    terms: row.terms,
+    payment_reference: row.payment_reference,
+    paid_at: row.paid_at,
+    created_by: row.created_by,
+    updated_by: row.updated_by,
+    created_at: row.created_at,
+    updated_at: row.updated_at
+  };
+}
+
+export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
+  if (!hasCapability(member.role, "accounts.read")) {
+    return json({ error: "Forbidden: accounts.read permission required" }, 403);
+  }
+
+  const url = new URL(request.url);
+  const subParts = url.pathname.replace(/^\/api\/admin\/v1\/accounts\/?/, "").split("/").filter(Boolean);
+  const resource = subParts[0] || "";
+  const id = subParts[1] || null;
+  const action = subParts[2] || null;
+
+  const canWrite = () => {
+    if (!hasCapability(member.role, "accounts.write")) {
+      return json({ error: "Forbidden: accounts.write permission required" }, 403);
+    }
+    return null;
+  };
+
+  // -------------------------------------------------------------------------
+  // 1. Billing & Bank Profile (/api/admin/v1/accounts/profile)
+  // -------------------------------------------------------------------------
+  if (resource === "profile") {
+    const profile = await ensureDefaultBillingProfile(env);
+    if (request.method === "GET") {
+      return json({ profile });
+    }
+    if (request.method === "PATCH") {
+      const denied = canWrite();
+      if (denied) return denied;
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+
+      const next = {
+        business_name: cleanStr(b.business_name ?? profile.business_name, 160) || "Trai Inc",
+        legal_name: cleanStr(b.legal_name ?? profile.legal_name, 160) || "Trai Inc",
+        gstin: cleanStr(b.gstin ?? profile.gstin, 40).toUpperCase(),
+        pan: cleanStr(b.pan ?? profile.pan, 40).toUpperCase(),
+        state_name: cleanStr(b.state_name ?? profile.state_name, 80),
+        state_code: cleanStr(b.state_code ?? profile.state_code, 10),
+        address: cleanStr(b.address ?? profile.address, 400),
+        email: cleanStr(b.email ?? profile.email, 160),
+        phone: cleanStr(b.phone ?? profile.phone, 60),
+        website: cleanStr(b.website ?? profile.website, 200),
+        account_holder_name: cleanStr(b.account_holder_name ?? profile.account_holder_name, 160),
+        bank_name: cleanStr(b.bank_name ?? profile.bank_name, 120),
+        account_number: cleanStr(b.account_number ?? profile.account_number, 60),
+        ifsc_code: cleanStr(b.ifsc_code ?? profile.ifsc_code, 24).toUpperCase(),
+        branch_name: cleanStr(b.branch_name ?? profile.branch_name, 160),
+        swift_code: cleanStr(b.swift_code ?? profile.swift_code, 32).toUpperCase(),
+        upi_id: cleanStr(b.upi_id ?? profile.upi_id, 120),
+        account_type: cleanStr(b.account_type ?? profile.account_type, 80) || "Savings Account",
+        default_currency: cleanStr(b.default_currency ?? profile.default_currency, 10).toUpperCase() || "INR",
+        default_tax_rate: Math.min(100, Math.max(0, Number(b.default_tax_rate ?? profile.default_tax_rate ?? 18) || 0)),
+        pi_prefix: cleanStr(b.pi_prefix ?? profile.pi_prefix, 24) || "PI-",
+        tax_invoice_prefix: cleanStr(b.tax_invoice_prefix ?? profile.tax_invoice_prefix, 24) || "TI-",
+        sales_invoice_prefix: cleanStr(b.sales_invoice_prefix ?? profile.sales_invoice_prefix, 24) || "SI-",
+        next_pi_seq: Math.max(1, parseInt(b.next_pi_seq ?? profile.next_pi_seq ?? 1, 10) || 1),
+        next_tax_seq: Math.max(1, parseInt(b.next_tax_seq ?? profile.next_tax_seq ?? 1, 10) || 1),
+        next_sales_seq: Math.max(1, parseInt(b.next_sales_seq ?? profile.next_sales_seq ?? 1, 10) || 1),
+        default_terms: cleanStr(b.default_terms ?? profile.default_terms, 2000)
+      };
+
+      await env.DB.prepare(
+        `UPDATE cms_billing_profiles SET
+           business_name = ?, legal_name = ?, gstin = ?, pan = ?, state_name = ?, state_code = ?,
+           address = ?, email = ?, phone = ?, website = ?,
+           account_holder_name = ?, bank_name = ?, account_number = ?, ifsc_code = ?,
+           branch_name = ?, swift_code = ?, upi_id = ?, account_type = ?,
+           default_currency = ?, default_tax_rate = ?,
+           pi_prefix = ?, tax_invoice_prefix = ?, sales_invoice_prefix = ?,
+           next_pi_seq = ?, next_tax_seq = ?, next_sales_seq = ?,
+           default_terms = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = 'default'`
+      ).bind(
+        next.business_name, next.legal_name, next.gstin, next.pan, next.state_name, next.state_code,
+        next.address, next.email, next.phone, next.website,
+        next.account_holder_name, next.bank_name, next.account_number, next.ifsc_code,
+        next.branch_name, next.swift_code, next.upi_id, next.account_type,
+        next.default_currency, next.default_tax_rate,
+        next.pi_prefix, next.tax_invoice_prefix, next.sales_invoice_prefix,
+        next.next_pi_seq, next.next_tax_seq, next.next_sales_seq,
+        next.default_terms, member.email
+      ).run();
+
+      await audit(env, member, "accounts.profile.update", "billing_profile", "default", {
+        account_holder_name: next.account_holder_name,
+        ifsc_code: next.ifsc_code
+      });
+
+      const updated = await env.DB.prepare("SELECT * FROM cms_billing_profiles WHERE id = 'default'").first();
+      await env.DB.prepare(
+        `UPDATE cms_billing_bank_accounts SET
+           account_holder_name = ?, bank_name = ?, account_number = ?, ifsc_code = ?,
+           branch_name = ?, swift_code = ?, upi_id = ?, account_type = ?,
+           label = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE is_default = 1`
+      ).bind(
+        next.account_holder_name, next.bank_name, next.account_number, next.ifsc_code,
+        next.branch_name, next.swift_code, next.upi_id, next.account_type,
+        `${next.account_holder_name} · ${next.bank_name} (••••${String(next.account_number || "").slice(-4)})`,
+        member.email
+      ).run();
+      return json({ profile: updated });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 1B. Clients Directory (/api/admin/v1/accounts/clients)
+  // -------------------------------------------------------------------------
+  if (resource === "clients") {
+    if (request.method === "GET" && !id) {
+      const { results = [] } = await env.DB.prepare(
+        "SELECT * FROM cms_billing_clients ORDER BY company ASC, name ASC"
+      ).all();
+      return json({ items: results });
+    }
+    if (request.method === "POST" && !id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+      const name = cleanStr(b.name, 160);
+      if (!name) return json({ error: "Client name is required" }, 400);
+
+      const newId = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO cms_billing_clients
+           (id, name, company, email, phone, gstin, pan, state_name, state_code, place_of_supply, billing_address, default_currency, notes, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        newId, name, cleanStr(b.company, 160), cleanStr(b.email, 160), cleanStr(b.phone, 60),
+        cleanStr(b.gstin, 40).toUpperCase(), cleanStr(b.pan, 40).toUpperCase(),
+        cleanStr(b.state_name || "Uttar Pradesh", 80), cleanStr(b.state_code || "09", 10),
+        cleanStr(b.place_of_supply, 120), cleanStr(b.billing_address, 500),
+        cleanStr(b.default_currency || "INR", 10).toUpperCase(), cleanStr(b.notes, 1000),
+        member.email, member.email
+      ).run();
+      await audit(env, member, "accounts.client.create", "billing_client", newId, { name });
+      const item = await env.DB.prepare("SELECT * FROM cms_billing_clients WHERE id = ?").bind(newId).first();
+      return json({ item }, 201);
+    }
+    if (request.method === "PATCH" && id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const existing = await env.DB.prepare("SELECT * FROM cms_billing_clients WHERE id = ?").bind(id).first();
+      if (!existing) return json({ error: "Client not found" }, 404);
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+      const name = cleanStr(b.name ?? existing.name, 160);
+      if (!name) return json({ error: "Client name cannot be empty" }, 400);
+
+      await env.DB.prepare(
+        `UPDATE cms_billing_clients SET
+           name = ?, company = ?, email = ?, phone = ?, gstin = ?, pan = ?,
+           state_name = ?, state_code = ?, place_of_supply = ?, billing_address = ?,
+           default_currency = ?, notes = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(
+        name, cleanStr(b.company ?? existing.company, 160),
+        cleanStr(b.email ?? existing.email, 160), cleanStr(b.phone ?? existing.phone, 60),
+        cleanStr(b.gstin ?? existing.gstin, 40).toUpperCase(), cleanStr(b.pan ?? existing.pan, 40).toUpperCase(),
+        cleanStr(b.state_name ?? existing.state_name, 80), cleanStr(b.state_code ?? existing.state_code, 10),
+        cleanStr(b.place_of_supply ?? existing.place_of_supply, 120), cleanStr(b.billing_address ?? existing.billing_address, 500),
+        cleanStr(b.default_currency ?? existing.default_currency, 10).toUpperCase(), cleanStr(b.notes ?? existing.notes, 1000),
+        member.email, id
+      ).run();
+      await audit(env, member, "accounts.client.update", "billing_client", id, { name });
+      const updated = await env.DB.prepare("SELECT * FROM cms_billing_clients WHERE id = ?").bind(id).first();
+      return json({ item: updated });
+    }
+    if (request.method === "DELETE" && id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const res = await env.DB.prepare("DELETE FROM cms_billing_clients WHERE id = ?").bind(id).run();
+      if ((res.meta?.changes || 0) === 0) return json({ error: "Client not found" }, 404);
+      await audit(env, member, "accounts.client.delete", "billing_client", id, {});
+      return json({ deleted: true });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 1C. Bank Accounts Directory (/api/admin/v1/accounts/banks)
+  // -------------------------------------------------------------------------
+  if (resource === "banks") {
+    if (request.method === "GET" && !id) {
+      const { results = [] } = await env.DB.prepare(
+        "SELECT * FROM cms_billing_bank_accounts ORDER BY is_default DESC, label ASC"
+      ).all();
+      return json({ items: results });
+    }
+    if (request.method === "POST" && !id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+      const holder = cleanStr(b.account_holder_name, 160);
+      const bankName = cleanStr(b.bank_name, 120);
+      const accNo = cleanStr(b.account_number, 60);
+      if (!holder || !bankName || !accNo) {
+        return json({ error: "account_holder_name, bank_name, and account_number are required" }, 400);
+      }
+      const newId = crypto.randomUUID();
+      const label = cleanStr(b.label, 160) || `${holder} · ${bankName} (••••${accNo.slice(-4)})`;
+      const isDefault = b.is_default ? 1 : 0;
+      if (isDefault) {
+        await env.DB.prepare("UPDATE cms_billing_bank_accounts SET is_default = 0").run();
+      }
+      await env.DB.prepare(
+        `INSERT INTO cms_billing_bank_accounts
+           (id, label, account_holder_name, bank_name, account_number, ifsc_code, branch_name, swift_code, upi_id, account_type, is_default, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        newId, label, holder, bankName, accNo,
+        cleanStr(b.ifsc_code, 24).toUpperCase(), cleanStr(b.branch_name, 160),
+        cleanStr(b.swift_code, 32).toUpperCase(), cleanStr(b.upi_id, 120),
+        cleanStr(b.account_type || "Savings Account", 80) || "Savings Account",
+        isDefault, member.email, member.email
+      ).run();
+
+      if (isDefault) {
+        await env.DB.prepare(
+          `UPDATE cms_billing_profiles SET
+             account_holder_name = ?, bank_name = ?, account_number = ?, ifsc_code = ?,
+             branch_name = ?, swift_code = ?, upi_id = ?, account_type = ?, updated_by = ?, updated_at = datetime('now')
+           WHERE id = 'default'`
+        ).bind(
+          holder, bankName, accNo, cleanStr(b.ifsc_code, 24).toUpperCase(),
+          cleanStr(b.branch_name, 160), cleanStr(b.swift_code, 32).toUpperCase(),
+          cleanStr(b.upi_id, 120), cleanStr(b.account_type || "Savings Account", 80), member.email
+        ).run();
+      }
+      await audit(env, member, "accounts.bank.create", "billing_bank", newId, { label });
+      const item = await env.DB.prepare("SELECT * FROM cms_billing_bank_accounts WHERE id = ?").bind(newId).first();
+      return json({ item }, 201);
+    }
+    if (request.method === "DELETE" && id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const existing = await env.DB.prepare("SELECT is_default FROM cms_billing_bank_accounts WHERE id = ?").bind(id).first();
+      if (!existing) return json({ error: "Bank account not found" }, 404);
+      if (existing.is_default) return json({ error: "Cannot delete the default receiving bank account" }, 400);
+      await env.DB.prepare("DELETE FROM cms_billing_bank_accounts WHERE id = ?").bind(id).run();
+      await audit(env, member, "accounts.bank.delete", "billing_bank", id, {});
+      return json({ deleted: true });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 1D. Dropdown Presets (/api/admin/v1/accounts/presets)
+  // -------------------------------------------------------------------------
+  if (resource === "presets") {
+    if (request.method === "GET" && !id) {
+      const { results = [] } = await env.DB.prepare(
+        "SELECT * FROM cms_billing_presets ORDER BY category ASC, created_at ASC"
+      ).all();
+      const grouped = {};
+      for (const row of results) {
+        if (!grouped[row.category]) grouped[row.category] = [];
+        grouped[row.category].push(row);
+      }
+      return json({ items: results, grouped });
+    }
+    if (request.method === "POST" && !id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+      const allowedCats = new Set(["hsn", "unit", "tax_rate", "currency", "payment_mode", "terms_template", "note_template", "account_type"]);
+      const category = cleanStr(b.category, 40);
+      if (!allowedCats.has(category)) return json({ error: "Invalid preset category" }, 400);
+      const value = category === "hsn" || category === "currency"
+        ? cleanStr(b.value, 200).toUpperCase()
+        : cleanStr(b.value, 2000);
+      if (!value) return json({ error: "Preset value is required" }, 400);
+      const label = cleanStr(b.label, 240) || value;
+
+      const newId = `${category}-${crypto.randomUUID().slice(0, 8)}`;
+      await env.DB.prepare(
+        `INSERT INTO cms_billing_presets (id, category, label, value, created_by)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(category, value) DO UPDATE SET label = excluded.label`
+      ).bind(newId, category, label, value, member.email).run();
+      await audit(env, member, "accounts.preset.upsert", "billing_preset", category, { label, value: value.slice(0, 80) });
+      const item = await env.DB.prepare(
+        "SELECT * FROM cms_billing_presets WHERE category = ? AND value = ?"
+      ).bind(category, value).first();
+      return json({ item }, 201);
+    }
+    if (request.method === "DELETE" && id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const res = await env.DB.prepare("DELETE FROM cms_billing_presets WHERE id = ?").bind(id).run();
+      if ((res.meta?.changes || 0) === 0) return json({ error: "Preset not found" }, 404);
+      return json({ deleted: true });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. Services & HSN Catalog (/api/admin/v1/accounts/catalog)
+  // -------------------------------------------------------------------------
+  if (resource === "catalog") {
+    if (request.method === "GET" && !id) {
+      const { results = [] } = await env.DB.prepare(
+        "SELECT * FROM cms_billing_catalog ORDER BY active DESC, name ASC"
+      ).all();
+      return json({ items: results });
+    }
+
+    if (request.method === "POST" && id === "sync-cms") {
+      const denied = canWrite();
+      if (denied) return denied;
+      const profile = await ensureDefaultBillingProfile(env);
+      const { results: services = [] } = await env.DB.prepare(
+        "SELECT id, title, slug, data_json FROM cms_entries WHERE content_type = 'service' ORDER BY title ASC"
+      ).all();
+
+      let imported = 0;
+      for (const svc of services) {
+        const existing = await env.DB.prepare(
+          "SELECT id FROM cms_billing_catalog WHERE source_entry_id = ?"
+        ).bind(svc.id).first();
+        if (existing) continue;
+
+        let summary = "";
+        try {
+          const parsedData = JSON.parse(svc.data_json || "{}");
+          summary = cleanStr(parsedData.summary || parsedData.subtitle || "", 350);
+        } catch {}
+
+        await env.DB.prepare(
+          `INSERT INTO cms_billing_catalog
+             (id, source_entry_id, name, description, hsn_code, unit, default_rate, currency, tax_rate, active, created_by, updated_by)
+           VALUES (?, ?, ?, ?, '998314', 'Project', 0, ?, ?, 1, ?, ?)`
+        ).bind(
+          crypto.randomUUID(),
+          svc.id,
+          cleanStr(svc.title, 200),
+          summary,
+          profile.default_currency || "INR",
+          Number(profile.default_tax_rate ?? 18),
+          member.email,
+          member.email
+        ).run();
+        imported++;
+      }
+
+      await audit(env, member, "accounts.catalog.sync", "billing_catalog", null, { imported, total_cms_services: services.length });
+      const { results = [] } = await env.DB.prepare("SELECT * FROM cms_billing_catalog ORDER BY active DESC, name ASC").all();
+      return json({ imported, items: results });
+    }
+
+    if (request.method === "POST" && !id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+      const name = cleanStr(b.name, 200);
+      const hsnCode = cleanStr(b.hsn_code || "998314", 24);
+      if (!name) return json({ error: "Service name is required" }, 400);
+      if (!hsnCode) return json({ error: "HSN / SAC code is required for catalog services" }, 400);
+
+      const newId = crypto.randomUUID();
+      const rate = Math.max(0, round2(b.default_rate || 0));
+      const taxRate = Math.min(100, Math.max(0, Number(b.tax_rate ?? 18) || 0));
+      await env.DB.prepare(
+        `INSERT INTO cms_billing_catalog
+           (id, source_entry_id, name, description, hsn_code, unit, default_rate, currency, tax_rate, active, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        newId,
+        b.source_entry_id ? cleanStr(b.source_entry_id, 64) : null,
+        name,
+        cleanStr(b.description, 400),
+        hsnCode,
+        cleanStr(b.unit || "Project", 40) || "Project",
+        rate,
+        cleanStr(b.currency || "INR", 10).toUpperCase() || "INR",
+        taxRate,
+        b.active === 0 || b.active === false ? 0 : 1,
+        member.email,
+        member.email
+      ).run();
+
+      await audit(env, member, "accounts.catalog.create", "billing_catalog", newId, { name, hsn_code: hsnCode });
+      const item = await env.DB.prepare("SELECT * FROM cms_billing_catalog WHERE id = ?").bind(newId).first();
+      return json({ item }, 201);
+    }
+
+    if (request.method === "PATCH" && id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const existing = await env.DB.prepare("SELECT * FROM cms_billing_catalog WHERE id = ?").bind(id).first();
+      if (!existing) return json({ error: "Catalog service not found" }, 404);
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+
+      const name = cleanStr(b.name ?? existing.name, 200);
+      const hsnCode = cleanStr(b.hsn_code ?? existing.hsn_code, 24);
+      if (!name || !hsnCode) return json({ error: "name and hsn_code are required" }, 400);
+
+      await env.DB.prepare(
+        `UPDATE cms_billing_catalog SET
+           name = ?, description = ?, hsn_code = ?, unit = ?, default_rate = ?,
+           currency = ?, tax_rate = ?, active = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(
+        name,
+        cleanStr(b.description ?? existing.description, 400),
+        hsnCode,
+        cleanStr(b.unit ?? existing.unit, 40) || "Project",
+        Math.max(0, round2(b.default_rate ?? existing.default_rate)),
+        cleanStr(b.currency ?? existing.currency, 10).toUpperCase() || "INR",
+        Math.min(100, Math.max(0, Number(b.tax_rate ?? existing.tax_rate) || 0)),
+        b.active !== undefined ? (b.active ? 1 : 0) : existing.active,
+        member.email,
+        id
+      ).run();
+
+      await audit(env, member, "accounts.catalog.update", "billing_catalog", id, { name, hsn_code: hsnCode });
+      const updated = await env.DB.prepare("SELECT * FROM cms_billing_catalog WHERE id = ?").bind(id).first();
+      return json({ item: updated });
+    }
+
+    if (request.method === "DELETE" && id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const res = await env.DB.prepare("DELETE FROM cms_billing_catalog WHERE id = ?").bind(id).run();
+      if ((res.meta?.changes || 0) === 0) return json({ error: "Catalog service not found" }, 404);
+      await audit(env, member, "accounts.catalog.delete", "billing_catalog", id, {});
+      return json({ deleted: true });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. Invoices & Proforma Invoices (/api/admin/v1/accounts/invoices)
+  // -------------------------------------------------------------------------
+  if (resource === "invoices") {
+    if (request.method === "GET" && !id) {
+      const docTypeFilter = url.searchParams.get("doc_type") || "";
+      const statusFilter = url.searchParams.get("status") || "";
+      const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+
+      if (docTypeFilter && !VALID_DOC_TYPES.has(docTypeFilter)) {
+        return json({ error: "Invalid doc_type filter" }, 400);
+      }
+      if (statusFilter && !VALID_INVOICE_STATUSES.has(statusFilter)) {
+        return json({ error: "Invalid status filter" }, 400);
+      }
+
+      let sql = "SELECT * FROM cms_invoices WHERE 1=1";
+      const bindings = [];
+      if (docTypeFilter) {
+        sql += " AND doc_type = ?";
+        bindings.push(docTypeFilter);
+      }
+      if (statusFilter) {
+        sql += " AND status = ?";
+        bindings.push(statusFilter);
+      }
+      sql += " ORDER BY issue_date DESC, created_at DESC LIMIT 200";
+
+      const { results = [] } = await env.DB.prepare(sql).bind(...bindings).all();
+      const filtered = q
+        ? results.filter(r =>
+            String(r.doc_number || "").toLowerCase().includes(q)
+            || String(r.client_name || "").toLowerCase().includes(q)
+            || String(r.client_company || "").toLowerCase().includes(q)
+          )
+        : results;
+
+      const { results: allForMetrics = [] } = await env.DB.prepare(
+        "SELECT doc_type, status, grand_total, amount_paid FROM cms_invoices"
+      ).all();
+      const metrics = {
+        proforma_count: 0,
+        tax_invoice_count: 0,
+        sales_invoice_count: 0,
+        paid_total: 0,
+        outstanding_total: 0
+      };
+      for (const row of allForMetrics) {
+        if (row.doc_type === "proforma_invoice") metrics.proforma_count++;
+        if (row.doc_type === "tax_invoice") metrics.tax_invoice_count++;
+        if (row.doc_type === "sales_invoice") metrics.sales_invoice_count++;
+        if (row.doc_type !== "proforma_invoice" && row.status !== "cancelled" && row.status !== "draft") {
+          const total = Number(row.grand_total || 0);
+          const paid = row.status === "paid" ? Math.max(total, Number(row.amount_paid || 0)) : Number(row.amount_paid || 0);
+          metrics.paid_total = round2(metrics.paid_total + paid);
+          if (row.status !== "paid") {
+            metrics.outstanding_total = round2(metrics.outstanding_total + Math.max(0, total - paid));
+          }
+        }
+      }
+
+      return json({ items: filtered.map(serializeInvoice), metrics });
+    }
+
+    if (request.method === "GET" && id && !action) {
+      const row = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      if (!row) return json({ error: "Invoice not found" }, 404);
+      return json({ item: serializeInvoice(row) });
+    }
+
+    if (request.method === "POST" && !id) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+
+      const docType = cleanStr(b.doc_type || "proforma_invoice", 40);
+      if (!VALID_DOC_TYPES.has(docType)) {
+        return json({ error: "doc_type must be proforma_invoice, tax_invoice, or sales_invoice" }, 400);
+      }
+      const clientName = cleanStr(b.client_name, 160);
+      if (!clientName) return json({ error: "client_name is required" }, 400);
+
+      const status = VALID_INVOICE_STATUSES.has(b.status) ? b.status : "issued";
+      const profile = await ensureDefaultBillingProfile(env);
+      const catalogHsnMap = await getCatalogHsnMap(env);
+
+      const calc = computeInvoiceTotals(b.items, {
+        docType,
+        taxMode: b.tax_mode,
+        defaultTaxRate: profile.default_tax_rate,
+        autoRoundOff: Boolean(b.auto_round_off),
+        roundOff: b.round_off,
+        catalogHsnMap
+      });
+      if (calc.error) return json({ error: calc.error }, 400);
+
+      const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, docType);
+      const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ?").bind(docNumber).first();
+      if (clash) return json({ error: `Document number '${docNumber}' already exists` }, 409);
+
+      const issueDate = cleanStr(b.issue_date, 20) || new Date().toISOString().slice(0, 10);
+      const newId = crypto.randomUUID();
+      const amountPaid = status === "paid"
+        ? calc.grand_total
+        : Math.min(calc.grand_total, Math.max(0, round2(b.amount_paid || 0)));
+      const includeBank = b.include_bank_details === 0 || b.include_bank_details === false ? 0 : 1;
+      const bankSnapshot = await resolveBankSnapshot(env, profile, b.bank_account_id, profile, b.bank_details || {});
+      const sellerSnapshot = buildSellerSnapshot(profile, b.seller_details || {});
+      if (b.save_client) {
+        await maybeUpsertClientFromInvoice(env, member, b);
+      }
+
+      await env.DB.prepare(
+        `INSERT INTO cms_invoices (
+           id, doc_type, doc_number, status, source_pi_id,
+           issue_date, due_date, supply_date,
+           client_name, client_company, client_email, client_phone,
+           client_gstin, client_pan, client_state, client_state_code,
+           billing_address, place_of_supply, currency, tax_mode, show_hsn, include_bank_details,
+           items_json, subtotal, discount_amount, taxable_amount,
+           cgst_total, sgst_total, igst_total, tax_total, round_off, grand_total, amount_paid,
+           bank_snapshot_json, seller_snapshot_json, notes, terms, payment_reference, paid_at,
+           created_by, updated_by
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        newId, docType, docNumber, status, b.source_pi_id ? cleanStr(b.source_pi_id, 64) : null,
+        issueDate, cleanStr(b.due_date, 20), cleanStr(b.supply_date, 20),
+        clientName, cleanStr(b.client_company, 160), cleanStr(b.client_email, 160), cleanStr(b.client_phone, 60),
+        cleanStr(b.client_gstin, 40).toUpperCase(), cleanStr(b.client_pan, 40).toUpperCase(),
+        cleanStr(b.client_state, 80), cleanStr(b.client_state_code, 10),
+        cleanStr(b.billing_address, 500), cleanStr(b.place_of_supply, 120),
+        cleanStr(b.currency || profile.default_currency || "INR", 10).toUpperCase(),
+        calc.tax_mode, calc.show_hsn, includeBank,
+        JSON.stringify(calc.items), calc.subtotal, calc.discount_amount, calc.taxable_amount,
+        calc.cgst_total, calc.sgst_total, calc.igst_total, calc.tax_total, calc.round_off, calc.grand_total, amountPaid,
+        JSON.stringify(bankSnapshot), JSON.stringify(sellerSnapshot),
+        cleanStr(b.notes, 2000), cleanStr(b.terms !== undefined ? b.terms : profile.default_terms, 3000),
+        cleanStr(b.payment_reference, 160), status === "paid" ? new Date().toISOString() : null,
+        member.email, member.email
+      ).run();
+
+      await audit(env, member, "accounts.invoice.create", "invoice", newId, {
+        doc_type: docType,
+        doc_number: docNumber,
+        grand_total: calc.grand_total,
+        show_hsn: calc.show_hsn
+      });
+
+      const created = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(newId).first();
+      return json({ item: serializeInvoice(created) }, 201);
+    }
+
+    if (request.method === "POST" && id && action === "convert") {
+      const denied = canWrite();
+      if (denied) return denied;
+      const source = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      if (!source) return json({ error: "Proforma Invoice not found" }, 404);
+      if (source.doc_type !== "proforma_invoice") {
+        return json({ error: "Only Proforma Invoices can be converted to Tax or Sales Invoices" }, 400);
+      }
+
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+      const targetType = b.target_type === "sales_invoice" ? "sales_invoice" : "tax_invoice";
+      const profile = await ensureDefaultBillingProfile(env);
+      const catalogHsnMap = await getCatalogHsnMap(env);
+
+      let sourceItems = [];
+      try { sourceItems = JSON.parse(source.items_json || "[]"); } catch {}
+      const inputItems = Array.isArray(b.items) && b.items.length ? b.items : sourceItems;
+
+      const calc = computeInvoiceTotals(inputItems, {
+        docType: targetType,
+        taxMode: b.tax_mode || (source.tax_mode === "none" && targetType === "tax_invoice" ? "cgst_sgst" : source.tax_mode),
+        defaultTaxRate: profile.default_tax_rate,
+        catalogHsnMap
+      });
+      if (calc.error) return json({ error: calc.error }, 400);
+
+      const newId = crypto.randomUUID();
+      const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, targetType);
+      const issueDate = cleanStr(b.issue_date, 20) || new Date().toISOString().slice(0, 10);
+
+      await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO cms_invoices (
+             id, doc_type, doc_number, status, source_pi_id,
+             issue_date, due_date, supply_date,
+             client_name, client_company, client_email, client_phone,
+             client_gstin, client_pan, client_state, client_state_code,
+             billing_address, place_of_supply, currency, tax_mode, show_hsn, include_bank_details,
+             items_json, subtotal, discount_amount, taxable_amount,
+             cgst_total, sgst_total, igst_total, tax_total, round_off, grand_total, amount_paid,
+             bank_snapshot_json, seller_snapshot_json, notes, terms, payment_reference, paid_at,
+             created_by, updated_by
+           ) VALUES (?, ?, ?, 'issued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '', NULL, ?, ?)`
+        ).bind(
+          newId, targetType, docNumber, source.id,
+          issueDate, cleanStr(b.due_date || source.due_date, 20), cleanStr(b.supply_date || issueDate, 20),
+          source.client_name, source.client_company, source.client_email, source.client_phone,
+          source.client_gstin, source.client_pan, source.client_state, source.client_state_code,
+          source.billing_address, source.place_of_supply, source.currency,
+          calc.tax_mode, source.include_bank_details,
+          JSON.stringify(calc.items), calc.subtotal, calc.discount_amount, calc.taxable_amount,
+          calc.cgst_total, calc.sgst_total, calc.igst_total, calc.tax_total, calc.round_off, calc.grand_total,
+          source.bank_snapshot_json, source.seller_snapshot_json, source.notes, source.terms,
+          member.email, member.email
+        ),
+        env.DB.prepare(
+          "UPDATE cms_invoices SET status = 'converted', updated_by = ?, updated_at = datetime('now') WHERE id = ?"
+        ).bind(member.email, source.id)
+      ]);
+
+      await audit(env, member, "accounts.invoice.convert", "invoice", newId, {
+        source_pi_id: source.id,
+        source_pi_number: source.doc_number,
+        target_type: targetType,
+        doc_number: docNumber
+      });
+
+      const converted = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(newId).first();
+      return json({ item: serializeInvoice(converted) }, 201);
+    }
+
+    if (request.method === "POST" && id && action === "payment") {
+      const denied = canWrite();
+      if (denied) return denied;
+      const row = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      if (!row) return json({ error: "Invoice not found" }, 404);
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+
+      const grandTotal = Number(row.grand_total || 0);
+      const nextPaid = b.mark_full
+        ? grandTotal
+        : Math.min(grandTotal, Math.max(0, round2(b.amount_paid ?? row.amount_paid)));
+      const nextStatus = b.status && VALID_INVOICE_STATUSES.has(b.status)
+        ? b.status
+        : (nextPaid >= grandTotal && grandTotal > 0 ? "paid" : (nextPaid > 0 ? "partially_paid" : row.status));
+
+      await env.DB.prepare(
+        `UPDATE cms_invoices SET
+           amount_paid = ?, status = ?, payment_reference = ?,
+           paid_at = ?, updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(
+        nextPaid,
+        nextStatus,
+        cleanStr(b.payment_reference ?? row.payment_reference, 160),
+        nextStatus === "paid" ? (cleanStr(b.paid_at, 40) || new Date().toISOString()) : null,
+        member.email,
+        id
+      ).run();
+
+      await audit(env, member, "accounts.invoice.payment", "invoice", id, {
+        doc_number: row.doc_number,
+        amount_paid: nextPaid,
+        status: nextStatus
+      });
+
+      const updated = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      return json({ item: serializeInvoice(updated) });
+    }
+
+    if (request.method === "PATCH" && id && !action) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const existing = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      if (!existing) return json({ error: "Invoice not found" }, 404);
+      const parsed = await parseBody(request);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+
+      const docType = b.doc_type !== undefined ? cleanStr(b.doc_type, 40) : existing.doc_type;
+      if (!VALID_DOC_TYPES.has(docType)) return json({ error: "Invalid doc_type" }, 400);
+      const status = b.status !== undefined
+        ? (VALID_INVOICE_STATUSES.has(b.status) ? b.status : null)
+        : existing.status;
+      if (!status) return json({ error: "Invalid status" }, 400);
+
+      const profile = await ensureDefaultBillingProfile(env);
+      const catalogHsnMap = await getCatalogHsnMap(env);
+      let existingItems = [];
+      try { existingItems = JSON.parse(existing.items_json || "[]"); } catch {}
+
+      const calc = computeInvoiceTotals(b.items !== undefined ? b.items : existingItems, {
+        docType,
+        taxMode: b.tax_mode !== undefined ? b.tax_mode : existing.tax_mode,
+        defaultTaxRate: profile.default_tax_rate,
+        autoRoundOff: Boolean(b.auto_round_off),
+        roundOff: b.round_off !== undefined ? b.round_off : existing.round_off,
+        catalogHsnMap
+      });
+      if (calc.error) return json({ error: calc.error }, 400);
+
+      const docNumber = cleanStr(b.doc_number ?? existing.doc_number, 64);
+      if (!docNumber) return json({ error: "doc_number cannot be empty" }, 400);
+      if (docNumber !== existing.doc_number) {
+        const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ? AND id != ?").bind(docNumber, id).first();
+        if (clash) return json({ error: `Document number '${docNumber}' already exists` }, 409);
+      }
+
+      const clientName = cleanStr(b.client_name ?? existing.client_name, 160);
+      if (!clientName) return json({ error: "client_name is required" }, 400);
+
+      let existingBank = {};
+      let existingSeller = {};
+      try { existingBank = JSON.parse(existing.bank_snapshot_json || "{}"); } catch {}
+      try { existingSeller = JSON.parse(existing.seller_snapshot_json || "{}"); } catch {}
+
+      const bankSnapshot = (b.refresh_bank_from_profile || b.bank_account_id)
+        ? await resolveBankSnapshot(env, profile, b.bank_account_id, profile, b.bank_details || {})
+        : buildBankSnapshot(existingBank, b.bank_details || {});
+      const sellerSnapshot = b.refresh_bank_from_profile
+        ? buildSellerSnapshot(profile, b.seller_details || {})
+        : buildSellerSnapshot(existingSeller, b.seller_details || {});
+      if (b.save_client) {
+        await maybeUpsertClientFromInvoice(env, member, { ...existing, ...b });
+      }
+
+      const amountPaid = status === "paid"
+        ? calc.grand_total
+        : Math.min(calc.grand_total, Math.max(0, round2(b.amount_paid ?? existing.amount_paid)));
+
+      await env.DB.prepare(
+        `UPDATE cms_invoices SET
+           doc_type = ?, doc_number = ?, status = ?,
+           issue_date = ?, due_date = ?, supply_date = ?,
+           client_name = ?, client_company = ?, client_email = ?, client_phone = ?,
+           client_gstin = ?, client_pan = ?, client_state = ?, client_state_code = ?,
+           billing_address = ?, place_of_supply = ?, currency = ?,
+           tax_mode = ?, show_hsn = ?, include_bank_details = ?,
+           items_json = ?, subtotal = ?, discount_amount = ?, taxable_amount = ?,
+           cgst_total = ?, sgst_total = ?, igst_total = ?, tax_total = ?,
+           round_off = ?, grand_total = ?, amount_paid = ?,
+           bank_snapshot_json = ?, seller_snapshot_json = ?,
+           notes = ?, terms = ?, payment_reference = ?, paid_at = ?,
+           updated_by = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(
+        docType, docNumber, status,
+        cleanStr(b.issue_date ?? existing.issue_date, 20),
+        cleanStr(b.due_date ?? existing.due_date, 20),
+        cleanStr(b.supply_date ?? existing.supply_date, 20),
+        clientName,
+        cleanStr(b.client_company ?? existing.client_company, 160),
+        cleanStr(b.client_email ?? existing.client_email, 160),
+        cleanStr(b.client_phone ?? existing.client_phone, 60),
+        cleanStr(b.client_gstin ?? existing.client_gstin, 40).toUpperCase(),
+        cleanStr(b.client_pan ?? existing.client_pan, 40).toUpperCase(),
+        cleanStr(b.client_state ?? existing.client_state, 80),
+        cleanStr(b.client_state_code ?? existing.client_state_code, 10),
+        cleanStr(b.billing_address ?? existing.billing_address, 500),
+        cleanStr(b.place_of_supply ?? existing.place_of_supply, 120),
+        cleanStr(b.currency ?? existing.currency, 10).toUpperCase(),
+        calc.tax_mode, calc.show_hsn,
+        b.include_bank_details !== undefined ? (b.include_bank_details ? 1 : 0) : existing.include_bank_details,
+        JSON.stringify(calc.items), calc.subtotal, calc.discount_amount, calc.taxable_amount,
+        calc.cgst_total, calc.sgst_total, calc.igst_total, calc.tax_total,
+        calc.round_off, calc.grand_total, amountPaid,
+        JSON.stringify(bankSnapshot), JSON.stringify(sellerSnapshot),
+        cleanStr(b.notes ?? existing.notes, 2000),
+        cleanStr(b.terms ?? existing.terms, 3000),
+        cleanStr(b.payment_reference ?? existing.payment_reference, 160),
+        status === "paid" ? (existing.paid_at || new Date().toISOString()) : null,
+        member.email, id
+      ).run();
+
+      await audit(env, member, "accounts.invoice.update", "invoice", id, {
+        doc_type: docType,
+        doc_number: docNumber,
+        grand_total: calc.grand_total
+      });
+
+      const updated = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      return json({ item: serializeInvoice(updated) });
+    }
+
+    if (request.method === "DELETE" && id && !action) {
+      const denied = canWrite();
+      if (denied) return denied;
+      const row = await env.DB.prepare("SELECT doc_number FROM cms_invoices WHERE id = ?").bind(id).first();
+      if (!row) return json({ error: "Invoice not found" }, 404);
+      await env.DB.prepare("DELETE FROM cms_invoices WHERE id = ?").bind(id).run();
+      await audit(env, member, "accounts.invoice.delete", "invoice", id, { doc_number: row.doc_number });
+      return json({ deleted: true });
+    }
+  }
+
+  return json({ error: "Accounts route not found" }, 404);
+}

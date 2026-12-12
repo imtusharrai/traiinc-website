@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#dc2626">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TRAI Admin">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
 <title>TRAI Inc · Website Control CMS</title>
 <style>
 :root {
@@ -923,6 +932,110 @@ dialog::backdrop {
   margin-bottom: 8px;
 }
 
+/* Accounts & Invoicing */
+.doc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.doc-badge.proforma_invoice { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.doc-badge.tax_invoice { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.doc-badge.sales_invoice { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+.invoice-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.invoice-items-table th {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  background: #f9fafb;
+}
+.invoice-items-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.invoice-items-table input, .invoice-items-table select {
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.bank-preview-card {
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.14);
+}
+.bank-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 18px;
+  margin-top: 14px;
+}
+.bank-preview-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.bank-preview-value {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 2px;
+  word-break: break-word;
+}
+.invoice-summary-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 18px;
+  margin-top: 16px;
+  align-items: start;
+}
+.invoice-totals-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.invoice-totals-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 4px 0;
+}
+.invoice-totals-row.grand {
+  border-top: 2px solid var(--border);
+  margin-top: 6px;
+  padding-top: 10px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.invoice-sheet-wrap {
+  background: #fff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 28px 30px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#view-accounts_invoices .metric-value {
+  font-size: clamp(20px, 1.8vw, 26px);
+}
+
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
   .side {
@@ -957,7 +1070,8 @@ dialog::backdrop {
 <!-- Email & Password Sign-In Screen -->
 <div id="authScreen" class="auth-screen hidden">
   <div class="auth-card">
-    <div class="auth-brand">
+    <div class="auth-brand" style="display:flex;flex-direction:column;align-items:center">
+      <img src="/icons/logo.png" alt="TRAI•INC Logo" width="52" height="52" style="border-radius:12px;margin-bottom:10px;box-shadow:0 6px 16px rgba(217,20,20,0.2)">
       <div class="brand-name" style="font-size:20px">TRAI<span>•</span>INC</div>
       <div class="brand-tag">CMS CONTROL CENTER</div>
     </div>
@@ -980,6 +1094,9 @@ dialog::backdrop {
     </form>
     <div class="auth-footnote">
       Protected by password authentication and role-based access control.
+      <div style="margin-top:10px">
+        <button type="button" class="btn sm hidden" id="loginInstallPwaBtn" onclick="triggerPwaInstall()">📱 Install App on Phone</button>
+      </div>
     </div>
   </div>
 </div>
@@ -987,9 +1104,12 @@ dialog::backdrop {
 <div class="shell hidden" id="appShell">
   <!-- Sidebar -->
   <aside class="side" id="sidebar">
-    <div class="brand">
-      <div class="brand-name">TRAI<span>•</span>INC</div>
-      <div class="brand-tag">CMS CONTROL CENTER</div>
+    <div class="brand" style="display:flex;align-items:center;gap:10px">
+      <img src="/icons/logo.png" alt="TRAI•INC" width="32" height="32" style="border-radius:8px;flex-shrink:0">
+      <div>
+        <div class="brand-name">TRAI<span>•</span>INC</div>
+        <div class="brand-tag">CMS CONTROL CENTER</div>
+      </div>
     </div>
     <nav class="nav">
       <div class="nav-group">
@@ -1012,6 +1132,13 @@ dialog::backdrop {
         <a data-view="social_accounts"><span>⊕</span> Connected Channels <span class="nav-badge" id="badge-social-accounts">—</span></a>
         <a data-view="redirects"><span>↗</span> Redirects <span class="nav-badge" id="badge-redirects">—</span></a>
         <a data-view="media"><span>▧</span> Media Library <span class="nav-badge" id="badge-media">—</span></a>
+      </div>
+      <div class="nav-group" data-cap="accounts.read">
+        <div class="nav-label">Accounts</div>
+        <a data-view="accounts_invoices"><span>₹</span> Invoices &amp; PI <span class="nav-badge" id="badge-accounts-invoices">—</span></a>
+        <a data-view="accounts_clients"><span>⊞</span> Clients Directory</a>
+        <a data-view="accounts_catalog"><span>⊟</span> Services &amp; HSN</a>
+        <a data-view="accounts_bank"><span>⚖</span> Bank &amp; Billing Setup</a>
       </div>
       <div class="nav-group">
         <div class="nav-label">Administration</div>
@@ -1042,6 +1169,7 @@ dialog::backdrop {
           <span class="conn-dot" id="connDot"></span>
           <span id="connText">Connecting…</span>
         </div>
+        <button type="button" class="btn sm hidden" id="installPwaBtn" onclick="triggerPwaInstall()" title="Install TRAI Admin as mobile/desktop app">📱 Install App</button>
         <button class="btn sm" id="globalRefreshBtn">🔄 Refresh</button>
         <button class="btn sm primary" id="globalNewContentBtn" data-cap="content.write">＋ New Content</button>
       </div>
@@ -1091,6 +1219,7 @@ dialog::backdrop {
             <button class="btn" data-cap="content.write" onclick="openEntryEditor('landing_page')">⌖ New Landing Page</button>
             <button class="btn" data-cap="redirects.write" onclick="openRedirectModal()">↗ New Redirect</button>
             <button class="btn" data-cap="social.posts.write" onclick="openSocialPostModal()">✦ Compose Social Post</button>
+            <button class="btn" data-cap="accounts.write" onclick="openInvoiceModal('proforma_invoice')">₹ New Proforma / Invoice</button>
           </div>
         </div>
 
@@ -1548,6 +1677,353 @@ dialog::backdrop {
           <h2 class="panel-title">Supported Platforms & API Adapters</h2>
         </div>
         <div class="social-platforms-grid" id="socialPlatformsGrid"></div>
+      </section>
+
+      <!-- 10. ACCOUNTS: INVOICES & PROFORMA INVOICES VIEW -->
+      <section id="view-accounts_invoices" class="view-panel hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Accounts — Invoices &amp; Proforma Invoices</h1>
+            <div class="view-desc">Generate Proforma Invoices (no HSN), GST Tax Invoices (with HSN/SAC), and Sales Invoices (with HSN/SAC) using your ICICI / Tushar Rai bank details.</div>
+          </div>
+          <div class="view-actions" style="flex-wrap:wrap">
+            <button type="button" class="btn" onclick="switchView('accounts_clients')">⊞ Clients</button>
+            <button type="button" class="btn" onclick="switchView('accounts_catalog')">⊟ Services &amp; HSN</button>
+            <button type="button" class="btn" onclick="switchView('accounts_bank')">⚖ Bank Setup</button>
+            <button type="button" class="btn primary" data-cap="accounts.write" onclick="openInvoiceModal('proforma_invoice')">＋ Proforma Invoice (PI)</button>
+            <button type="button" class="btn" data-cap="accounts.write" onclick="openInvoiceModal('tax_invoice')" style="border-color:var(--green);color:var(--green);font-weight:700">＋ Tax Invoice</button>
+            <button type="button" class="btn" data-cap="accounts.write" onclick="openInvoiceModal('sales_invoice')" style="border-color:#2563eb;color:#1d4ed8;font-weight:700">＋ Sales Invoice</button>
+          </div>
+        </div>
+
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+          <div class="metric-card">
+            <span class="metric-label">Proforma Invoices (PI)</span>
+            <strong class="metric-value" style="color:var(--amber)" id="acct-metric-pi">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Tax Invoices (With HSN)</span>
+            <strong class="metric-value" style="color:var(--green)" id="acct-metric-tax">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Sales Invoices (With HSN)</span>
+            <strong class="metric-value" style="color:#2563eb" id="acct-metric-sales">0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Collected Revenue</span>
+            <strong class="metric-value" style="color:var(--green)" id="acct-metric-paid">₹0</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Outstanding Due</span>
+            <strong class="metric-value" style="color:var(--red)" id="acct-metric-due">₹0</strong>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <div class="toolbar-left" style="flex-wrap:wrap">
+              <div class="profile-tabs" id="accountsDocTypeTabs" role="group" aria-label="Filter by document type">
+                <button type="button" class="profile-tab-btn active" data-doctype="" onclick="setAccountsDocFilter('')">All Documents</button>
+                <button type="button" class="profile-tab-btn" data-doctype="proforma_invoice" onclick="setAccountsDocFilter('proforma_invoice')">Proforma Invoice (PI)</button>
+                <button type="button" class="profile-tab-btn" data-doctype="tax_invoice" onclick="setAccountsDocFilter('tax_invoice')">Tax Invoice</button>
+                <button type="button" class="profile-tab-btn" data-doctype="sales_invoice" onclick="setAccountsDocFilter('sales_invoice')">Sales Invoice</button>
+              </div>
+              <input type="search" class="search-input" id="accountsInvoiceSearch" placeholder="Search doc # or client…" oninput="debounceLoadInvoices()">
+              <select class="filter-select" id="accountsStatusFilter" onchange="loadInvoicesList()">
+                <option value="">All Statuses</option>
+                <option value="draft">Draft</option>
+                <option value="issued">Issued</option>
+                <option value="sent">Sent</option>
+                <option value="partially_paid">Partially Paid</option>
+                <option value="paid">Paid</option>
+                <option value="overdue">Overdue</option>
+                <option value="converted">Converted to Invoice</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+            <div style="font-size:12px;color:var(--muted)">
+              HSN codes appear automatically on <strong>Tax</strong> &amp; <strong>Sales Invoices</strong>, excluded on <strong>PI</strong>
+            </div>
+          </div>
+
+          <div class="table-wrap" role="region" tabindex="0" aria-label="Invoices and Proforma Invoices table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Document # &amp; Type</th>
+                  <th>Client / Company</th>
+                  <th>Issue / Due Date</th>
+                  <th>Services &amp; HSN Rule</th>
+                  <th>Total &amp; Balance</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accountsInvoicesTableBody">
+                <tr><td colspan="7" class="empty-state">Loading invoices…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10B. ACCOUNTS: CLIENTS DIRECTORY VIEW -->
+      <section id="view-accounts_clients" class="view-panel hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Clients Directory</h1>
+            <div class="view-desc">Save client billing profiles once and select them from dropdowns across all Proforma, Tax &amp; Sales Invoices.</div>
+          </div>
+          <div class="view-actions" style="flex-wrap:wrap">
+            <button type="button" class="btn" onclick="switchView('accounts_invoices')">← Back to Invoices</button>
+            <button type="button" class="btn primary" data-cap="accounts.write" onclick="openBillingClientModal()">＋ Add New Client</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap" role="region" tabindex="0" aria-label="Saved billing clients table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client Name &amp; Company</th>
+                  <th>Contact (Email / Phone)</th>
+                  <th>GSTIN / State</th>
+                  <th>Currency</th>
+                  <th>Billing Address</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accountsClientsTableBody">
+                <tr><td colspan="6" class="empty-state">Loading clients…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. ACCOUNTS: SERVICES & HSN CATALOG VIEW -->
+      <section id="view-accounts_catalog" class="view-panel hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Services &amp; HSN / SAC Catalog</h1>
+            <div class="view-desc">Standardize service pricing, GST %, and HSN / SAC codes for instant billing. HSN codes print only on Tax &amp; Sales Invoices.</div>
+          </div>
+          <div class="view-actions" style="flex-wrap:wrap">
+            <button type="button" class="btn" onclick="switchView('accounts_invoices')">← Back to Invoices</button>
+            <button type="button" class="btn" data-cap="accounts.write" onclick="syncWebsiteServicesToCatalog()">↻ Sync Website Services</button>
+            <button type="button" class="btn primary" data-cap="accounts.write" onclick="openCatalogModal()">＋ Add Service Item</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap" role="region" tabindex="0" aria-label="Services and HSN catalog table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Service Name</th>
+                  <th>HSN / SAC Code</th>
+                  <th>Default Rate</th>
+                  <th>Unit</th>
+                  <th>GST %</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accountsCatalogTableBody">
+                <tr><td colspan="7" class="empty-state">Loading services catalog…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. ACCOUNTS: BANK & BILLING SETUP VIEW -->
+      <section id="view-accounts_bank" class="view-panel hidden">
+        <div class="view-header">
+          <div>
+            <h1 class="view-title">Bank Details &amp; Billing Profile</h1>
+            <div class="view-desc">Manage your receiving bank account details, UPI ID, SWIFT code, seller GSTIN/address, and invoice numbering prefixes.</div>
+          </div>
+          <div class="view-actions">
+            <button type="button" class="btn" onclick="switchView('accounts_invoices')">← Back to Invoices</button>
+            <button type="button" class="btn primary" data-cap="accounts.write" onclick="saveBillingProfile()">Save Bank &amp; Billing Setup</button>
+          </div>
+        </div>
+
+        <div class="bank-preview-card" id="bankPreviewCard" style="margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div>
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#fca5a5;font-weight:700">Invoice Receiving Bank Account</div>
+              <div style="font-size:18px;font-weight:800;margin-top:2px" id="bpPreviewHolder">Tushar Rai</div>
+            </div>
+            <span class="badge published" id="bpPreviewTypeBadge">Savings Account</span>
+          </div>
+          <div class="bank-preview-grid">
+            <div><div class="bank-preview-label">Bank</div><div class="bank-preview-value" id="bpPreviewBank">ICICI Bank</div></div>
+            <div><div class="bank-preview-label">Account Number</div><div class="bank-preview-value" style="font-family:var(--mono)" id="bpPreviewAccNo">125801501377</div></div>
+            <div><div class="bank-preview-label">IFSC Code</div><div class="bank-preview-value" style="font-family:var(--mono)" id="bpPreviewIfsc">ICIC0006959</div></div>
+            <div><div class="bank-preview-label">Branch Name</div><div class="bank-preview-value" id="bpPreviewBranch">Lucknow - Central Academy</div></div>
+            <div><div class="bank-preview-label">SWIFT Code</div><div class="bank-preview-value" style="font-family:var(--mono)" id="bpPreviewSwift">Not set</div></div>
+            <div><div class="bank-preview-label">UPI ID</div><div class="bank-preview-value" style="font-family:var(--mono)" id="bpPreviewUpi">Not set</div></div>
+          </div>
+        </div>
+
+        <form id="billingProfileForm" onsubmit="event.preventDefault(); saveBillingProfile();">
+          <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">
+            <div class="panel">
+              <h3 style="font-size:16px;font-weight:700;margin-bottom:14px">Bank &amp; Payment Details</h3>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpHolderName">Account Holder Name</label>
+                  <input class="form-input" id="bpHolderName" required placeholder="Tushar Rai" oninput="syncBankPreviewCard()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpAccountType">Account Type</label>
+                  <select class="form-select" id="bpAccountType" onchange="onBankAccountTypeSelect()"></select>
+                </div>
+              </div>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpAccountNumber">Account Number</label>
+                  <input class="form-input" id="bpAccountNumber" required style="font-family:var(--mono)" placeholder="125801501377" oninput="syncBankPreviewCard()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpIfscCode">IFSC Code</label>
+                  <input class="form-input" id="bpIfscCode" required style="font-family:var(--mono);text-transform:uppercase" placeholder="ICIC0006959" oninput="syncBankPreviewCard()">
+                </div>
+              </div>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpBankName">Bank Name</label>
+                  <input class="form-input" id="bpBankName" required placeholder="ICICI Bank" oninput="syncBankPreviewCard()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpBranchName">Branch Name</label>
+                  <input class="form-input" id="bpBranchName" placeholder="Lucknow - Central Academy" oninput="syncBankPreviewCard()">
+                </div>
+              </div>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpSwiftCode">SWIFT Code (for Intl Wires)</label>
+                  <input class="form-input" id="bpSwiftCode" style="font-family:var(--mono);text-transform:uppercase" placeholder="e.g. ICICINBBXXX" oninput="syncBankPreviewCard()">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpUpiId">UPI ID</label>
+                  <input class="form-input" id="bpUpiId" style="font-family:var(--mono)" placeholder="e.g. tusharrai@okicici" oninput="syncBankPreviewCard()">
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3 style="font-size:16px;font-weight:700;margin-bottom:14px">Seller / Business Identity &amp; Tax</h3>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpBusinessName">Brand / Display Name</label>
+                  <input class="form-input" id="bpBusinessName" placeholder="Trai Inc">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpLegalName">Legal / Proprietor Name</label>
+                  <input class="form-input" id="bpLegalName" placeholder="Trai Inc / Tushar Rai">
+                </div>
+              </div>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpGstin">Seller GSTIN (optional)</label>
+                  <input class="form-input" id="bpGstin" style="font-family:var(--mono);text-transform:uppercase" placeholder="09XXXXX0000X1Z5">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpPan">PAN Number (optional)</label>
+                  <input class="form-input" id="bpPan" style="font-family:var(--mono);text-transform:uppercase" placeholder="ABCDE1234F">
+                </div>
+              </div>
+              <div class="grid" style="grid-template-columns:2fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpStateName">State Name</label>
+                  <select class="form-select" id="bpStateName" onchange="syncSellerStateCode()"></select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpStateCode">State Code</label>
+                  <input class="form-input" id="bpStateCode" placeholder="09">
+                </div>
+              </div>
+              <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+                <div class="form-group">
+                  <label class="form-label" for="bpEmail">Billing Email</label>
+                  <input class="form-input" type="email" id="bpEmail" placeholder="support@traiinc.com">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bpPhone">Billing Phone</label>
+                  <input class="form-input" id="bpPhone" placeholder="+91 79054 95478">
+                </div>
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label" for="bpAddress">Registered Office Address</label>
+                <textarea class="form-textarea" id="bpAddress" rows="2"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="font-size:16px;font-weight:700;margin-bottom:14px">Numbering Prefixes, Currency &amp; Terms</h3>
+            <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:0">
+              <div class="form-group">
+                <label class="form-label" for="bpDefaultCurrency">Default Currency</label>
+                <select class="form-select" id="bpDefaultCurrency" onchange="onCurrencySelectChange('bpDefaultCurrency')"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bpDefaultTaxRate">Default GST Rate (%)</label>
+                <select class="form-select" id="bpDefaultTaxRate" onchange="onTaxRateSelectChange('bpDefaultTaxRate')"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bpPiPrefix">PI Prefix / Next #</label>
+                <div style="display:flex;gap:6px">
+                  <input class="form-input" id="bpPiPrefix" style="width:72px" placeholder="PI-">
+                  <input class="form-input" type="number" min="1" id="bpPiSeq" style="width:76px" title="Next sequence">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bpTaxPrefix">Tax Inv Prefix / Next #</label>
+                <div style="display:flex;gap:6px">
+                  <input class="form-input" id="bpTaxPrefix" style="width:72px" placeholder="TI-">
+                  <input class="form-input" type="number" min="1" id="bpTaxSeq" style="width:76px" title="Next sequence">
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="bpSalesPrefix">Sales Inv Prefix / Next #</label>
+                <div style="display:flex;gap:6px">
+                  <input class="form-input" id="bpSalesPrefix" style="width:72px" placeholder="SI-">
+                  <input class="form-input" type="number" min="1" id="bpSalesSeq" style="width:76px" title="Next sequence">
+                </div>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label" for="bpDefaultTerms">Default Invoice Terms &amp; Conditions</label>
+              <textarea class="form-textarea" id="bpDefaultTerms" rows="3"></textarea>
+            </div>
+          </div>
+        </form>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-header">
+            <h3 style="font-size:16px;font-weight:700">Saved Receiving Bank Accounts</h3>
+            <button type="button" class="btn sm primary" data-cap="accounts.write" onclick="openBillingBankModal()">＋ Add Bank Account</button>
+          </div>
+          <div class="table-wrap" role="region" tabindex="0" aria-label="Saved bank accounts table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Label</th>
+                  <th>Holder &amp; Type</th>
+                  <th>Account # / IFSC / Branch</th>
+                  <th>SWIFT / UPI ID</th>
+                  <th>Default</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="accountsBanksTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </div>
   </main>
@@ -2150,6 +2626,509 @@ dialog::backdrop {
   </div>
 </dialog>
 
+<!-- ========================================================================= -->
+<!-- DIALOG: PROFORMA INVOICE / TAX INVOICE / SALES INVOICE COMPOSER           -->
+<!-- ========================================================================= -->
+<dialog id="invoiceModalDialog" aria-labelledby="invModalTitle" style="max-width:1040px;width:96vw">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="invModalTitle">Create Document</h2>
+      <div class="form-desc" id="invModalSubtitle">Generate Proforma Invoice, Tax Invoice, or Sales Invoice</div>
+    </div>
+    <button type="button" class="modal-close" onclick="invoiceModalDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="invoiceForm" onsubmit="event.preventDefault(); saveInvoiceDocument(false);">
+    <input type="hidden" id="invEditId">
+    <div class="modal-body" style="max-height:74vh">
+      <div class="guide-box" id="invHsnRuleBanner" style="margin-bottom:14px"></div>
+
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr));margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="invDocType">Document Type <span style="color:var(--red)">*</span></label>
+          <select class="form-select" id="invDocType" onchange="onInvoiceDocTypeChange()">
+            <option value="proforma_invoice">Proforma Invoice (PI)</option>
+            <option value="tax_invoice">Tax Invoice (GST + HSN)</option>
+            <option value="sales_invoice">Sales Invoice (Commercial + HSN)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invDocNumber">Document Number</label>
+          <input class="form-input" id="invDocNumber" placeholder="Auto-generated if blank" style="font-family:var(--mono)">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invStatus">Status</label>
+          <select class="form-select" id="invStatus">
+            <option value="draft">Draft</option>
+            <option value="issued">Issued</option>
+            <option value="sent">Sent to Client</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="paid">Paid</option>
+            <option value="overdue">Overdue</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invIssueDate">Issue Date <span style="color:var(--red)">*</span></label>
+          <input class="form-input" type="date" id="invIssueDate" required onchange="applyDueTermPreset()">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invDueTermPreset">Payment Due Term</label>
+          <select class="form-select" id="invDueTermPreset" onchange="applyDueTermPreset()">
+            <option value="15">Net 15 Days</option>
+            <option value="0">Due on Receipt (Same Day)</option>
+            <option value="7">Net 7 Days</option>
+            <option value="30">Net 30 Days</option>
+            <option value="45">Net 45 Days</option>
+            <option value="custom">Custom Due Date</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invDueDate">Due Date</label>
+          <input class="form-input" type="date" id="invDueDate">
+        </div>
+      </div>
+
+      <div class="guide-box" style="padding:10px 12px;margin-bottom:14px;background:#fcfcfd">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <label class="form-label" for="invClientPicker" style="margin-bottom:0">Saved Client</label>
+            <select class="form-select" id="invClientPicker" style="width:280px;padding:6px 10px;font-size:12px" onchange="onInvoiceClientPickerChange()">
+              <option value="">— Select Saved Client or Type Below —</option>
+            </select>
+            <button type="button" class="btn sm" onclick="openBillingClientModal(null, true)">＋ Add New Client</button>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer">
+            <input type="checkbox" id="invSaveClient" checked> Save client to Directory
+          </label>
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr));margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="invClientName">Client / Contact Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="invClientName" required placeholder="Client full name">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invClientCompany">Client Company / Org</label>
+          <input class="form-input" id="invClientCompany" placeholder="Company Pvt Ltd">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invClientEmail">Client Email</label>
+          <input class="form-input" type="email" id="invClientEmail" placeholder="accounts@client.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invClientPhone">Client Phone</label>
+          <input class="form-input" id="invClientPhone" placeholder="+91 ...">
+        </div>
+      </div>
+
+      <div class="grid" style="grid-template-columns:1fr 1fr 1fr 1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="invClientGstin">Client GSTIN</label>
+          <input class="form-input" id="invClientGstin" style="font-family:var(--mono);text-transform:uppercase" placeholder="Optional">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invClientState">Client State</label>
+          <select class="form-select" id="invClientState" onchange="onInvoiceClientStateChange()"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invPlaceOfSupply">Place of Supply</label>
+          <input class="form-input" id="invPlaceOfSupply" placeholder="Auto from state">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invCurrency">Currency</label>
+          <select class="form-select" id="invCurrency" onchange="onCurrencySelectChange('invCurrency', true)"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="invTaxMode">Tax Regime</label>
+          <select class="form-select" id="invTaxMode" onchange="recalculateInvoiceComposer()">
+            <option value="cgst_sgst">CGST + SGST (Intra-State)</option>
+            <option value="igst">IGST (Inter-State)</option>
+            <option value="none">No Tax / Export (0%)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="invBillingAddress">Client Billing Address</label>
+        <input class="form-input" id="invBillingAddress" placeholder="Street, City, State, PIN / Country">
+      </div>
+
+      <div class="guide-box" style="padding:12px 14px;background:#fcfcfd">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <strong style="font-size:13px">Services &amp; Line Items</strong>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select class="form-select" id="invCatalogPicker" style="width:290px;padding:6px 10px;font-size:12px" onchange="addSelectedCatalogService()">
+              <option value="">＋ Pick Service from Catalog or Add New…</option>
+            </select>
+            <button type="button" class="btn sm" onclick="openCatalogModal(null, true)">＋ New Service</button>
+            <button type="button" class="btn sm" onclick="addInvoiceLineRow()">＋ Blank Line</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="invoice-items-table">
+            <thead id="invItemsHead"></thead>
+            <tbody id="invItemsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="invoice-summary-grid">
+        <div>
+          <div class="form-group">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:6px">
+              <input type="checkbox" id="invIncludeBank" checked onchange="onBankIncludeToggle()">
+              Include Bank &amp; UPI Details on Document
+            </label>
+            <select class="form-select" id="invBankPicker" onchange="onInvoiceBankPickerChange()" style="font-size:12px"></select>
+          </div>
+          <div class="form-group">
+            <div class="flex-between" style="margin-bottom:6px">
+              <label class="form-label" for="invNotes" style="margin-bottom:0">Client Notes</label>
+              <select class="form-select" id="invNotesPreset" style="width:220px;padding:4px 8px;font-size:11px" onchange="onTemplateSelectChange('note_template', 'invNotesPreset', 'invNotes')"></select>
+            </div>
+            <textarea class="form-textarea" id="invNotes" rows="2" placeholder="Choose a preset above or type custom notes…"></textarea>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <div class="flex-between" style="margin-bottom:6px">
+              <label class="form-label" for="invTerms" style="margin-bottom:0">Terms &amp; Conditions</label>
+              <select class="form-select" id="invTermsPreset" style="width:220px;padding:4px 8px;font-size:11px" onchange="onTemplateSelectChange('terms_template', 'invTermsPreset', 'invTerms')"></select>
+            </div>
+            <textarea class="form-textarea" id="invTerms" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="invoice-totals-box" id="invLiveTotalsBox"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="invoiceModalDialog.close()">Cancel</button>
+      <div class="modal-footer-right">
+        <button type="button" class="btn" onclick="saveInvoiceDocument(true)">Save &amp; Preview PDF</button>
+        <button type="submit" class="btn primary" id="invSaveBtn">Save Document</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: SERVICE & HSN CATALOG ITEM                                       -->
+<!-- ========================================================================= -->
+<dialog id="invoiceCatalogDialog" aria-labelledby="catModalTitle" style="max-width:560px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="catModalTitle">Add Service to Catalog</h2>
+      <div class="form-desc">Assign HSN / SAC code, unit, and default GST rate for billing</div>
+    </div>
+    <button type="button" class="modal-close" onclick="invoiceCatalogDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="invoiceCatalogForm" onsubmit="event.preventDefault(); saveCatalogItem();">
+    <input type="hidden" id="catEditId">
+    <input type="hidden" id="catAppendToInvoice">
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label" for="catName">Service Name <span style="color:var(--red)">*</span></label>
+        <input class="form-input" id="catName" required placeholder="e.g. AI Agent Engineering & Automation Retainer">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="catDesc">Description</label>
+        <textarea class="form-textarea" id="catDesc" rows="2" placeholder="Deliverables summary printed under item title"></textarea>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="catHsn">HSN / SAC Code <span style="color:var(--red)">*</span></label>
+          <select class="form-select" id="catHsn" required style="font-family:var(--mono)" onchange="onCatalogPresetSelect('hsn', 'catHsn')"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="catRate">Default Rate</label>
+          <input class="form-input" type="number" step="0.01" min="0" id="catRate" value="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="catTaxRate">GST %</label>
+          <select class="form-select" id="catTaxRate" onchange="onTaxRateSelectChange('catTaxRate')"></select>
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label" for="catUnit">Unit</label>
+          <select class="form-select" id="catUnit" onchange="onCatalogPresetSelect('unit', 'catUnit')"></select>
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label class="form-label" for="catCurrency">Currency</label>
+          <select class="form-select" id="catCurrency" onchange="onCurrencySelectChange('catCurrency')"></select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="invoiceCatalogDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Save Service Item</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: RECORD INVOICE PAYMENT                                           -->
+<!-- ========================================================================= -->
+<dialog id="invoicePaymentDialog" aria-labelledby="payModalTitle" style="max-width:460px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="payModalTitle">Record Payment</h2>
+      <div class="form-desc" id="payModalSubtitle">Update payment received &amp; transaction reference</div>
+    </div>
+    <button type="button" class="modal-close" onclick="invoicePaymentDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="invoicePaymentForm" onsubmit="event.preventDefault(); saveInvoicePayment();">
+    <input type="hidden" id="payInvId">
+    <div class="modal-body">
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="payAmount">Amount Received</label>
+          <input class="form-input" type="number" step="0.01" min="0" id="payAmount" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="payStatus">Status</label>
+          <select class="form-select" id="payStatus">
+            <option value="paid">Paid in Full</option>
+            <option value="partially_paid">Partially Paid</option>
+            <option value="issued">Issued (Unpaid)</option>
+            <option value="overdue">Overdue</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="payModeSelect">Payment Mode</label>
+        <select class="form-select" id="payModeSelect" onchange="onPaymentModeSelectChange()"></select>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label" for="payRef">UTR / UPI / Wire Reference</label>
+        <input class="form-input" id="payRef" placeholder="e.g. UPI: ... / UTR ICIC2026...">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="invoicePaymentDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Save Payment</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: INVOICE / PROFORMA PRINT & PDF PREVIEW                           -->
+<!-- ========================================================================= -->
+<dialog id="invoicePrintDialog" aria-labelledby="invPrintTitle" style="max-width:960px;width:95vw">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="invPrintTitle">Document Preview</h2>
+      <div class="form-desc" id="invPrintSubtitle">Print-ready A4 layout</div>
+    </div>
+    <button type="button" class="modal-close" onclick="invoicePrintDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <div class="modal-body" style="background:#f1f5f9;max-height:74vh">
+    <div class="invoice-sheet-wrap" id="invoicePrintSheet"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn" onclick="invoicePrintDialog.close()">Close</button>
+    <div class="modal-footer-right">
+      <button type="button" class="btn hidden" id="invPrintConvertTaxBtn">→ Convert to Tax Invoice</button>
+      <button type="button" class="btn hidden" id="invPrintConvertSalesBtn">→ Convert to Sales Invoice</button>
+      <button type="button" class="btn primary" onclick="printCurrentInvoicePdf()">🖨 Print / Save as PDF</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: SAVED CLIENT DIRECTORY (ADD / EDIT CLIENT)                       -->
+<!-- ========================================================================= -->
+<dialog id="billingClientDialog" aria-labelledby="clientModalTitle" style="max-width:640px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="clientModalTitle">Add Client Profile</h2>
+      <div class="form-desc">Save client details to select instantly across invoices</div>
+    </div>
+    <button type="button" class="modal-close" onclick="billingClientDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="billingClientForm" onsubmit="event.preventDefault(); saveBillingClient();">
+    <input type="hidden" id="cliEditId">
+    <input type="hidden" id="cliApplyToInvoice">
+    <div class="modal-body">
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="cliName">Contact Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="cliName" required placeholder="e.g. Aarav Sharma">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="cliCompany">Company / Org</label>
+          <input class="form-input" id="cliCompany" placeholder="e.g. Nexus FinTech Ltd">
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="cliEmail">Email</label>
+          <input class="form-input" type="email" id="cliEmail" placeholder="accounts@client.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="cliPhone">Phone</label>
+          <input class="form-input" id="cliPhone" placeholder="+91 ...">
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="cliGstin">GSTIN</label>
+          <input class="form-input" id="cliGstin" style="font-family:var(--mono);text-transform:uppercase">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="cliState">State</label>
+          <select class="form-select" id="cliState" onchange="onModalClientStateChange()"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="cliCurrency">Default Currency</label>
+          <select class="form-select" id="cliCurrency" onchange="onCurrencySelectChange('cliCurrency')"></select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label" for="cliAddress">Billing Address</label>
+        <textarea class="form-textarea" id="cliAddress" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="billingClientDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Save Client</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: ADD RECEIVING BANK ACCOUNT                                       -->
+<!-- ========================================================================= -->
+<dialog id="billingBankDialog" aria-labelledby="bankModalTitle" style="max-width:580px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="bankModalTitle">Add Receiving Bank Account</h2>
+      <div class="form-desc">Add an additional bank or export account to choose from when issuing invoices</div>
+    </div>
+    <button type="button" class="modal-close" onclick="billingBankDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="billingBankForm" onsubmit="event.preventDefault(); saveNewBillingBank();">
+    <input type="hidden" id="bankApplyToInvoice">
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label" for="nbLabel">Display Label (Dropdown Name)</label>
+        <input class="form-input" id="nbLabel" placeholder="e.g. Trai Inc · Current Account (••••5678)">
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="nbHolder">Account Holder Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="nbHolder" required placeholder="Tushar Rai">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nbType">Account Type</label>
+          <select class="form-select" id="nbType"></select>
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="nbBank">Bank Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="nbBank" required placeholder="ICICI Bank">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nbAccNo">Account Number <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="nbAccNo" required style="font-family:var(--mono)">
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="nbIfsc">IFSC Code</label>
+          <input class="form-input" id="nbIfsc" style="font-family:var(--mono);text-transform:uppercase">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nbBranch">Branch Name</label>
+          <input class="form-input" id="nbBranch">
+        </div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+        <div class="form-group">
+          <label class="form-label" for="nbSwift">SWIFT Code</label>
+          <input class="form-input" id="nbSwift" style="font-family:var(--mono);text-transform:uppercase">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="nbUpi">UPI ID</label>
+          <input class="form-input" id="nbUpi" style="font-family:var(--mono)">
+        </div>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" id="nbIsDefault"> Set as Default Receiving Bank Account
+      </label>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="billingBankDialog.close()">Cancel</button>
+      <button type="submit" class="btn primary">Save Bank Account</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: ADD NEW DROPDOWN PRESET (HSN / UNIT / CURRENCY / TERMS / ETC.)   -->
+<!-- ========================================================================= -->
+<dialog id="billingPresetDialog" aria-labelledby="presetModalTitle" style="max-width:460px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="presetModalTitle">Add New Option</h2>
+      <div class="form-desc" id="presetModalSubtitle">Saved permanently to your Accounts dropdowns</div>
+    </div>
+    <button type="button" class="modal-close" onclick="cancelBillingPresetDialog()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="billingPresetForm" onsubmit="event.preventDefault(); submitBillingPresetDialog();">
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label" for="presetValueInput" id="presetValueLabel">Value <span style="color:var(--red)">*</span></label>
+        <input class="form-input" id="presetValueInput" required>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label class="form-label" for="presetLabelInput" id="presetLabelLabel">Dropdown Display Label</label>
+        <input class="form-input" id="presetLabelInput" placeholder="Optional friendly label">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn" onclick="cancelBillingPresetDialog()">Cancel</button>
+      <button type="submit" class="btn primary">Add &amp; Select</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: INSTALL APP ON PHONE / DESKTOP INSTRUCTIONS                       -->
+<!-- ========================================================================= -->
+<dialog id="installPwaDialog" aria-labelledby="pwaInstallTitle" style="max-width:460px">
+  <div class="modal-header">
+    <div style="display:flex;align-items:center;gap:10px">
+      <img src="/icons/logo.png" alt="TRAI•INC App Icon" width="36" height="36" style="border-radius:9px">
+      <div>
+        <h2 class="modal-title" id="pwaInstallTitle">Install TRAI•INC Admin App</h2>
+        <div class="form-desc">Add to your phone Home Screen with the TRAI logo icon</div>
+      </div>
+    </div>
+    <button type="button" class="modal-close" onclick="installPwaDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <div class="modal-body">
+    <div class="guide-box">
+      <strong>On iPhone / iPad (Safari):</strong>
+      <ol class="guide-steps" style="margin-bottom:0">
+        <li>Tap the <strong>Share</strong> icon (square with upward arrow) in Safari's toolbar.</li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+        <li>Tap <strong>Add</strong> — the TRAI•INC Admin app icon will appear on your Home Screen.</li>
+      </ol>
+    </div>
+    <div class="guide-box" style="margin-bottom:0">
+      <strong>On Android / Desktop Chrome:</strong>
+      <ol class="guide-steps" style="margin-bottom:0">
+        <li>Open browser menu (<strong>⋮</strong>) and tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</li>
+        <li>Launches fullscreen as <strong>TRAI Admin</strong> with instant access to Invoices &amp; CMS.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn primary" onclick="installPwaDialog.close()">Got it</button>
+  </div>
+</dialog>
+
 <!-- Toasts container -->
 <div id="toastContainer" aria-live="polite"></div>
 
@@ -2194,8 +3173,16 @@ const socialPostDialog = document.getElementById("socialPostDialog");
 const socialAccountDialog = document.getElementById("socialAccountDialog");
 const oauthAppDialog = document.getElementById("oauthAppDialog");
 const platformGuideDialog = document.getElementById("platformGuideDialog");
+const invoiceModalDialog = document.getElementById("invoiceModalDialog");
+const invoiceCatalogDialog = document.getElementById("invoiceCatalogDialog");
+const invoicePaymentDialog = document.getElementById("invoicePaymentDialog");
+const invoicePrintDialog = document.getElementById("invoicePrintDialog");
+const billingClientDialog = document.getElementById("billingClientDialog");
+const billingBankDialog = document.getElementById("billingBankDialog");
+const billingPresetDialog = document.getElementById("billingPresetDialog");
+const installPwaDialog = document.getElementById("installPwaDialog");
 
-[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog, platformGuideDialog].forEach(setupDialogLightDismiss);
+[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog, platformGuideDialog, invoiceModalDialog, invoiceCatalogDialog, invoicePaymentDialog, invoicePrintDialog, billingClientDialog, billingBankDialog, billingPresetDialog, installPwaDialog].forEach(setupDialogLightDismiss);
 
 const SVG_EYE_SHOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 const SVG_EYE_HIDE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
@@ -2315,6 +3302,10 @@ function switchView(viewName) {
     showToast("Access denied: Admin or Owner role required", "error");
     return switchView("overview");
   }
+  if (viewName.startsWith("accounts_") && !hasCap("accounts.read")) {
+    showToast("Access denied: Admin or Owner role required", "error");
+    return switchView("overview");
+  }
   currentView = viewName;
 
   $$(".nav a").forEach(a => {
@@ -2370,6 +3361,22 @@ function switchView(viewName) {
     $("#view-audit").classList.remove("hidden");
     $("#topNavTitle").textContent = "Activity Log";
     loadAuditLogs();
+  } else if (viewName === "accounts_invoices") {
+    $("#view-accounts_invoices").classList.remove("hidden");
+    $("#topNavTitle").textContent = "Accounts · Invoices & PI";
+    loadAccountsInvoicesView();
+  } else if (viewName === "accounts_clients") {
+    $("#view-accounts_clients").classList.remove("hidden");
+    $("#topNavTitle").textContent = "Accounts · Clients Directory";
+    loadAccountsClientsView();
+  } else if (viewName === "accounts_catalog") {
+    $("#view-accounts_catalog").classList.remove("hidden");
+    $("#topNavTitle").textContent = "Accounts · Services & HSN";
+    loadAccountsCatalogView();
+  } else if (viewName === "accounts_bank") {
+    $("#view-accounts_bank").classList.remove("hidden");
+    $("#topNavTitle").textContent = "Accounts · Bank & Billing Setup";
+    loadAccountsBankView();
   } else if (viewName === "settings") {
     $("#view-settings").classList.remove("hidden");
     $("#topNavTitle").textContent = "Site Settings";
@@ -2384,8 +3391,8 @@ function switchView(viewName) {
 // 1. Session & Auth Loading + Role-Based Permissions
 // ---------------------------------------------------------------------------
 const ROLE_FALLBACK_CAPS = {
-  owner: ["content.read","content.write","content.seo.write","content.publish","media.write","redirects.write","redirects.delete","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage","settings.write","audit.read","members.read","members.manage"],
-  admin: ["content.read","content.write","content.seo.write","content.publish","media.write","redirects.write","redirects.delete","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage","settings.write","audit.read","members.read"],
+  owner: ["content.read","content.write","content.seo.write","content.publish","media.write","redirects.write","redirects.delete","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage","accounts.read","accounts.write","settings.write","audit.read","members.read","members.manage"],
+  admin: ["content.read","content.write","content.seo.write","content.publish","media.write","redirects.write","redirects.delete","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage","accounts.read","accounts.write","settings.write","audit.read","members.read"],
   editor: ["content.read","content.write","content.seo.write","media.write","social.posts.write","social.channels.read"],
   social_manager: ["content.read","social.posts.write","social.posts.publish","social.channels.read","social.channels.manage"],
   seo_manager: ["content.read","content.seo.write","redirects.write","social.channels.read"],
@@ -2557,6 +3564,7 @@ async function loadOverview() {
     if ($("#badge-members")) $("#badge-members").textContent = m.members ?? 0;
     if ($("#badge-social-scheduled")) $("#badge-social-scheduled").textContent = m.social_scheduled ?? 0;
     if ($("#badge-social-accounts")) $("#badge-social-accounts").textContent = m.social_accounts ?? 0;
+    if ($("#badge-accounts-invoices")) $("#badge-accounts-invoices").textContent = m.accounts_invoices ?? 0;
 
     const items = entriesRes.items || [];
     const tbody = $("#overviewRecentTable");
@@ -4291,6 +5299,1632 @@ window.addEventListener("message", (event) => {
 });
 
 // ---------------------------------------------------------------------------
+// 8. Accounts, Proforma Invoices (PI), Tax Invoices, Sales Invoices & Bank Details
+// ---------------------------------------------------------------------------
+let billingProfileCache = null;
+let billingCatalogCache = [];
+let billingClientsCache = [];
+let billingBanksCache = [];
+let billingPresetsCache = {};
+let invoicesCache = [];
+let accountsDocTypeFilter = "";
+let invoiceComposerItems = [];
+let currentPreviewInvoice = null;
+let activePresetContext = null;
+
+const INDIAN_STATES = [
+  ["Uttar Pradesh", "09"], ["Maharashtra", "27"], ["Karnataka", "29"], ["Delhi", "07"],
+  ["Tamil Nadu", "33"], ["Telangana", "36"], ["Gujarat", "24"], ["Haryana", "06"],
+  ["West Bengal", "19"], ["Rajasthan", "08"], ["Kerala", "32"], ["Punjab", "03"],
+  ["Madhya Pradesh", "23"], ["Andhra Pradesh", "37"], ["Bihar", "10"], ["Odisha", "21"],
+  ["Assam", "18"], ["Jharkhand", "20"], ["Chhattisgarh", "22"], ["Uttarakhand", "05"],
+  ["Himachal Pradesh", "02"], ["Goa", "30"], ["Chandigarh", "04"], ["Jammu & Kashmir", "01"],
+  ["Puducherry", "34"], ["Tripura", "16"], ["Meghalaya", "17"], ["Manipur", "14"],
+  ["Nagaland", "13"], ["Arunachal Pradesh", "12"], ["Mizoram", "15"], ["Sikkim", "11"],
+  ["Dadra & Nagar Haveli and Daman & Diu", "26"], ["Ladakh", "38"],
+  ["Andaman & Nicobar Islands", "35"], ["Lakshadweep", "31"],
+  ["Outside India (Export)", "96"]
+];
+
+const FALLBACK_PRESETS = {
+  hsn: [
+    { label: "998314 — IT Design & Software Development", value: "998314" },
+    { label: "998313 — IT Consulting & Advisory", value: "998313" },
+    { label: "998315 — Cloud Hosting & Infrastructure", value: "998315" },
+    { label: "998316 — System Management & Support Retainer", value: "998316" },
+    { label: "998319 — Other Information Technology Services", value: "998319" },
+    { label: "998361 — Digital Marketing & SEO Services", value: "998361" },
+    { label: "998391 — UI/UX & Brand Design Services", value: "998391" },
+    { label: "8523 — Packaged Software / SaaS License", value: "8523" }
+  ],
+  unit: [
+    { label: "Project", value: "Project" }, { label: "Month (Retainer)", value: "Month" },
+    { label: "Hour", value: "Hour" }, { label: "Day", value: "Day" },
+    { label: "Sprint", value: "Sprint" }, { label: "Milestone", value: "Milestone" },
+    { label: "License", value: "License" }, { label: "User", value: "User" }
+  ],
+  tax_rate: [
+    { label: "18% GST (Standard)", value: "18" }, { label: "0% (Exempt / Export)", value: "0" },
+    { label: "5% GST", value: "5" }, { label: "12% GST", value: "12" }, { label: "28% GST", value: "28" }
+  ],
+  currency: [
+    { label: "INR (₹)", value: "INR" }, { label: "USD ($)", value: "USD" },
+    { label: "EUR (€)", value: "EUR" }, { label: "GBP (£)", value: "GBP" },
+    { label: "AED (د.إ)", value: "AED" }, { label: "SGD (S$)", value: "SGD" }
+  ],
+  account_type: [
+    { label: "Savings Account", value: "Savings Account" },
+    { label: "Current Account", value: "Current Account" },
+    { label: "EEFC / Export Account", value: "EEFC Account" }
+  ],
+  payment_mode: [
+    { label: "UPI", value: "UPI" }, { label: "NEFT", value: "NEFT" },
+    { label: "RTGS", value: "RTGS" }, { label: "IMPS", value: "IMPS" },
+    { label: "ICICI Bank Transfer", value: "ICICI Bank Transfer" },
+    { label: "SWIFT Wire", value: "SWIFT" }, { label: "Card / Payment Link", value: "Card" }
+  ],
+  terms_template: [],
+  note_template: []
+};
+
+const DOC_TYPE_META = {
+  proforma_invoice: { label: "Proforma Invoice (PI)", title: "PROFORMA INVOICE", shortLabel: "PI", showHsn: false },
+  tax_invoice: { label: "Tax Invoice", title: "TAX INVOICE", shortLabel: "Tax Invoice", showHsn: true },
+  sales_invoice: { label: "Sales Invoice", title: "SALES INVOICE", shortLabel: "Sales Invoice", showHsn: true }
+};
+
+const CURRENCY_SYMBOLS = { INR: "₹", USD: "$", EUR: "€", GBP: "£", AED: "د.إ ", SGD: "S$" };
+
+function roundMoney(n) {
+  return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function formatMoney(amount, currency = "INR") {
+  const sym = CURRENCY_SYMBOLS[currency] || `${currency} `;
+  const locale = currency === "INR" ? "en-IN" : "en-US";
+  const num = Number(amount || 0);
+  return `${sym}${num.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function amountToWords(amount, currency = "INR") {
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const twoDigits = n => n < 20 ? ones[n] : `${tens[Math.floor(n / 10)]}${n % 10 ? " " + ones[n % 10] : ""}`;
+  const threeDigits = n => {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    return [h ? `${ones[h]} Hundred` : "", rem ? twoDigits(rem) : ""].filter(Boolean).join(" ");
+  };
+  const intVal = Math.floor(Math.max(0, Number(amount || 0)));
+  const decVal = Math.round((Math.max(0, Number(amount || 0)) - intVal) * 100);
+  let words = "Zero";
+  if (intVal > 0) {
+    if (currency === "INR") {
+      const crore = Math.floor(intVal / 10000000);
+      const lakh = Math.floor((intVal % 10000000) / 100000);
+      const thousand = Math.floor((intVal % 100000) / 1000);
+      const rest = intVal % 1000;
+      words = [
+        crore ? `${twoDigits(crore)} Crore` : "",
+        lakh ? `${twoDigits(lakh)} Lakh` : "",
+        thousand ? `${twoDigits(thousand)} Thousand` : "",
+        rest ? threeDigits(rest) : ""
+      ].filter(Boolean).join(" ");
+    } else {
+      const million = Math.floor(intVal / 1000000);
+      const thousand = Math.floor((intVal % 1000000) / 1000);
+      const rest = intVal % 1000;
+      words = [
+        million ? `${threeDigits(million)} Million` : "",
+        thousand ? `${threeDigits(thousand)} Thousand` : "",
+        rest ? threeDigits(rest) : ""
+      ].filter(Boolean).join(" ");
+    }
+  }
+  const majorUnit = currency === "INR" ? "Indian Rupees" : (currency === "USD" ? "US Dollars" : (currency === "EUR" ? "Euros" : (currency === "GBP" ? "British Pounds" : currency)));
+  const minorUnit = currency === "INR" ? "Paise" : "Cents";
+  return decVal > 0 ? `${majorUnit} ${words} and ${twoDigits(decVal)} ${minorUnit} Only` : `${majorUnit} ${words} Only`;
+}
+
+async function ensureAccountsMetadata(force = false) {
+  const reqs = [];
+  if (!billingProfileCache || force) reqs.push(api("/api/admin/v1/accounts/profile").then(r => { billingProfileCache = r.profile || {}; }));
+  if (!billingCatalogCache.length || force) reqs.push(api("/api/admin/v1/accounts/catalog").then(r => { billingCatalogCache = r.items || []; }));
+  if (!billingClientsCache.length || force) reqs.push(api("/api/admin/v1/accounts/clients").then(r => { billingClientsCache = r.items || []; }));
+  if (!billingBanksCache.length || force) reqs.push(api("/api/admin/v1/accounts/banks").then(r => { billingBanksCache = r.items || []; }));
+  if (!Object.keys(billingPresetsCache).length || force) reqs.push(api("/api/admin/v1/accounts/presets").then(r => { billingPresetsCache = r.grouped || {}; }));
+  if (reqs.length) await Promise.all(reqs);
+}
+
+function getPresetList(category, currentVal = "") {
+  const dbList = billingPresetsCache[category] || [];
+  const merged = dbList.length ? [...dbList] : [...(FALLBACK_PRESETS[category] || [])];
+  const valStr = String(currentVal ?? "").trim();
+  if (valStr && !merged.some(p => String(p.value) === valStr)) {
+    merged.push({ label: category === "tax_rate" ? `${valStr}%` : valStr, value: valStr });
+  }
+  return merged;
+}
+
+function renderPresetOptionsHtml(category, selectedVal, addNewLabel = "＋ Add New…", includeBlank = false, blankLabel = "— Select —") {
+  const selStr = String(selectedVal ?? "");
+  const list = getPresetList(category, selStr);
+  let html = includeBlank ? `<option value="">${escapeHtml(blankLabel)}</option>` : "";
+  html += list.map(p => `<option value="${escapeHtml(p.value)}" ${String(p.value) === selStr ? "selected" : ""}>${escapeHtml(p.label)}</option>`).join("");
+  if (addNewLabel) {
+    html += `<option value="__add_new__">${escapeHtml(addNewLabel)}</option>`;
+  }
+  return html;
+}
+
+function populateStateSelect(selectId, selectedState = "") {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  const cur = String(selectedState || "").trim();
+  let html = '<option value="">— Select State / Location —</option>';
+  html += INDIAN_STATES.map(([name, code]) => `<option value="${escapeHtml(name)}" data-code="${code}" ${name === cur ? "selected" : ""}>${escapeHtml(name)} (${code})</option>`).join("");
+  if (cur && !INDIAN_STATES.some(([name]) => name === cur)) {
+    html += `<option value="${escapeHtml(cur)}" selected>${escapeHtml(cur)}</option>`;
+  }
+  sel.innerHTML = html;
+}
+
+function openBillingPresetDialog({ category, title, valueLabel, valuePlaceholder, labelLabel, labelPlaceholder, prevValue, onSaved }) {
+  activePresetContext = { category, prevValue: prevValue ?? "", onSaved };
+  $("#billingPresetForm").reset();
+  $("#presetModalTitle").textContent = title || "Add New Option";
+  $("#presetValueLabel").innerHTML = `${escapeHtml(valueLabel || "Value")} <span style="color:var(--red)">*</span>`;
+  $("#presetValueInput").placeholder = valuePlaceholder || "";
+  $("#presetLabelLabel").textContent = labelLabel || "Dropdown Display Label";
+  $("#presetLabelInput").placeholder = labelPlaceholder || "Optional friendly label";
+  billingPresetDialog.showModal();
+  setTimeout(() => $("#presetValueInput").focus(), 40);
+}
+
+function cancelBillingPresetDialog() {
+  if (activePresetContext?.onSaved) {
+    activePresetContext.onSaved(activePresetContext.prevValue, false);
+  }
+  activePresetContext = null;
+  billingPresetDialog.close();
+}
+
+async function submitBillingPresetDialog() {
+  if (!activePresetContext) return;
+  const value = $("#presetValueInput").value.trim();
+  const label = $("#presetLabelInput").value.trim() || value;
+  const ctx = activePresetContext;
+  try {
+    const res = await api("/api/admin/v1/accounts/presets", {
+      method: "POST",
+      body: JSON.stringify({ category: ctx.category, value, label })
+    });
+    const saved = res.item;
+    if (!billingPresetsCache[ctx.category]) billingPresetsCache[ctx.category] = [];
+    const idx = billingPresetsCache[ctx.category].findIndex(x => x.value === saved.value);
+    if (idx >= 0) billingPresetsCache[ctx.category][idx] = saved;
+    else billingPresetsCache[ctx.category].push(saved);
+
+    activePresetContext = null;
+    billingPresetDialog.close();
+    showToast(`Added "${saved.label}" to dropdown`, "success");
+    if (ctx.onSaved) ctx.onSaved(saved.value, true, saved);
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+function onCurrencySelectChange(selectId, recalcInvoice = false) {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    const prev = sel.dataset.prev || billingProfileCache?.default_currency || "INR";
+    openBillingPresetDialog({
+      category: "currency",
+      title: "Add New Currency",
+      valueLabel: "3-Letter Currency Code",
+      valuePlaceholder: "e.g. CAD, AUD, JPY",
+      labelLabel: "Display Label",
+      labelPlaceholder: "e.g. CAD ($) — Canadian Dollar",
+      prevValue: prev,
+      onSaved: (val) => {
+        sel.innerHTML = renderPresetOptionsHtml("currency", val, "＋ Add New Currency…");
+        sel.value = val;
+        sel.dataset.prev = val;
+        if (recalcInvoice) recalculateInvoiceComposer();
+      }
+    });
+    return;
+  }
+  sel.dataset.prev = sel.value;
+  if (recalcInvoice) recalculateInvoiceComposer();
+}
+
+function onTaxRateSelectChange(selectId) {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    const prev = sel.dataset.prev || "18";
+    openBillingPresetDialog({
+      category: "tax_rate",
+      title: "Add Custom GST / Tax Rate (%)",
+      valueLabel: "Tax Percentage (Number)",
+      valuePlaceholder: "e.g. 3 or 15",
+      labelLabel: "Dropdown Label",
+      labelPlaceholder: "e.g. 15% Tax",
+      prevValue: prev,
+      onSaved: (val) => {
+        sel.innerHTML = renderPresetOptionsHtml("tax_rate", val, "＋ Add Custom GST %…");
+        sel.value = val;
+        sel.dataset.prev = val;
+      }
+    });
+    return;
+  }
+  sel.dataset.prev = sel.value;
+}
+
+function onCatalogPresetSelect(category, selectId) {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    const isHsn = category === "hsn";
+    const prev = sel.dataset.prev || (isHsn ? "998314" : "Project");
+    openBillingPresetDialog({
+      category,
+      title: isHsn ? "Add New HSN / SAC Code" : "Add New Billing Unit",
+      valueLabel: isHsn ? "HSN / SAC Code" : "Unit Name",
+      valuePlaceholder: isHsn ? "e.g. 998312" : "e.g. Week or Deliverable",
+      labelLabel: "Dropdown Display Label",
+      labelPlaceholder: isHsn ? "e.g. 998312 — Business Process Services" : "e.g. Week",
+      prevValue: prev,
+      onSaved: (val) => {
+        sel.innerHTML = renderPresetOptionsHtml(category, val, isHsn ? "＋ Add New HSN / SAC…" : "＋ Add New Unit…");
+        sel.value = val;
+        sel.dataset.prev = val;
+      }
+    });
+    return;
+  }
+  sel.dataset.prev = sel.value;
+}
+
+function setAccountsDocFilter(docType) {
+  accountsDocTypeFilter = docType || "";
+  $$("#accountsDocTypeTabs .profile-tab-btn").forEach(btn => {
+    btn.classList.toggle("active", (btn.dataset.doctype || "") === accountsDocTypeFilter);
+  });
+  loadInvoicesList();
+}
+
+function debounceLoadInvoices() {
+  clearTimeout(window._invSearchTimer);
+  window._invSearchTimer = setTimeout(loadInvoicesList, 250);
+}
+
+async function loadAccountsInvoicesView() {
+  try {
+    await ensureAccountsMetadata();
+    await loadInvoicesList();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function loadInvoicesList() {
+  const status = $("#accountsStatusFilter")?.value || "";
+  const q = $("#accountsInvoiceSearch")?.value.trim() || "";
+  let query = "/api/admin/v1/accounts/invoices?";
+  if (accountsDocTypeFilter) query += `doc_type=${encodeURIComponent(accountsDocTypeFilter)}&`;
+  if (status) query += `status=${encodeURIComponent(status)}&`;
+  if (q) query += `q=${encodeURIComponent(q)}&`;
+
+  try {
+    const data = await api(query);
+    invoicesCache = data.items || [];
+    const m = data.metrics || {};
+    $("#acct-metric-pi").textContent = m.proforma_count ?? 0;
+    $("#acct-metric-tax").textContent = m.tax_invoice_count ?? 0;
+    $("#acct-metric-sales").textContent = m.sales_invoice_count ?? 0;
+    $("#acct-metric-paid").textContent = formatMoney(m.paid_total || 0, billingProfileCache?.default_currency || "INR");
+    $("#acct-metric-due").textContent = formatMoney(m.outstanding_total || 0, billingProfileCache?.default_currency || "INR");
+    if (!accountsDocTypeFilter && !status && !q && $("#badge-accounts-invoices")) {
+      $("#badge-accounts-invoices").textContent = invoicesCache.length;
+    }
+
+    const canWrite = hasCap("accounts.write");
+    const tbody = $("#accountsInvoicesTableBody");
+    if (!invoicesCache.length) {
+      const btn = canWrite ? '<button type="button" class="btn sm primary" onclick="openInvoiceModal(\'proforma_invoice\')">＋ Create Proforma Invoice (PI)</button>' : "";
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state"><h3>No invoices or Proforma Invoices yet</h3><p>Create a Proforma Invoice (PI), Tax Invoice, or Sales Invoice for any service you sell.</p>${btn}</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = invoicesCache.map(inv => {
+      const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
+      const itemSummary = (inv.items || []).slice(0, 2).map(it => escapeHtml(it.name)).join(", ") + ((inv.items || []).length > 2 ? ` +${inv.items.length - 2} more` : "");
+      const hsnLabel = inv.show_hsn
+        ? `<span style="color:var(--green);font-weight:600">HSN shown</span>`
+        : `<span style="color:var(--muted)">No HSN (Proforma)</span>`;
+      const stCls = inv.status === "paid" || inv.status === "converted" ? "published" : (inv.status === "overdue" || inv.status === "cancelled" ? "archived" : "draft");
+      const canConvert = canWrite && inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
+
+      return `
+        <tr>
+          <td>
+            <div style="font-family:var(--mono);font-weight:700">${escapeHtml(inv.doc_number)}</div>
+            <div style="margin-top:4px"><span class="doc-badge ${escapeHtml(inv.doc_type)}">${escapeHtml(meta.label)}</span></div>
+          </td>
+          <td>
+            <strong>${escapeHtml(inv.client_name)}</strong>
+            ${inv.client_company ? `<div style="font-size:12px;color:var(--muted)">${escapeHtml(inv.client_company)}</div>` : ""}
+          </td>
+          <td style="font-size:12px">
+            <div>Issued: ${escapeHtml(inv.issue_date)}</div>
+            ${inv.due_date ? `<div style="color:var(--muted)">Due: ${escapeHtml(inv.due_date)}</div>` : ""}
+          </td>
+          <td style="max-width:240px">
+            <div style="font-size:12px;font-weight:600">${itemSummary || "—"}</div>
+            <div style="font-size:11px;margin-top:2px">${hsnLabel}</div>
+          </td>
+          <td>
+            <div style="font-weight:700">${formatMoney(inv.grand_total, inv.currency)}</div>
+            ${inv.balance_due > 0 && inv.status !== "paid" ? `<div style="font-size:11px;color:var(--red)">Due: ${formatMoney(inv.balance_due, inv.currency)}</div>` : ""}
+          </td>
+          <td><span class="badge ${stCls}"><span class="badge-dot"></span>${escapeHtml(inv.status.replace("_", " "))}</span></td>
+          <td style="text-align:right">
+            <div class="row-actions" style="justify-content:flex-end;flex-wrap:wrap">
+              <button type="button" class="btn sm" onclick="openInvoicePreview('${inv.id}')">Preview / PDF</button>
+              ${canConvert ? `<button type="button" class="btn sm" style="color:var(--green);border-color:var(--green-border)" onclick="convertPiToInvoice('${inv.id}', 'tax_invoice')">→ Tax Inv</button>` : ""}
+              ${canConvert ? `<button type="button" class="btn sm" style="color:#1d4ed8;border-color:#bfdbfe" onclick="convertPiToInvoice('${inv.id}', 'sales_invoice')">→ Sales Inv</button>` : ""}
+              ${canWrite ? `<button type="button" class="btn sm" onclick="openPaymentModal('${inv.id}')">Payment</button>` : ""}
+              ${canWrite ? `<button type="button" class="btn sm" onclick="openInvoiceModal(null, '${inv.id}')">Edit</button>` : ""}
+              ${canWrite ? `<button type="button" class="btn sm danger" onclick="deleteInvoiceDoc('${inv.id}')">Delete</button>` : ""}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+function getCurrentLineHsnVisibility() {
+  return ($("#invDocType")?.value || "proforma_invoice") !== "proforma_invoice";
+}
+
+function onInvoiceDocTypeChange() {
+  const docType = $("#invDocType").value;
+  const meta = DOC_TYPE_META[docType] || DOC_TYPE_META.proforma_invoice;
+  const showHsn = meta.showHsn;
+
+  const banner = $("#invHsnRuleBanner");
+  if (banner) {
+    banner.innerHTML = showHsn
+      ? `<strong style="color:#166534">${escapeHtml(meta.label)}:</strong> HSN / SAC codes are <strong>included</strong> per service line item and printed on the invoice.`
+      : `<strong style="color:#92400e">Proforma Invoice (PI):</strong> Preliminary quote prior to billing — <strong>HSN / SAC codes are excluded</strong> from Proforma Invoices. When converted to a Tax or Sales Invoice later, service HSN codes are added automatically.`;
+  }
+
+  if (docType === "tax_invoice" && $("#invTaxMode").value === "none") {
+    $("#invTaxMode").value = "cgst_sgst";
+  } else if (docType === "proforma_invoice" && !$("#invEditId").value && $("#invTaxMode").value === "cgst_sgst") {
+    $("#invTaxMode").value = "cgst_sgst";
+  }
+
+  renderInvoiceComposerItems();
+}
+
+function populateInvoiceCatalogPicker() {
+  const sel = $("#invCatalogPicker");
+  if (!sel) return;
+  const active = billingCatalogCache.filter(c => c.active);
+  sel.innerHTML = '<option value="">＋ Pick a Service from Catalog…</option>' +
+    active.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.hsn_code)} · ${formatMoney(c.default_rate, c.currency)})</option>`).join("") +
+    '<option value="__add_new__">＋ Add New Service / HSN Item…</option>';
+}
+
+function populateInvoiceClientAndBankPickers(selectedClientId = "", selectedBankId = "") {
+  const cSel = $("#invClientPicker");
+  if (cSel) {
+    cSel.innerHTML = '<option value="">— Select Saved Client or Type Below —</option>' +
+      billingClientsCache.map(c => `<option value="${c.id}" ${c.id === selectedClientId ? "selected" : ""}>${escapeHtml(c.company ? `${c.company} (${c.name})` : c.name)}</option>`).join("") +
+      '<option value="__add_new__">＋ Add & Save New Client…</option>';
+  }
+  const bSel = $("#invBankPicker");
+  if (bSel) {
+    const defaultBank = billingBanksCache.find(b => b.is_default) || billingBanksCache[0];
+    const chosenBankId = selectedBankId || defaultBank?.id || "";
+    bSel.innerHTML = billingBanksCache.map(b => `<option value="${b.id}" ${b.id === chosenBankId ? "selected" : ""}>${escapeHtml(b.label)} · IFSC: ${escapeHtml(b.ifsc_code)}</option>`).join("") +
+      '<option value="__add_new__">＋ Add New Bank Account…</option>';
+  }
+  const nSel = $("#invNotesPreset");
+  if (nSel) nSel.innerHTML = renderPresetOptionsHtml("note_template", "", "＋ Save Note as Preset…", true, "Quick Note Presets…");
+  const tSel = $("#invTermsPreset");
+  if (tSel) tSel.innerHTML = renderPresetOptionsHtml("terms_template", "", "＋ Save Terms as Preset…", true, "Quick Terms Presets…");
+}
+
+function renderInvoiceComposerItems() {
+  const showHsn = getCurrentLineHsnVisibility();
+  const head = $("#invItemsHead");
+  head.innerHTML = `
+    <tr>
+      <th style="width:28px">#</th>
+      <th>Service &amp; Description</th>
+      ${showHsn ? '<th style="width:140px">HSN / SAC</th>' : ''}
+      <th style="width:68px">Qty</th>
+      <th style="width:105px">Unit</th>
+      <th style="width:102px">Rate</th>
+      <th style="width:62px">Disc %</th>
+      <th style="width:94px">GST %</th>
+      <th style="width:104px;text-align:right">Total</th>
+      <th style="width:34px"></th>
+    </tr>
+  `;
+
+  const body = $("#invItemsBody");
+  const catalogQuickSelect = (idx, curName) => {
+    const active = billingCatalogCache.filter(c => c.active);
+    const matched = active.find(c => c.name === curName);
+    return `
+      <select class="form-select" style="margin-bottom:4px;font-size:12px;font-weight:600" onchange="onLineItemCatalogSelect(${idx}, this)">
+        <option value="">— Pick Service or Type Below —</option>
+        ${active.map(c => `<option value="${c.id}" ${matched && matched.id === c.id ? "selected" : ""}>${escapeHtml(c.name)} (${formatMoney(c.default_rate, c.currency)})</option>`).join("")}
+        <option value="__add_new__">＋ Add New Service to Catalog…</option>
+      </select>
+    `;
+  };
+
+  body.innerHTML = invoiceComposerItems.map((it, idx) => `
+    <tr>
+      <td style="padding-top:10px;color:var(--muted);font-weight:600">${idx + 1}</td>
+      <td>
+        ${catalogQuickSelect(idx, it.name)}
+        <input class="form-input" value="${escapeHtml(it.name || "")}" placeholder="Service name *" oninput="updateInvoiceItemField(${idx}, 'name', this.value)" style="margin-bottom:4px;font-weight:600">
+        <input class="form-input" value="${escapeHtml(it.description || "")}" placeholder="Scope / deliverables note (optional)" oninput="updateInvoiceItemField(${idx}, 'description', this.value)" style="font-size:11px;color:var(--muted)">
+      </td>
+      ${showHsn ? `<td><select class="form-select" style="font-family:var(--mono)" onchange="onLineItemPresetChange(${idx}, 'hsn', 'hsn_code', this)">${renderPresetOptionsHtml("hsn", it.hsn_code || "998314", "＋ Add New HSN…")}</select></td>` : ""}
+      <td><input class="form-input" type="number" step="0.01" min="0" value="${Number(it.qty ?? 1)}" oninput="updateInvoiceItemField(${idx}, 'qty', this.value)"></td>
+      <td><select class="form-select" onchange="onLineItemPresetChange(${idx}, 'unit', 'unit', this)">${renderPresetOptionsHtml("unit", it.unit || "Project", "＋ Add Unit…")}</select></td>
+      <td><input class="form-input" type="number" step="0.01" min="0" value="${Number(it.rate ?? 0)}" oninput="updateInvoiceItemField(${idx}, 'rate', this.value)"></td>
+      <td><input class="form-input" type="number" step="0.01" min="0" max="100" value="${Number(it.discount_pct ?? 0)}" oninput="updateInvoiceItemField(${idx}, 'discount_pct', this.value)"></td>
+      <td><select class="form-select" onchange="onLineItemPresetChange(${idx}, 'tax_rate', 'tax_rate', this)">${renderPresetOptionsHtml("tax_rate", String(it.tax_rate ?? 18), "＋ Custom %…")}</select></td>
+      <td style="padding-top:10px;text-align:right;font-weight:700" id="invLineTotal_${idx}">0.00</td>
+      <td style="padding-top:6px"><button type="button" class="btn sm danger" style="padding:4px 8px" onclick="removeInvoiceLineRow(${idx})" ${invoiceComposerItems.length <= 1 ? "disabled" : ""}>✕</button></td>
+    </tr>
+  `).join("");
+  recalculateInvoiceComposer();
+}
+
+function onLineItemCatalogSelect(idx, selectEl) {
+  const val = selectEl.value;
+  if (val === "__add_new__") {
+    selectEl.value = "";
+    openCatalogModal(null, true, idx);
+    return;
+  }
+  const cat = billingCatalogCache.find(c => c.id === val);
+  if (cat && invoiceComposerItems[idx]) {
+    invoiceComposerItems[idx] = {
+      ...invoiceComposerItems[idx],
+      catalog_id: cat.id,
+      name: cat.name,
+      description: cat.description || "",
+      hsn_code: cat.hsn_code || "998314",
+      unit: cat.unit || "Project",
+      rate: Number(cat.default_rate || 0),
+      tax_rate: Number(cat.tax_rate ?? 18)
+    };
+    renderInvoiceComposerItems();
+  }
+}
+
+function onLineItemPresetChange(idx, category, field, selectEl) {
+  const val = selectEl.value;
+  if (val === "__add_new__") {
+    const prev = invoiceComposerItems[idx]?.[field] ?? "";
+    const titles = { hsn: "Add New HSN / SAC Code", unit: "Add New Billing Unit", tax_rate: "Add Custom GST % Rate" };
+    openBillingPresetDialog({
+      category,
+      title: titles[category] || "Add New Option",
+      valueLabel: category === "hsn" ? "HSN / SAC Code" : (category === "tax_rate" ? "GST Percentage" : "Unit Name"),
+      valuePlaceholder: category === "hsn" ? "e.g. 998312" : (category === "tax_rate" ? "e.g. 15" : "e.g. Sprint"),
+      labelLabel: "Dropdown Label",
+      prevValue: prev,
+      onSaved: (newVal) => {
+        if (invoiceComposerItems[idx]) {
+          invoiceComposerItems[idx][field] = category === "tax_rate" ? (Number(newVal) || 0) : newVal;
+        }
+        renderInvoiceComposerItems();
+      }
+    });
+    return;
+  }
+  updateInvoiceItemField(idx, field, val);
+}
+
+function updateInvoiceItemField(idx, field, val) {
+  if (!invoiceComposerItems[idx]) return;
+  invoiceComposerItems[idx][field] = ["qty", "rate", "discount_pct", "tax_rate"].includes(field)
+    ? (Number(val) || 0)
+    : val;
+  recalculateInvoiceComposer();
+}
+
+function addSelectedCatalogService() {
+  const sel = $("#invCatalogPicker");
+  const catId = sel.value;
+  if (!catId) return;
+  if (catId === "__add_new__") {
+    sel.value = "";
+    openCatalogModal(null, true);
+    return;
+  }
+  const item = billingCatalogCache.find(c => c.id === catId);
+  if (item) {
+    invoiceComposerItems.push({
+      catalog_id: item.id,
+      name: item.name,
+      description: item.description || "",
+      hsn_code: item.hsn_code || "998314",
+      qty: 1,
+      unit: item.unit || "Project",
+      rate: Number(item.default_rate || 0),
+      discount_pct: 0,
+      tax_rate: Number(item.tax_rate ?? 18)
+    });
+    renderInvoiceComposerItems();
+  }
+  sel.value = "";
+}
+
+function addInvoiceLineRow() {
+  invoiceComposerItems.push({
+    catalog_id: "",
+    name: "",
+    description: "",
+    hsn_code: "998314",
+    qty: 1,
+    unit: "Project",
+    rate: 0,
+    discount_pct: 0,
+    tax_rate: Number(billingProfileCache?.default_tax_rate ?? 18)
+  });
+  renderInvoiceComposerItems();
+}
+
+function removeInvoiceLineRow(idx) {
+  if (invoiceComposerItems.length <= 1) return;
+  invoiceComposerItems.splice(idx, 1);
+  renderInvoiceComposerItems();
+}
+
+function recalculateInvoiceComposer() {
+  const currency = $("#invCurrency")?.value || "INR";
+  const taxMode = $("#invTaxMode")?.value || "cgst_sgst";
+  let subtotal = 0, discount = 0, taxable = 0, cgst = 0, sgst = 0, igst = 0;
+
+  invoiceComposerItems.forEach((it, idx) => {
+    const gross = roundMoney((Number(it.qty) || 0) * (Number(it.rate) || 0));
+    const disc = roundMoney(gross * (Math.min(100, Math.max(0, Number(it.discount_pct) || 0)) / 100));
+    const lineTaxable = roundMoney(gross - disc);
+    const rate = taxMode === "none" ? 0 : Math.min(100, Math.max(0, Number(it.tax_rate) || 0));
+    const lCgst = taxMode === "cgst_sgst" ? roundMoney(lineTaxable * (rate / 200)) : 0;
+    const lSgst = taxMode === "cgst_sgst" ? roundMoney(lineTaxable * (rate / 200)) : 0;
+    const lIgst = taxMode === "igst" ? roundMoney(lineTaxable * (rate / 100)) : 0;
+    const lineTotal = roundMoney(lineTaxable + lCgst + lSgst + lIgst);
+
+    subtotal = roundMoney(subtotal + gross);
+    discount = roundMoney(discount + disc);
+    taxable = roundMoney(taxable + lineTaxable);
+    cgst = roundMoney(cgst + lCgst);
+    sgst = roundMoney(sgst + lSgst);
+    igst = roundMoney(igst + lIgst);
+
+    const cell = $(`#invLineTotal_${idx}`);
+    if (cell) cell.textContent = formatMoney(lineTotal, currency);
+  });
+
+  const grand = roundMoney(taxable + cgst + sgst + igst);
+  const box = $("#invLiveTotalsBox");
+  if (box) {
+    box.innerHTML = `
+      <div class="invoice-totals-row"><span>Subtotal</span><span>${formatMoney(subtotal, currency)}</span></div>
+      ${discount > 0 ? `<div class="invoice-totals-row"><span>Discount</span><span>- ${formatMoney(discount, currency)}</span></div>` : ""}
+      <div class="invoice-totals-row"><span>Taxable Value</span><span>${formatMoney(taxable, currency)}</span></div>
+      ${taxMode === "cgst_sgst" ? `<div class="invoice-totals-row"><span>CGST</span><span>${formatMoney(cgst, currency)}</span></div><div class="invoice-totals-row"><span>SGST</span><span>${formatMoney(sgst, currency)}</span></div>` : ""}
+      ${taxMode === "igst" ? `<div class="invoice-totals-row"><span>IGST</span><span>${formatMoney(igst, currency)}</span></div>` : ""}
+      <div class="invoice-totals-row grand"><span>Grand Total</span><span>${formatMoney(grand, currency)}</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:8px">${escapeHtml(amountToWords(grand, currency))}</div>
+    `;
+  }
+}
+
+function applyDueTermPreset() {
+  const daysStr = $("#invDueTermPreset")?.value;
+  const issueStr = $("#invIssueDate")?.value;
+  if (!daysStr || daysStr === "custom" || !issueStr) return;
+  const days = parseInt(daysStr, 10);
+  if (Number.isNaN(days)) return;
+  const base = new Date(`${issueStr}T00:00:00Z`);
+  if (Number.isNaN(base.getTime())) return;
+  base.setUTCDate(base.getUTCDate() + days);
+  $("#invDueDate").value = base.toISOString().slice(0, 10);
+}
+
+function onInvoiceClientPickerChange() {
+  const sel = $("#invClientPicker");
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    sel.value = "";
+    openBillingClientModal(null, true);
+    return;
+  }
+  const cli = billingClientsCache.find(c => c.id === sel.value);
+  if (!cli) return;
+  $("#invClientName").value = cli.name || "";
+  $("#invClientCompany").value = cli.company || "";
+  $("#invClientEmail").value = cli.email || "";
+  $("#invClientPhone").value = cli.phone || "";
+  $("#invClientGstin").value = cli.gstin || "";
+  populateStateSelect("invClientState", cli.state_name || "");
+  $("#invPlaceOfSupply").value = cli.place_of_supply || (cli.state_name ? `${cli.state_name} (${cli.state_code || ""})` : "");
+  $("#invBillingAddress").value = cli.billing_address || "";
+  if (cli.default_currency) {
+    $("#invCurrency").value = cli.default_currency;
+  }
+  onInvoiceClientStateChange(true);
+}
+
+function onInvoiceClientStateChange(keepPos = false) {
+  const sel = $("#invClientState");
+  if (!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  const stateName = sel.value;
+  const stateCode = opt?.dataset?.code || "";
+  if (!keepPos && stateName) {
+    $("#invPlaceOfSupply").value = stateCode ? `${stateName} (${stateCode})` : stateName;
+  }
+  const sellerState = billingProfileCache?.state_name || "Uttar Pradesh";
+  if (stateName === "Outside India (Export)") {
+    $("#invTaxMode").value = "none";
+  } else if (stateName && stateName === sellerState) {
+    $("#invTaxMode").value = "cgst_sgst";
+  } else if (stateName) {
+    $("#invTaxMode").value = "igst";
+  }
+  recalculateInvoiceComposer();
+}
+
+function onBankIncludeToggle() {
+  const el = $("#invBankPicker");
+  if (el) el.disabled = !$("#invIncludeBank").checked;
+}
+
+function onInvoiceBankPickerChange() {
+  const sel = $("#invBankPicker");
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    sel.value = sel.dataset.prev || (billingBanksCache[0]?.id || "");
+    openBillingBankModal(true);
+    return;
+  }
+  sel.dataset.prev = sel.value;
+}
+
+function onTemplateSelectChange(category, selectId, textareaId) {
+  const sel = $(`#${selectId}`);
+  const ta = $(`#${textareaId}`);
+  if (!sel || !ta) return;
+  if (sel.value === "__add_new__") {
+    sel.value = "";
+    const curText = ta.value.trim();
+    openBillingPresetDialog({
+      category,
+      title: category === "terms_template" ? "Save Terms Template Preset" : "Save Client Note Preset",
+      valueLabel: "Full Template Text",
+      valuePlaceholder: "Enter reusable text…",
+      labelLabel: "Preset Short Title",
+      labelPlaceholder: "e.g. Milestone 50-50 Terms",
+      prevValue: "",
+      onSaved: (val) => {
+        ta.value = val;
+        sel.innerHTML = renderPresetOptionsHtml(category, val, category === "terms_template" ? "＋ Save Terms as Preset…" : "＋ Save Note as Preset…", true, category === "terms_template" ? "Quick Terms Presets…" : "Quick Note Presets…");
+        sel.value = val;
+      }
+    });
+    if (curText) $("#presetValueInput").value = curText;
+    return;
+  }
+  if (sel.value) {
+    ta.value = sel.value;
+  }
+}
+
+async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = null) {
+  await ensureAccountsMetadata();
+  $("#invoiceForm").reset();
+  $("#invEditId").value = editId || "";
+  populateInvoiceCatalogPicker();
+
+  const p = billingProfileCache || {};
+  $("#invCurrency").innerHTML = renderPresetOptionsHtml("currency", p.default_currency || "INR", "＋ Add New Currency…");
+  populateStateSelect("invClientState", p.state_name || "Uttar Pradesh");
+
+  if (editId) {
+    const inv = invoicesCache.find(i => i.id === editId);
+    if (inv) {
+      $("#invModalTitle").textContent = `Edit ${inv.doc_number}`;
+      $("#invDocType").value = inv.doc_type;
+      $("#invDocNumber").value = inv.doc_number;
+      $("#invStatus").value = inv.status;
+      $("#invDueTermPreset").value = "custom";
+      $("#invIssueDate").value = inv.issue_date;
+      $("#invDueDate").value = inv.due_date || "";
+      $("#invClientName").value = inv.client_name || "";
+      $("#invClientCompany").value = inv.client_company || "";
+      $("#invClientEmail").value = inv.client_email || "";
+      $("#invClientPhone").value = inv.client_phone || "";
+      $("#invClientGstin").value = inv.client_gstin || "";
+      populateStateSelect("invClientState", inv.client_state || "");
+      $("#invPlaceOfSupply").value = inv.place_of_supply || "";
+      $("#invCurrency").innerHTML = renderPresetOptionsHtml("currency", inv.currency || "INR", "＋ Add New Currency…");
+      $("#invCurrency").value = inv.currency || "INR";
+      $("#invTaxMode").value = inv.tax_mode || "cgst_sgst";
+      $("#invBillingAddress").value = inv.billing_address || "";
+      $("#invIncludeBank").checked = inv.include_bank_details !== false;
+      $("#invNotes").value = inv.notes || "";
+      $("#invTerms").value = inv.terms || "";
+      populateInvoiceClientAndBankPickers("", inv.bank_snapshot?.bank_account_id || "");
+      invoiceComposerItems = (inv.items || []).map(it => ({ ...it }));
+    }
+  } else {
+    const dt = defaultDocType || "proforma_invoice";
+    $("#invModalTitle").textContent = `New ${(DOC_TYPE_META[dt] || DOC_TYPE_META.proforma_invoice).label}`;
+    $("#invDocType").value = dt;
+    $("#invStatus").value = "issued";
+    const today = new Date().toISOString().slice(0, 10);
+    $("#invIssueDate").value = today;
+    $("#invDueTermPreset").value = "15";
+    applyDueTermPreset();
+    $("#invCurrency").value = p.default_currency || "INR";
+    $("#invTaxMode").value = dt === "sales_invoice" ? "none" : "cgst_sgst";
+    $("#invPlaceOfSupply").value = p.state_name ? `${p.state_name} (${p.state_code || "09"})` : "";
+    $("#invIncludeBank").checked = true;
+    $("#invSaveClient").checked = true;
+    $("#invTerms").value = p.default_terms || "";
+    populateInvoiceClientAndBankPickers();
+    const firstCatalog = billingCatalogCache.find(c => c.active);
+    invoiceComposerItems = firstCatalog
+      ? [{
+          catalog_id: firstCatalog.id,
+          name: firstCatalog.name,
+          description: firstCatalog.description || "",
+          hsn_code: firstCatalog.hsn_code || "998314",
+          qty: 1,
+          unit: firstCatalog.unit || "Project",
+          rate: Number(firstCatalog.default_rate || 0),
+          discount_pct: 0,
+          tax_rate: Number(firstCatalog.tax_rate ?? 18)
+        }]
+      : [{ catalog_id: "", name: "", description: "", hsn_code: "998314", qty: 1, unit: "Project", rate: 0, discount_pct: 0, tax_rate: Number(p.default_tax_rate ?? 18) }];
+  }
+
+  onBankIncludeToggle();
+  onInvoiceDocTypeChange();
+  invoiceModalDialog.showModal();
+}
+
+async function saveInvoiceDocument(openPreviewAfter = false) {
+  const editId = $("#invEditId").value;
+  const docType = $("#invDocType").value;
+  const stateSel = $("#invClientState");
+  const stateCode = stateSel?.options?.[stateSel.selectedIndex]?.dataset?.code || "";
+  const bankPickerVal = $("#invBankPicker")?.value;
+  const payload = {
+    doc_type: docType,
+    doc_number: $("#invDocNumber").value.trim() || undefined,
+    status: $("#invStatus").value,
+    issue_date: $("#invIssueDate").value,
+    due_date: $("#invDueDate").value,
+    client_name: $("#invClientName").value.trim(),
+    client_company: $("#invClientCompany").value.trim(),
+    client_email: $("#invClientEmail").value.trim(),
+    client_phone: $("#invClientPhone").value.trim(),
+    client_gstin: $("#invClientGstin").value.trim().toUpperCase(),
+    client_state: stateSel.value.trim(),
+    client_state_code: stateCode,
+    place_of_supply: $("#invPlaceOfSupply").value.trim(),
+    billing_address: $("#invBillingAddress").value.trim(),
+    currency: $("#invCurrency").value,
+    tax_mode: $("#invTaxMode").value,
+    include_bank_details: $("#invIncludeBank").checked,
+    bank_account_id: bankPickerVal && bankPickerVal !== "__add_new__" ? bankPickerVal : undefined,
+    save_client: $("#invSaveClient")?.checked || false,
+    notes: $("#invNotes").value.trim(),
+    terms: $("#invTerms").value.trim(),
+    refresh_bank_from_profile: !bankPickerVal,
+    items: invoiceComposerItems.map(it => {
+      const base = {
+        catalog_id: it.catalog_id || "",
+        name: (it.name || "").trim(),
+        description: (it.description || "").trim(),
+        qty: Number(it.qty) || 0,
+        unit: it.unit || "Project",
+        rate: Number(it.rate) || 0,
+        discount_pct: Number(it.discount_pct) || 0,
+        tax_rate: Number(it.tax_rate) || 0
+      };
+      if (docType !== "proforma_invoice") {
+        base.hsn_code = (it.hsn_code || "998314").trim();
+      }
+      return base;
+    })
+  };
+
+  try {
+    const res = editId
+      ? await api(`/api/admin/v1/accounts/invoices/${editId}`, { method: "PATCH", body: JSON.stringify(payload) })
+      : await api("/api/admin/v1/accounts/invoices", { method: "POST", body: JSON.stringify(payload) });
+    if (payload.save_client) {
+      await ensureAccountsMetadata(true);
+    }
+    invoiceModalDialog.close();
+    showToast(`${res.item.doc_number} saved`, "success");
+    await loadInvoicesList();
+    if (openPreviewAfter && res.item) {
+      openInvoicePreview(res.item.id, res.item);
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function convertPiToInvoice(piId, targetType) {
+  const label = targetType === "sales_invoice" ? "Sales Invoice (with HSN codes)" : "Tax Invoice (with HSN codes & GST)";
+  if (!confirm(`Convert this Proforma Invoice into a ${label}?`)) return;
+  try {
+    const res = await api(`/api/admin/v1/accounts/invoices/${piId}/convert`, {
+      method: "POST",
+      body: JSON.stringify({ target_type: targetType })
+    });
+    showToast(`Converted to ${res.item.doc_number}`, "success");
+    await loadInvoicesList();
+    openInvoicePreview(res.item.id, res.item);
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function openPaymentModal(invId) {
+  await ensureAccountsMetadata();
+  const inv = invoicesCache.find(i => i.id === invId);
+  if (!inv) return;
+  $("#payInvId").value = inv.id;
+  $("#payModalTitle").textContent = `Payment · ${inv.doc_number}`;
+  $("#payModalSubtitle").textContent = `${inv.client_name} — Grand Total ${formatMoney(inv.grand_total, inv.currency)}`;
+  $("#payAmount").value = inv.status === "paid" ? inv.amount_paid : inv.grand_total;
+  $("#payStatus").value = "paid";
+  $("#payModeSelect").innerHTML = renderPresetOptionsHtml("payment_mode", "UPI", "＋ Add Payment Mode…", true, "— Select Payment Mode —");
+  $("#payRef").value = inv.payment_reference || "";
+  invoicePaymentDialog.showModal();
+}
+
+function onPaymentModeSelectChange() {
+  const sel = $("#payModeSelect");
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    openBillingPresetDialog({
+      category: "payment_mode",
+      title: "Add New Payment Mode",
+      valueLabel: "Mode Name",
+      valuePlaceholder: "e.g. Wise Transfer or Stripe",
+      labelLabel: "Dropdown Label",
+      prevValue: "",
+      onSaved: (val) => {
+        sel.innerHTML = renderPresetOptionsHtml("payment_mode", val, "＋ Add Payment Mode…", true, "— Select Payment Mode —");
+        sel.value = val;
+        if (val && !$("#payRef").value.trim()) $("#payRef").value = `${val}: `;
+      }
+    });
+    return;
+  }
+  const curRef = $("#payRef").value.trim();
+  if (sel.value && (!curRef || /^[A-Za-z /]+:\s*$/.test(curRef))) {
+    $("#payRef").value = `${sel.value}: `;
+  }
+}
+
+async function saveInvoicePayment() {
+  const invId = $("#payInvId").value;
+  try {
+    await api(`/api/admin/v1/accounts/invoices/${invId}/payment`, {
+      method: "POST",
+      body: JSON.stringify({
+        amount_paid: Number($("#payAmount").value) || 0,
+        status: $("#payStatus").value,
+        payment_reference: $("#payRef").value.trim()
+      })
+    });
+    invoicePaymentDialog.close();
+    showToast("Payment updated", "success");
+    loadInvoicesList();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function deleteInvoiceDoc(id) {
+  if (!confirm("Permanently delete this invoice / Proforma Invoice?")) return;
+  try {
+    await api(`/api/admin/v1/accounts/invoices/${id}`, { method: "DELETE" });
+    showToast("Document deleted", "info");
+    loadInvoicesList();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+function renderInvoiceDocumentHtml(inv) {
+  const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
+  const showHsn = inv.doc_type !== "proforma_invoice" && inv.show_hsn !== false;
+  const s = inv.seller_snapshot || {};
+  const b = inv.bank_snapshot || {};
+  const ccy = inv.currency || "INR";
+
+  const rowsHtml = (inv.items || []).map((it, idx) => `
+    <tr>
+      <td style="padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:center">${idx + 1}</td>
+      <td style="padding:8px 6px;border-bottom:1px solid #e5e7eb">
+        <div style="font-weight:700;color:#111827">${escapeHtml(it.name)}</div>
+        ${it.description ? `<div style="font-size:11px;color:#4b5563;margin-top:2px">${escapeHtml(it.description)}</div>` : ""}
+      </td>
+      ${showHsn ? `<td style="padding:8px 6px;border-bottom:1px solid #e5e7eb;font-family:monospace;text-align:center">${escapeHtml(it.hsn_code || "998314")}</td>` : ""}
+      <td style="padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:right">${Number(it.qty)} ${escapeHtml(it.unit || "")}</td>
+      <td style="padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:right">${formatMoney(it.rate, ccy)}</td>
+      ${inv.tax_mode !== "none" ? `<td style="padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:right">${Number(it.tax_rate || 0)}%</td>` : ""}
+      <td style="padding:8px 6px;border-bottom:1px solid #e5e7eb;text-align:right;font-weight:700">${formatMoney(it.total, ccy)}</td>
+    </tr>
+  `).join("");
+
+  const bankRows = [
+    ["Account Holder Name", b.account_holder_name],
+    ["Bank Name", b.bank_name],
+    ["Account Number", b.account_number],
+    ["Account Type", b.account_type],
+    ["IFSC Code", b.ifsc_code],
+    ["Branch Name", b.branch_name],
+    b.swift_code ? ["SWIFT Code", b.swift_code] : null,
+    b.upi_id ? ["UPI ID", b.upi_id] : null
+  ].filter(Boolean);
+
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;border-bottom:2px solid #dc2626;padding-bottom:16px;margin-bottom:18px">
+      <div style="max-width:58%;display:flex;gap:12px;align-items:flex-start">
+        <img src="${escapeHtml(`${window.location.origin}/icons/logo.png`)}" alt="TRAI•INC" width="44" height="44" style="border-radius:10px;flex-shrink:0">
+        <div>
+          <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:#111827">${escapeHtml(s.business_name || "Trai Inc")}</div>
+        ${s.legal_name && s.legal_name !== s.business_name ? `<div style="font-size:12px;font-weight:600;color:#374151">${escapeHtml(s.legal_name)}</div>` : ""}
+        ${s.address ? `<div style="font-size:11px;color:#4b5563;margin-top:4px">${escapeHtml(s.address)}</div>` : ""}
+        <div style="font-size:11px;color:#4b5563;margin-top:4px">
+          ${s.email ? `Email: ${escapeHtml(s.email)}` : ""}${s.phone ? ` · Phone: ${escapeHtml(s.phone)}` : ""}${s.website ? ` · ${escapeHtml(s.website)}` : ""}
+        </div>
+        <div style="font-size:11px;font-weight:600;color:#111827;margin-top:4px">${[s.gstin ? `GSTIN: ${escapeHtml(s.gstin)}` : "", s.pan ? `PAN: ${escapeHtml(s.pan)}` : ""].filter(Boolean).join(" · ")}</div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div style="display:inline-block;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;padding:4px 12px;border-radius:6px;font-size:13px;font-weight:800;letter-spacing:0.04em">${escapeHtml(meta.title)}</div>
+        <div style="font-size:15px;font-weight:800;font-family:monospace;margin-top:8px">${escapeHtml(inv.doc_number)}</div>
+        <div style="font-size:11px;color:#4b5563;margin-top:4px">Issue Date: <strong>${escapeHtml(inv.issue_date)}</strong></div>
+        ${inv.due_date ? `<div style="font-size:11px;color:#4b5563">Due Date: <strong>${escapeHtml(inv.due_date)}</strong></div>` : ""}
+        ${inv.place_of_supply ? `<div style="font-size:11px;color:#4b5563">Place of Supply: ${escapeHtml(inv.place_of_supply)}</div>` : ""}
+      </div>
+    </div>
+
+    <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;margin-bottom:18px">
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;font-weight:700">Billed To</div>
+      <div style="font-size:14px;font-weight:700;color:#111827;margin-top:2px">${escapeHtml(inv.client_name)}${inv.client_company ? ` — ${escapeHtml(inv.client_company)}` : ""}</div>
+      ${inv.billing_address ? `<div style="font-size:11px;color:#4b5563;margin-top:2px">${escapeHtml(inv.billing_address)}</div>` : ""}
+      <div style="font-size:11px;color:#4b5563;margin-top:4px">
+        ${[
+          inv.client_email ? `Email: ${escapeHtml(inv.client_email)}` : "",
+          inv.client_phone ? `Phone: ${escapeHtml(inv.client_phone)}` : "",
+          inv.client_gstin ? `GSTIN: ${escapeHtml(inv.client_gstin)}` : "",
+          inv.client_state ? `State: ${escapeHtml(inv.client_state)}` : ""
+        ].filter(Boolean).join(" · ")}
+      </div>
+    </div>
+
+    <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+      <thead>
+        <tr style="background:#f3f4f6">
+          <th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:center">#</th>
+          <th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:left">Service &amp; Description</th>
+          ${showHsn ? '<th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:center">HSN / SAC</th>' : ''}
+          <th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:right">Qty</th>
+          <th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:right">Rate</th>
+          ${inv.tax_mode !== "none" ? '<th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:right">Tax %</th>' : ''}
+          <th style="padding:8px 6px;border-bottom:1px solid #d1d5db;font-size:11px;text-align:right">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+
+    <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:18px;align-items:start">
+      <div>
+        ${inv.include_bank_details !== false ? `
+          <div style="border:1px solid #d1d5db;border-radius:8px;padding:12px 14px;background:#fcfcfd">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#111827;margin-bottom:8px">Bank &amp; Payment Details</div>
+            <table style="width:100%;border-collapse:collapse;font-size:11px">
+              ${bankRows.map(([k, v]) => `<tr><td style="padding:2px 0;color:#4b5563;width:44%">${escapeHtml(k)}</td><td style="padding:2px 0;font-weight:700;color:#111827">${escapeHtml(v || "")}</td></tr>`).join("")}
+            </table>
+          </div>
+        ` : ""}
+        ${inv.notes ? `<div style="margin-top:10px;font-size:11px;color:#374151"><strong>Notes:</strong> ${escapeHtml(inv.notes)}</div>` : ""}
+      </div>
+
+      <div style="border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px;background:#f9fafb">
+        <div style="display:flex;justify-content:space-between;padding:3px 0"><span>Subtotal</span><span>${formatMoney(inv.subtotal, ccy)}</span></div>
+        ${inv.discount_amount > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Discount</span><span>- ${formatMoney(inv.discount_amount, ccy)}</span></div>` : ""}
+        <div style="display:flex;justify-content:space-between;padding:3px 0"><span>Taxable Value</span><span>${formatMoney(inv.taxable_amount, ccy)}</span></div>
+        ${inv.cgst_total > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>CGST</span><span>${formatMoney(inv.cgst_total, ccy)}</span></div>` : ""}
+        ${inv.sgst_total > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>SGST</span><span>${formatMoney(inv.sgst_total, ccy)}</span></div>` : ""}
+        ${inv.igst_total > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>IGST</span><span>${formatMoney(inv.igst_total, ccy)}</span></div>` : ""}
+        <div style="display:flex;justify-content:space-between;border-top:2px solid #d1d5db;margin-top:6px;padding-top:8px;font-size:15px;font-weight:800"><span>Grand Total</span><span>${formatMoney(inv.grand_total, ccy)}</span></div>
+        ${inv.amount_paid > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;color:#166534;font-weight:600"><span>Amount Paid</span><span>${formatMoney(inv.amount_paid, ccy)}</span></div>` : ""}
+        ${inv.balance_due > 0 && inv.amount_paid > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;color:#b91c1c;font-weight:700"><span>Balance Due</span><span>${formatMoney(inv.balance_due, ccy)}</span></div>` : ""}
+        <div style="font-size:10px;color:#4b5563;margin-top:8px;border-top:1px dashed #d1d5db;padding-top:6px">
+          <strong>Amount in Words:</strong><br>${escapeHtml(amountToWords(inv.grand_total, ccy))}
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-top:22px;padding-top:12px;border-top:1px solid #e5e7eb">
+      <div style="font-size:10px;color:#4b5563;max-width:65%;white-space:pre-line">${inv.terms ? `<strong>Terms &amp; Conditions:</strong>\n${escapeHtml(inv.terms)}` : ""}</div>
+      <div style="text-align:right;min-width:160px">
+        <div style="font-size:11px;font-weight:700;color:#111827">For ${escapeHtml(s.business_name || "Trai Inc")}</div>
+        <div style="margin-top:28px;border-top:1px solid #9ca3af;padding-top:4px;font-size:10px;color:#4b5563">Authorised Signatory</div>
+      </div>
+    </div>
+  `;
+}
+
+async function openInvoicePreview(invId, prefetchedInv = null) {
+  let inv = prefetchedInv || invoicesCache.find(i => i.id === invId);
+  if (!inv) {
+    const res = await api(`/api/admin/v1/accounts/invoices/${invId}`);
+    inv = res.item;
+  }
+  currentPreviewInvoice = inv;
+  const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
+  $("#invPrintTitle").textContent = `${meta.title} · ${inv.doc_number}`;
+  $("#invPrintSubtitle").textContent = inv.show_hsn ? "Includes HSN / SAC codes & Bank Details" : "Proforma Invoice (HSN codes excluded)";
+  $("#invoicePrintSheet").innerHTML = renderInvoiceDocumentHtml(inv);
+
+  const canConvert = hasCap("accounts.write") && inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
+  const taxBtn = $("#invPrintConvertTaxBtn");
+  const salesBtn = $("#invPrintConvertSalesBtn");
+  taxBtn.classList.toggle("hidden", !canConvert);
+  salesBtn.classList.toggle("hidden", !canConvert);
+  taxBtn.onclick = () => { invoicePrintDialog.close(); convertPiToInvoice(inv.id, "tax_invoice"); };
+  salesBtn.onclick = () => { invoicePrintDialog.close(); convertPiToInvoice(inv.id, "sales_invoice"); };
+
+  invoicePrintDialog.showModal();
+}
+
+function printCurrentInvoicePdf() {
+  if (!currentPreviewInvoice) return;
+  const htmlBody = renderInvoiceDocumentHtml(currentPreviewInvoice);
+  const win = window.open("", "_blank", "width=920,height=1050");
+  if (!win) {
+    showToast("Please allow pop-ups to print or save as PDF", "error");
+    return;
+  }
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(currentPreviewInvoice.doc_number)}</title>
+    <style>
+      @page { size: A4; margin: 12mm; }
+      body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    </style></head><body>${htmlBody}</body></html>`);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); }, 250);
+}
+
+async function loadAccountsCatalogView() {
+  try {
+    await ensureAccountsMetadata(true);
+    const canWrite = hasCap("accounts.write");
+    const tbody = $("#accountsCatalogTableBody");
+    if (!billingCatalogCache.length) {
+      const btns = canWrite ? '<button type="button" class="btn sm primary" onclick="syncWebsiteServicesToCatalog()">↻ Import Services from Website CMS</button>' : "";
+      tbody.innerHTML = `<tr><td colspan="7" class="empty-state"><h3>No services in billing catalog yet</h3><p>Click "Sync Website Services" or add services manually with HSN/SAC codes.</p>${btns}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = billingCatalogCache.map(c => `
+      <tr>
+        <td><strong>${escapeHtml(c.name)}</strong>${c.description ? `<div style="font-size:11px;color:var(--muted)">${escapeHtml(c.description.slice(0, 90))}</div>` : ""}</td>
+        <td><span class="slug-tag" style="font-family:var(--mono)">${escapeHtml(c.hsn_code)}</span></td>
+        <td style="font-weight:700">${formatMoney(c.default_rate, c.currency)}</td>
+        <td>${escapeHtml(c.unit)}</td>
+        <td>${Number(c.tax_rate)}%</td>
+        <td>${c.active ? '<span class="badge published"><span class="badge-dot"></span>Active</span>' : '<span class="badge archived">Inactive</span>'}</td>
+        <td style="text-align:right">
+          ${canWrite ? `<div class="row-actions" style="justify-content:flex-end"><button type="button" class="btn sm" onclick="openCatalogModal('${c.id}')">Edit</button><button type="button" class="btn sm danger" onclick="deleteCatalogItem('${c.id}')">Delete</button></div>` : '<span class="text-muted" style="font-size:12px">Read-only</span>'}
+        </td>
+      </tr>
+    `).join("");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function syncWebsiteServicesToCatalog() {
+  try {
+    const res = await api("/api/admin/v1/accounts/catalog/sync-cms", { method: "POST", body: JSON.stringify({}) });
+    billingCatalogCache = res.items || [];
+    showToast(`Synced services (${res.imported || 0} newly imported)`, "success");
+    loadAccountsCatalogView();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function openCatalogModal(editId = null, appendToInvoice = false, replaceRowIdx = null) {
+  await ensureAccountsMetadata();
+  $("#invoiceCatalogForm").reset();
+  $("#catEditId").value = editId || "";
+  $("#catAppendToInvoice").value = appendToInvoice ? (replaceRowIdx !== null ? String(replaceRowIdx) : "new") : "";
+  const defCurrency = billingProfileCache?.default_currency || "INR";
+  const defTax = String(billingProfileCache?.default_tax_rate ?? 18);
+
+  if (editId) {
+    const c = billingCatalogCache.find(x => x.id === editId);
+    if (c) {
+      $("#catModalTitle").textContent = `Edit ${c.name}`;
+      $("#catName").value = c.name || "";
+      $("#catDesc").value = c.description || "";
+      $("#catHsn").innerHTML = renderPresetOptionsHtml("hsn", c.hsn_code || "998314", "＋ Add New HSN / SAC…");
+      $("#catHsn").value = c.hsn_code || "998314";
+      $("#catRate").value = Number(c.default_rate || 0);
+      $("#catTaxRate").innerHTML = renderPresetOptionsHtml("tax_rate", String(c.tax_rate ?? 18), "＋ Add Custom GST %…");
+      $("#catTaxRate").value = String(c.tax_rate ?? 18);
+      $("#catUnit").innerHTML = renderPresetOptionsHtml("unit", c.unit || "Project", "＋ Add New Unit…");
+      $("#catUnit").value = c.unit || "Project";
+      $("#catCurrency").innerHTML = renderPresetOptionsHtml("currency", c.currency || "INR", "＋ Add New Currency…");
+      $("#catCurrency").value = c.currency || "INR";
+    }
+  } else {
+    $("#catModalTitle").textContent = "Add Service to Catalog";
+    $("#catHsn").innerHTML = renderPresetOptionsHtml("hsn", "998314", "＋ Add New HSN / SAC…");
+    $("#catHsn").value = "998314";
+    $("#catTaxRate").innerHTML = renderPresetOptionsHtml("tax_rate", defTax, "＋ Add Custom GST %…");
+    $("#catTaxRate").value = defTax;
+    $("#catUnit").innerHTML = renderPresetOptionsHtml("unit", "Project", "＋ Add New Unit…");
+    $("#catUnit").value = "Project";
+    $("#catCurrency").innerHTML = renderPresetOptionsHtml("currency", defCurrency, "＋ Add New Currency…");
+    $("#catCurrency").value = defCurrency;
+  }
+  invoiceCatalogDialog.showModal();
+}
+
+async function saveCatalogItem() {
+  const editId = $("#catEditId").value;
+  const appendMode = $("#catAppendToInvoice").value;
+  const payload = {
+    name: $("#catName").value.trim(),
+    description: $("#catDesc").value.trim(),
+    hsn_code: $("#catHsn").value === "__add_new__" ? "998314" : $("#catHsn").value.trim(),
+    default_rate: Number($("#catRate").value) || 0,
+    tax_rate: Number($("#catTaxRate").value) || 0,
+    unit: $("#catUnit").value === "__add_new__" ? "Project" : ($("#catUnit").value.trim() || "Project"),
+    currency: $("#catCurrency").value === "__add_new__" ? "INR" : $("#catCurrency").value
+  };
+  try {
+    const res = editId
+      ? await api(`/api/admin/v1/accounts/catalog/${editId}`, { method: "PATCH", body: JSON.stringify(payload) })
+      : await api("/api/admin/v1/accounts/catalog", { method: "POST", body: JSON.stringify(payload) });
+    const saved = res.item;
+    await ensureAccountsMetadata(true);
+    invoiceCatalogDialog.close();
+    showToast("Service catalog updated", "success");
+    if (appendMode && saved) {
+      const rowData = {
+        catalog_id: saved.id,
+        name: saved.name,
+        description: saved.description || "",
+        hsn_code: saved.hsn_code || "998314",
+        qty: 1,
+        unit: saved.unit || "Project",
+        rate: Number(saved.default_rate || 0),
+        discount_pct: 0,
+        tax_rate: Number(saved.tax_rate ?? 18)
+      };
+      if (appendMode === "new") invoiceComposerItems.push(rowData);
+      else invoiceComposerItems[Number(appendMode) || 0] = rowData;
+      populateInvoiceCatalogPicker();
+      renderInvoiceComposerItems();
+    } else if (currentView === "accounts_catalog") {
+      loadAccountsCatalogView();
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function deleteCatalogItem(id) {
+  if (!confirm("Delete this service from the billing catalog?")) return;
+  try {
+    await api(`/api/admin/v1/accounts/catalog/${id}`, { method: "DELETE" });
+    showToast("Service deleted", "info");
+    loadAccountsCatalogView();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+function onBankAccountTypeSelect() {
+  const sel = $("#bpAccountType");
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    const prev = sel.dataset.prev || "Savings Account";
+    openBillingPresetDialog({
+      category: "account_type",
+      title: "Add New Bank Account Type",
+      valueLabel: "Account Type",
+      valuePlaceholder: "e.g. Overdraft Account",
+      labelLabel: "Dropdown Label",
+      prevValue: prev,
+      onSaved: (val) => {
+        sel.innerHTML = renderPresetOptionsHtml("account_type", val, "＋ Add Account Type…");
+        sel.value = val;
+        sel.dataset.prev = val;
+        syncBankPreviewCard();
+      }
+    });
+    return;
+  }
+  sel.dataset.prev = sel.value;
+  syncBankPreviewCard();
+}
+
+function syncSellerStateCode() {
+  const sel = $("#bpStateName");
+  const opt = sel?.options?.[sel.selectedIndex];
+  if (opt?.dataset?.code) {
+    $("#bpStateCode").value = opt.dataset.code;
+  }
+}
+
+function syncBankPreviewCard() {
+  $("#bpPreviewHolder").textContent = $("#bpHolderName").value.trim() || "Tushar Rai";
+  $("#bpPreviewTypeBadge").textContent = ($("#bpAccountType").value && $("#bpAccountType").value !== "__add_new__") ? $("#bpAccountType").value : "Savings Account";
+  $("#bpPreviewBank").textContent = $("#bpBankName").value.trim() || "ICICI Bank";
+  $("#bpPreviewAccNo").textContent = $("#bpAccountNumber").value.trim() || "—";
+  $("#bpPreviewIfsc").textContent = ($("#bpIfscCode").value.trim() || "—").toUpperCase();
+  $("#bpPreviewBranch").textContent = $("#bpBranchName").value.trim() || "Not set";
+  $("#bpPreviewSwift").textContent = ($("#bpSwiftCode").value.trim() || "Not set").toUpperCase();
+  $("#bpPreviewUpi").textContent = $("#bpUpiId").value.trim() || "Not set";
+}
+
+function renderSavedBanksTable() {
+  const tbody = $("#accountsBanksTableBody");
+  if (!tbody) return;
+  const canWrite = hasCap("accounts.write");
+  if (!billingBanksCache.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No bank accounts added yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = billingBanksCache.map(b => `
+    <tr>
+      <td><strong>${escapeHtml(b.label)}</strong></td>
+      <td>${escapeHtml(b.account_holder_name)}<div style="font-size:11px;color:var(--muted)">${escapeHtml(b.account_type)}</div></td>
+      <td style="font-size:12px">
+        <div style="font-family:var(--mono);font-weight:700">${escapeHtml(b.account_number)}</div>
+        <div style="color:var(--muted)">${escapeHtml(b.bank_name)} · IFSC: ${escapeHtml(b.ifsc_code || "—")}${b.branch_name ? ` · ${escapeHtml(b.branch_name)}` : ""}</div>
+      </td>
+      <td style="font-size:12px;font-family:var(--mono)">
+        ${b.swift_code ? `SWIFT: ${escapeHtml(b.swift_code)}<br>` : ""}${b.upi_id ? `UPI: ${escapeHtml(b.upi_id)}` : (!b.swift_code ? "—" : "")}
+      </td>
+      <td>${b.is_default ? '<span class="badge published"><span class="badge-dot"></span>Default</span>' : "Optional"}</td>
+      <td style="text-align:right">
+        ${canWrite && !b.is_default ? `<button type="button" class="btn sm danger" onclick="deleteBillingBank('${b.id}')">Remove</button>` : '<span class="text-muted" style="font-size:12px">Primary</span>'}
+      </td>
+    </tr>
+  `).join("");
+}
+
+async function openBillingBankModal(applyToInvoice = false) {
+  await ensureAccountsMetadata();
+  $("#billingBankForm").reset();
+  $("#bankApplyToInvoice").value = applyToInvoice ? "1" : "";
+  $("#nbType").innerHTML = renderPresetOptionsHtml("account_type", "Savings Account", "");
+  billingBankDialog.showModal();
+}
+
+async function saveNewBillingBank() {
+  const applyToInv = $("#bankApplyToInvoice").value === "1";
+  const payload = {
+    label: $("#nbLabel").value.trim(),
+    account_holder_name: $("#nbHolder").value.trim(),
+    account_type: $("#nbType").value || "Savings Account",
+    bank_name: $("#nbBank").value.trim(),
+    account_number: $("#nbAccNo").value.trim(),
+    ifsc_code: $("#nbIfsc").value.trim().toUpperCase(),
+    branch_name: $("#nbBranch").value.trim(),
+    swift_code: $("#nbSwift").value.trim().toUpperCase(),
+    upi_id: $("#nbUpi").value.trim(),
+    is_default: $("#nbIsDefault").checked
+  };
+  try {
+    const res = await api("/api/admin/v1/accounts/banks", { method: "POST", body: JSON.stringify(payload) });
+    await ensureAccountsMetadata(true);
+    billingBankDialog.close();
+    showToast("Bank account added", "success");
+    if (applyToInv && res.item) {
+      populateInvoiceClientAndBankPickers("", res.item.id);
+    }
+    if (currentView === "accounts_bank") {
+      loadAccountsBankView();
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function deleteBillingBank(id) {
+  if (!confirm("Remove this receiving bank account?")) return;
+  try {
+    await api(`/api/admin/v1/accounts/banks/${id}`, { method: "DELETE" });
+    await ensureAccountsMetadata(true);
+    renderSavedBanksTable();
+    showToast("Bank account removed", "info");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function loadAccountsClientsView() {
+  try {
+    await ensureAccountsMetadata(true);
+    const canWrite = hasCap("accounts.write");
+    const tbody = $("#accountsClientsTableBody");
+    if (!billingClientsCache.length) {
+      const btn = canWrite ? '<button type="button" class="btn sm primary" onclick="openBillingClientModal()">＋ Add Your First Client</button>' : "";
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><h3>No saved clients yet</h3><p>Save client profiles once (or check "Save client to Directory" on any invoice) to pick clients from a dropdown next time.</p>${btn}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = billingClientsCache.map(c => `
+      <tr>
+        <td>
+          <strong>${escapeHtml(c.name)}</strong>
+          ${c.company ? `<div style="font-size:12px;color:var(--muted)">${escapeHtml(c.company)}</div>` : ""}
+        </td>
+        <td style="font-size:12px">${escapeHtml(c.email || "—")}${c.phone ? `<div style="color:var(--muted)">${escapeHtml(c.phone)}</div>` : ""}</td>
+        <td style="font-size:12px">${c.gstin ? `<span class="slug-tag" style="font-family:var(--mono)">${escapeHtml(c.gstin)}</span>` : "Unregistered"}${c.state_name ? `<div style="color:var(--muted);margin-top:2px">${escapeHtml(c.state_name)} (${escapeHtml(c.state_code || "")})</div>` : ""}</td>
+        <td><span class="slug-tag">${escapeHtml(c.default_currency || "INR")}</span></td>
+        <td style="max-width:220px;font-size:12px;color:var(--muted)">${escapeHtml(c.billing_address || "—")}</td>
+        <td style="text-align:right">
+          ${canWrite ? `<div class="row-actions" style="justify-content:flex-end"><button type="button" class="btn sm" onclick="openBillingClientModal('${c.id}')">Edit</button><button type="button" class="btn sm danger" onclick="deleteBillingClient('${c.id}')">Delete</button></div>` : '<span class="text-muted" style="font-size:12px">Read-only</span>'}
+        </td>
+      </tr>
+    `).join("");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function openBillingClientModal(editId = null, applyToInvoice = false) {
+  await ensureAccountsMetadata();
+  $("#billingClientForm").reset();
+  $("#cliEditId").value = editId || "";
+  $("#cliApplyToInvoice").value = applyToInvoice ? "1" : "";
+  const defCurrency = billingProfileCache?.default_currency || "INR";
+  if (editId) {
+    const c = billingClientsCache.find(x => x.id === editId);
+    if (c) {
+      $("#clientModalTitle").textContent = `Edit ${c.name}`;
+      $("#cliName").value = c.name || "";
+      $("#cliCompany").value = c.company || "";
+      $("#cliEmail").value = c.email || "";
+      $("#cliPhone").value = c.phone || "";
+      $("#cliGstin").value = c.gstin || "";
+      populateStateSelect("cliState", c.state_name || "");
+      $("#cliCurrency").innerHTML = renderPresetOptionsHtml("currency", c.default_currency || defCurrency, "＋ Add New Currency…");
+      $("#cliCurrency").value = c.default_currency || defCurrency;
+      $("#cliAddress").value = c.billing_address || "";
+    }
+  } else {
+    $("#clientModalTitle").textContent = "Add New Client";
+    populateStateSelect("cliState", "Uttar Pradesh");
+    $("#cliCurrency").innerHTML = renderPresetOptionsHtml("currency", defCurrency, "＋ Add New Currency…");
+    $("#cliCurrency").value = defCurrency;
+  }
+  billingClientDialog.showModal();
+}
+
+function onModalClientStateChange() {
+  // Handled cleanly on save via dataset.code
+}
+
+async function saveBillingClient() {
+  const editId = $("#cliEditId").value;
+  const applyToInv = $("#cliApplyToInvoice").value === "1";
+  const stSel = $("#cliState");
+  const stName = stSel.value;
+  const stCode = stSel?.options?.[stSel.selectedIndex]?.dataset?.code || "";
+  const payload = {
+    name: $("#cliName").value.trim(),
+    company: $("#cliCompany").value.trim(),
+    email: $("#cliEmail").value.trim(),
+    phone: $("#cliPhone").value.trim(),
+    gstin: $("#cliGstin").value.trim().toUpperCase(),
+    state_name: stName,
+    state_code: stCode,
+    place_of_supply: stName ? (stCode ? `${stName} (${stCode})` : stName) : "",
+    default_currency: $("#cliCurrency").value === "__add_new__" ? "INR" : $("#cliCurrency").value,
+    billing_address: $("#cliAddress").value.trim()
+  };
+  try {
+    const res = editId
+      ? await api(`/api/admin/v1/accounts/clients/${editId}`, { method: "PATCH", body: JSON.stringify(payload) })
+      : await api("/api/admin/v1/accounts/clients", { method: "POST", body: JSON.stringify(payload) });
+    await ensureAccountsMetadata(true);
+    billingClientDialog.close();
+    showToast("Client saved to directory", "success");
+    if (applyToInv && res.item) {
+      populateInvoiceClientAndBankPickers(res.item.id);
+      onInvoiceClientPickerChange();
+    } else if (currentView === "accounts_clients") {
+      loadAccountsClientsView();
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function deleteBillingClient(id) {
+  if (!confirm("Delete this client from your directory?")) return;
+  try {
+    await api(`/api/admin/v1/accounts/clients/${id}`, { method: "DELETE" });
+    await ensureAccountsMetadata(true);
+    loadAccountsClientsView();
+    showToast("Client deleted", "info");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function loadAccountsBankView() {
+  try {
+    await ensureAccountsMetadata(true);
+    const p = billingProfileCache || {};
+    $("#bpHolderName").value = p.account_holder_name || "Tushar Rai";
+    $("#bpAccountType").innerHTML = renderPresetOptionsHtml("account_type", p.account_type || "Savings Account", "＋ Add Account Type…");
+    $("#bpAccountType").value = p.account_type || "Savings Account";
+    $("#bpAccountNumber").value = p.account_number || "125801501377";
+    $("#bpIfscCode").value = p.ifsc_code || "ICIC0006959";
+    $("#bpBankName").value = p.bank_name || "ICICI Bank";
+    $("#bpBranchName").value = p.branch_name || "";
+    $("#bpSwiftCode").value = p.swift_code || "";
+    $("#bpUpiId").value = p.upi_id || "";
+    $("#bpBusinessName").value = p.business_name || "Trai Inc";
+    $("#bpLegalName").value = p.legal_name || "Trai Inc";
+    $("#bpGstin").value = p.gstin || "";
+    $("#bpPan").value = p.pan || "";
+    populateStateSelect("bpStateName", p.state_name || "Uttar Pradesh");
+    $("#bpStateCode").value = p.state_code || "09";
+    $("#bpEmail").value = p.email || "";
+    $("#bpPhone").value = p.phone || "";
+    $("#bpAddress").value = p.address || "";
+    $("#bpDefaultCurrency").innerHTML = renderPresetOptionsHtml("currency", p.default_currency || "INR", "＋ Add New Currency…");
+    $("#bpDefaultCurrency").value = p.default_currency || "INR";
+    $("#bpDefaultTaxRate").innerHTML = renderPresetOptionsHtml("tax_rate", String(p.default_tax_rate ?? 18), "＋ Add Custom GST %…");
+    $("#bpDefaultTaxRate").value = String(p.default_tax_rate ?? 18);
+    $("#bpPiPrefix").value = p.pi_prefix || "PI-";
+    $("#bpPiSeq").value = Number(p.next_pi_seq || 1);
+    $("#bpTaxPrefix").value = p.tax_invoice_prefix || "TI-";
+    $("#bpTaxSeq").value = Number(p.next_tax_seq || 1);
+    $("#bpSalesPrefix").value = p.sales_invoice_prefix || "SI-";
+    $("#bpSalesSeq").value = Number(p.next_sales_seq || 1);
+    $("#bpDefaultTerms").value = p.default_terms || "";
+    syncBankPreviewCard();
+    renderSavedBanksTable();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function saveBillingProfile() {
+  const payload = {
+    account_holder_name: $("#bpHolderName").value.trim(),
+    account_type: $("#bpAccountType").value === "__add_new__" ? "Savings Account" : $("#bpAccountType").value.trim(),
+    account_number: $("#bpAccountNumber").value.trim(),
+    ifsc_code: $("#bpIfscCode").value.trim().toUpperCase(),
+    bank_name: $("#bpBankName").value.trim(),
+    branch_name: $("#bpBranchName").value.trim(),
+    swift_code: $("#bpSwiftCode").value.trim().toUpperCase(),
+    upi_id: $("#bpUpiId").value.trim(),
+    business_name: $("#bpBusinessName").value.trim(),
+    legal_name: $("#bpLegalName").value.trim(),
+    gstin: $("#bpGstin").value.trim().toUpperCase(),
+    pan: $("#bpPan").value.trim().toUpperCase(),
+    state_name: $("#bpStateName").value.trim(),
+    state_code: $("#bpStateCode").value.trim(),
+    email: $("#bpEmail").value.trim(),
+    phone: $("#bpPhone").value.trim(),
+    address: $("#bpAddress").value.trim(),
+    default_currency: $("#bpDefaultCurrency").value === "__add_new__" ? "INR" : $("#bpDefaultCurrency").value,
+    default_tax_rate: Number($("#bpDefaultTaxRate").value) || 0,
+    pi_prefix: $("#bpPiPrefix").value.trim() || "PI-",
+    next_pi_seq: parseInt($("#bpPiSeq").value || "1", 10),
+    tax_invoice_prefix: $("#bpTaxPrefix").value.trim() || "TI-",
+    next_tax_seq: parseInt($("#bpTaxSeq").value || "1", 10),
+    sales_invoice_prefix: $("#bpSalesPrefix").value.trim() || "SI-",
+    next_sales_seq: parseInt($("#bpSalesSeq").value || "1", 10),
+    default_terms: $("#bpDefaultTerms").value.trim()
+  };
+  try {
+    const res = await api("/api/admin/v1/accounts/profile", { method: "PATCH", body: JSON.stringify(payload) });
+    billingProfileCache = res.profile;
+    await ensureAccountsMetadata(true);
+    syncBankPreviewCard();
+    renderSavedBanksTable();
+    showToast("Bank & billing setup saved", "success");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 9. Mobile & Desktop PWA Installability (TRAI•INC App Icon)
+// ---------------------------------------------------------------------------
+let deferredInstallPrompt = null;
+
+function isStandaloneMode() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function updateInstallButtonsVisibility() {
+  const show = !isStandaloneMode();
+  ["#installPwaBtn", "#loginInstallPwaBtn"].forEach(sel => {
+    const btn = $(sel);
+    if (btn) btn.classList.toggle("hidden", !show);
+  });
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  updateInstallButtonsVisibility();
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  updateInstallButtonsVisibility();
+  showToast("TRAI•INC Admin installed as an app", "success");
+});
+
+async function triggerPwaInstall() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === "accepted") {
+      showToast("Installing TRAI•INC Admin app…", "success");
+    }
+    return;
+  }
+  installPwaDialog.showModal();
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+updateInstallButtonsVisibility();
+
+// ---------------------------------------------------------------------------
 // Event Listeners & Bootstrapping
 // ---------------------------------------------------------------------------
 $$(".nav a").forEach(a => {
@@ -4305,6 +6939,10 @@ $("#contentSearchInput").addEventListener("input", () => {
 
 $("#globalRefreshBtn").addEventListener("click", () => {
   if (currentView === "overview") loadOverview();
+  else if (currentView === "accounts_invoices") loadAccountsInvoicesView();
+  else if (currentView === "accounts_clients") loadAccountsClientsView();
+  else if (currentView === "accounts_catalog") loadAccountsCatalogView();
+  else if (currentView === "accounts_bank") loadAccountsBankView();
   else if (currentView === "social_scheduler") loadSocialSchedulerView();
   else if (currentView === "social_accounts") loadSocialAccountsView();
   else if (currentView === "redirects") loadRedirects();

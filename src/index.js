@@ -1,4 +1,5 @@
 import { handleSocialAdminApi, runSocialCron } from "./social/scheduler.js";
+import { handleAccountsAdminApi } from "./accounts/invoicing.js";
 import { ROLES, ROLE_CATALOG, isValidRole, hasCapability, getCapabilitiesForRole, getRoleMeta } from "./rbac.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -554,11 +555,16 @@ async function adminApi(request, env, ctx, member) {
     const mediaCount = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_media_assets").first();
     let socialScheduledCount = 0;
     let socialAccountsCount = 0;
+    let accountsInvoicesCount = 0;
     try {
       const sPosts = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_social_posts WHERE status = 'scheduled'").first();
       const sAccs = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_social_accounts WHERE active = 1").first();
       socialScheduledCount = sPosts?.count || 0;
       socialAccountsCount = sAccs?.count || 0;
+    } catch (_) {}
+    try {
+      const invCnt = await env.DB.prepare("SELECT COUNT(*) AS count FROM cms_invoices").first();
+      accountsInvoicesCount = invCnt?.count || 0;
     } catch (_) {}
 
     const byTypeCounts = await env.DB.prepare(
@@ -580,6 +586,7 @@ async function adminApi(request, env, ctx, member) {
         media: mediaCount?.count || 0,
         social_scheduled: socialScheduledCount,
         social_accounts: socialAccountsCount,
+        accounts_invoices: accountsInvoicesCount,
         by_type: byType
       }
     });
@@ -588,6 +595,11 @@ async function adminApi(request, env, ctx, member) {
   // 2B. Social Media Scheduler & Connected Platforms
   if (resource === "social") {
     return await handleSocialAdminApi(request, env, ctx, member, audit);
+  }
+
+  // 2C. Accounts & Invoicing (PI, Tax Invoice, Sales Invoice, Services & HSN, Bank Details)
+  if (resource === "accounts") {
+    return await handleAccountsAdminApi(request, env, ctx, member, audit);
   }
 
   // 3. Content Entries (CRUD + Workflow)
