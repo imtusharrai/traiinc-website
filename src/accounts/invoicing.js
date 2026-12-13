@@ -12,7 +12,7 @@ import { hasCapability } from "../rbac.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
-export const ACCOUNTS_API_VERSION = "2026.12.1";
+export const ACCOUNTS_API_VERSION = "2026.12.2";
 export const VALID_DOC_TYPES = new Set(["proforma_invoice", "tax_invoice", "sales_invoice"]);
 export const VALID_TAX_MODES = new Set(["none", "cgst_sgst", "igst"]);
 export const VALID_INVOICE_STATUSES = new Set([
