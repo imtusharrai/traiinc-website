@@ -107,12 +107,12 @@ def main():
         pass
     print("Test 2D PASS: 0008_accounts_invoicing.sql seeded bank profile and doc_type constraints verified.")
 
-    # Verify 0009_accounts_clients_presets.sql seeded banks, presets, catalog, and clients schema
+    # Verify 0009_accounts_clients_presets.sql & 0010_accounts_full_catalog.sql seeded banks, presets, full catalog, and clients schema
     preset_cnt = db.execute("SELECT COUNT(*) FROM cms_billing_presets WHERE category = 'hsn'").fetchone()[0]
     cat_cnt = db.execute("SELECT COUNT(*) FROM cms_billing_catalog").fetchone()[0]
     bank_def = db.execute("SELECT account_number, is_default FROM cms_billing_bank_accounts WHERE id = 'bank-default-icici'").fetchone()
-    assert preset_cnt >= 8 and cat_cnt >= 5 and bank_def == ("125801501377", 1)
-    print("Test 2E PASS: 0009_accounts_clients_presets.sql seeded HSN presets, default catalog & bank account verified.")
+    assert preset_cnt >= 20 and cat_cnt >= 41 and bank_def == ("125801501377", 1), f"Unexpected catalog/preset counts: {preset_cnt}, {cat_cnt}"
+    print("Test 2E PASS: 0009 & 0010 seeded HSN presets, full 41-item service+device+solar catalog & bank account verified.")
 
     # Invariant Test 3: Reject second owner (Partial Unique Index)
     try:

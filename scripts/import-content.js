@@ -283,7 +283,7 @@ function collectEntries() {
   // 5. Standalone Pages
   const pageSlugs = [
     'home', 'about', 'contact', 'careers', 'clients', 'our-development-process',
-    'partner', 'solutions', 'industries', 'app-store', 'choosing-a-development-partner',
+    'partner', 'solutions', 'industries', 'products', 'app-store', 'choosing-a-development-partner',
     'incubator', 'ai-engineering', 'lucknow', 'bengaluru', 'cape-town', 'lusaka',
     'blog', 'privacy', 'refund', 'terms'
   ];
@@ -375,6 +375,8 @@ function collectEntries() {
           { label: 'Enterprise Platforms', href: 'enterprise-platforms.html', desc: 'Custom ERP, CRM, and billing systems' },
           { label: 'UI/UX Design', href: 'ui-ux-design.html', desc: 'High-conversion design systems' },
           { label: 'Digital Marketing', href: 'digital-marketing.html', desc: 'Data-driven SEO, PPC, and growth loops' },
+          { label: 'Remote Monitoring Systems', href: 'remote-monitoring.html', desc: '24/7 IoT, cold-chain, energy, NVR & fleet telemetry across business verticals' },
+          { label: 'Products & Edge Devices', href: 'products.html', desc: 'Pre-configured gateways, smart meters, biometrics & edge hardware' },
           { label: 'Content Creation', href: 'content-creation.html', desc: 'AI-assisted technical and multimedia content' }
         ]
       },

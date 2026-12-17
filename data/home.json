@@ -322,6 +322,46 @@
             "desc": "Turn fragmented data silos into one source of truth."
           }
         ]
+      },
+      {
+        "id": "tenders",
+        "label": "Solar, PSU & Tenders",
+        "accent": "#fde68a",
+        "tab_text": "#1F1400",
+        "badge": "Solar RMS, Government & EPC Tenders",
+        "panel_title": "Tender-ready Solar RMS hardware, SCADA cloud & nodal API sync.",
+        "panel_subtitle": "Complete PM-KUSUM, MNRE & state DISCOM Remote Monitoring Systems, weather stations & 5-year AMC under one registered GST entity.",
+        "cta_text": "Explore Solar RMS & Tenders",
+        "cta_href": "solar-remote-monitoring.html",
+        "image": "assets/images/services/cloud_devops_hero.png",
+        "image_alt": "TRAI Inc Solar Remote Monitoring & SCADA Telemetry System",
+        "image_caption": "Pre-configured RMS Data Loggers, WMS & Zero-Export Controllers",
+        "cards": [
+          {
+            "icon_key": "cloud",
+            "tag": "NODAL SYNC",
+            "title": "PM-KUSUM & DISCOM APIs",
+            "desc": "Automated encrypted interval push to MNRE, UPNEDA, SECI & state RMS portals."
+          },
+          {
+            "icon_key": "device",
+            "tag": "HARDWARE (8517)",
+            "title": "SolarLog-4G & Weather Kits",
+            "desc": "40+ inverter brand support with 90-day offline buffer & calibrated pyranometer WMS."
+          },
+          {
+            "icon_key": "bolt",
+            "tag": "CONTROLLER (9030)",
+            "title": "Zero-Export & DG-PV Sync",
+            "desc": "Sub-second reverse-power curtailment for factory, hospital & C&I rooftops."
+          },
+          {
+            "icon_key": "shield",
+            "tag": "TENDER BOQ & GST",
+            "title": "Single-Entity HSN + 5-Yr AMC",
+            "desc": "Full datasheets, Proforma Quotes & split HSN/SAC GST invoices under Trai Inc."
+          }
+        ]
       }
     ]
   },
@@ -340,39 +380,39 @@
     "cards": [
       {
         "icon_key": "spark",
-        "title": "AI & Agentic Automation",
-        "desc": "Autonomous workflow agents, enterprise RAG knowledge bases, and multi-agent system swarms.",
-        "href": "ai-automation.html"
-      },
-      {
-        "icon_key": "globe",
-        "title": "Custom Software & Web",
-        "desc": "High-throughput React & Next.js platforms, multi-tenant SaaS, and zero-latency API backends.",
+        "title": "Software, Apps & AI Agents",
+        "desc": "Custom web/SaaS platforms, mobile & Flutter apps, bespoke ERP/CRM, and autonomous AI & voice automation.",
         "href": "custom-software.html"
       },
       {
         "icon_key": "cloud",
-        "title": "Enterprise Platforms & Cloud",
-        "desc": "Custom ERP & supply chain, multi-dealer CRM, AWS/GCP cloud migrations, and zero-trust security.",
-        "href": "enterprise-platforms.html"
+        "title": "Remote Monitoring (All Verticals)",
+        "desc": "24/7 factory PLC, cold-chain, energy, fleet GPS, hospital, and branch NVR/POS telemetry with <2s WhatsApp alerts.",
+        "href": "remote-monitoring.html"
+      },
+      {
+        "icon_key": "bolt",
+        "title": "Solar RMS & PSU Tenders",
+        "desc": "PM-KUSUM, MNRE & DISCOM inverter data loggers, weather stations (WMS), DG-PV zero-export & 5-year cloud AMC.",
+        "href": "solar-remote-monitoring.html"
       },
       {
         "icon_key": "device",
-        "title": "Mobile Application Engineering",
-        "desc": "Native iOS/Android and 60fps Flutter cross-platform apps with offline-first architecture.",
-        "href": "mobile-apps.html"
+        "title": "Connected Products & Edge Devices",
+        "desc": "Pre-configured IoT gateways, cold-chain nodes, smart meters, biometric terminals, RetailPOS & AI vision boxes.",
+        "href": "products.html"
       },
       {
-        "icon_key": "spark",
-        "title": "Product Strategy & UI/UX Design",
-        "desc": "User behavioral research, living design systems, clickable Figma prototypes, and conversion design.",
-        "href": "ui-ux-design.html"
+        "icon_key": "lock",
+        "title": "Cloud, DevOps & Cybersecurity",
+        "desc": "AWS/GCP/Cloudflare architecture, zero-downtime CI/CD pipelines, VAPT audits & SOC-2 zero-trust compliance.",
+        "href": "cloud-devops.html"
       },
       {
-        "icon_key": "spark",
-        "title": "Digital Marketing & Growth",
-        "desc": "Technical SEO, Generative AI Search (GEO), high-ROAS paid ads, automated WhatsApp funnels, and B2B lead generation.",
-        "href": "digital-marketing.html"
+        "icon_key": "chart-up",
+        "title": "Growth, SEO & Startup Launchpad",
+        "desc": "Performance ads, technical SEO, AI content/video & 30-day founder MVP incubation with investor & grant readiness.",
+        "href": "incubator.html"
       }
     ]
   },

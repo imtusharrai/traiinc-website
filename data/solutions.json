@@ -1,136 +1,83 @@
 {
   "header": {
-    "subtitle": "WHAT WE DO",
-    "title": "Full-spectrum IT services for modern businesses",
-    "description": "From idea to deployment to scale — we cover every phase of your digital product lifecycle. We don't just write code — we architect systems designed to grow with your business."
+    "subtitle": "4 INTEGRATED PRACTICE PILLARS",
+    "title": "Software, AI, Remote Telemetry &amp; Edge Devices under one roof",
+    "description": "Every Trai Inc capability is organized into four non-overlapping pillars — from bespoke SaaS, AI agents, and custom ERP to 24/7 Remote Monitoring Systems, Solar RMS tender hardware, and full-funnel growth."
   },
   "categories": [
     {
-      "id": "custom-software",
+      "id": "software-ai-systems",
       "icon_key": "globe",
-      "title": "Custom Software & Web",
-      "desc": "End-to-end engineering from MVP to enterprise scale — bespoke web platforms, SaaS products, and internal tools your team will love.",
+      "title": "1. Software, Apps & AI Systems",
+      "desc": "Custom web applications, multi-tenant SaaS, iOS/Android/Flutter apps, bespoke ERP/CRM/HRMS platforms, UI/UX design systems, and autonomous AI agent workflows.",
       "href": "custom-software.html",
-      "tech_stack": ["React", "Next.js", "Node.js", "Python", "TypeScript", "PostgreSQL", "MongoDB", "GraphQL", "WordPress", "Shopify"],
+      "tech_stack": ["React", "Next.js", "Node.js", "Python", "Flutter", "PostgreSQL", "LangChain", "OpenAI", "Shopify", "WordPress"],
       "services": [
-        { "name": "Custom Website Design", "desc": "Bespoke digital experiences tailored to your brand and audience.", "href": "custom-software.html#web-design" },
-        { "name": "E-Commerce Application", "desc": "Robust online retail platforms with Shopify, WooCommerce, or headless commerce.", "href": "custom-software.html#ecommerce" },
-        { "name": "CMS Development", "desc": "Content management solutions — WordPress, headless CMS, and custom platforms.", "href": "custom-software.html#cms" },
-        { "name": "Web Applications", "desc": "Scalable front-end & back-end systems with React, Next.js, Node.js, and Django.", "href": "custom-software.html#web-apps" },
-        { "name": "SaaS Platforms", "desc": "Multi-tenant software products with billing, auth, and analytics built in.", "href": "custom-software.html#saas" },
-        { "name": "Enterprise Software", "desc": "Back-office tools to manage operations, supply chains, and customer relationships.", "href": "custom-software.html#enterprise" },
-        { "name": "System Integration", "desc": "Connecting your web presence with internal databases and external APIs.", "href": "custom-software.html#integration" },
-        { "name": "API Development", "desc": "Secure and high-performance REST, GraphQL, and webhook endpoints.", "href": "custom-software.html#api" }
+        { "name": "Custom Software, SaaS & APIs", "desc": "Scalable React, Next.js, Node.js, and Django systems with role-based access and full IP ownership.", "href": "custom-software.html" },
+        { "name": "AI Agents & Voice Automation", "desc": "Autonomous workflow swarms, enterprise RAG search, WhatsApp/voice bots, and lead-gen pipelines.", "href": "ai-automation.html" },
+        { "name": "Mobile Apps & Flutter Engineering", "desc": "60fps native and cross-platform iOS/Android apps plus App Store compliance & release management.", "href": "mobile-apps.html" },
+        { "name": "Custom CRM, ERP & Billing Systems", "desc": "Zero per-seat enterprise software for inventory, dealerships, HRMS, GST billing, and procurement.", "href": "enterprise-platforms.html" },
+        { "name": "E-Commerce & CMS Engineering", "desc": "High-converting Shopify, WooCommerce, headless commerce, and custom WordPress platforms.", "href": "custom-software.html#ecommerce" },
+        { "name": "UI/UX & Product Design Systems", "desc": "User behavioral research, Figma prototypes, brand systems, and design-to-code handoff.", "href": "ui-ux-design.html" }
       ]
     },
     {
-      "id": "mobile-apps",
-      "icon_key": "device",
-      "title": "Application Development",
-      "desc": "High-performance native and cross-platform apps for iOS, Android, and desktop — delivered in weeks, not months.",
-      "href": "mobile-apps.html",
-      "tech_stack": ["Flutter", "React Native", "Swift", "Kotlin", "Dart", "Firebase", "Android", "Apple", "Electron", ".NET"],
-      "services": [
-        { "name": "iOS & Android Native", "desc": "High-performance native apps built with Swift and Kotlin.", "href": "mobile-apps.html#native" },
-        { "name": "Cross-Platform (Flutter)", "desc": "One codebase for all platforms — Flutter & React Native.", "href": "mobile-apps.html#flutter" },
-        { "name": "Desktop Applications", "desc": "Robust apps for Windows & macOS with Electron and .NET.", "href": "mobile-apps.html#desktop" },
-        { "name": "App Store Compliances", "desc": "Ensure your apps meet strict Apple and Google guidelines.", "href": "mobile-apps.html#compliances" },
-        { "name": "App Store Publishing", "desc": "Seamless submission, optimization, and launch services.", "href": "mobile-apps.html#publishing" }
-      ]
-    },
-    {
-      "id": "ai-automation",
-      "icon_key": "spark",
-      "title": "AI & Automation",
-      "desc": "Intelligent agents and automation workflows that eliminate manual work, scale operations, and deliver real ROI.",
-      "href": "ai-automation.html",
-      "tech_stack": ["Python", "TensorFlow", "PyTorch", "FastAPI", "LangChain", "OpenAI", "Snowflake", "Apache Spark", "Power BI"],
-      "services": [
-        { "name": "Task & Process Automation Agents", "desc": "Rule-driven agents for back-office tasks like AP matching and HR screening.", "href": "ai-automation.html#workflows" },
-        { "name": "Customer Service & Collaboration Agents", "desc": "AI that handles inquiries, retrieves internal data, and escalates intelligently.", "href": "ai-automation.html#customer-service" },
-        { "name": "Enterprise & Role-Based Agents", "desc": "Secure, governed AI deployed within your enterprise ecosystem.", "href": "ai-automation.html#enterprise-agents" },
-        { "name": "Multi-Agent Systems (MAS)", "desc": "Distributed agent networks solving complex logistics and orchestration.", "href": "ai-automation.html#mas" },
-        { "name": "AI Voice Agents", "desc": "Human-like voice agents for inbound support, outbound sales, and scheduling.", "href": "ai-automation.html#voice-agents" },
-        { "name": "Lead Generation & Scraping Bots", "desc": "Automated prospecting, web scraping, and CRM enrichment agents.", "href": "ai-automation.html#lead-gen" },
-        { "name": "Data Analytics & Visualization", "desc": "Power BI, Tableau, and Metabase dashboards with real-time insights.", "href": "data-analytics.html" },
-        { "name": "Data Engineering & ETL", "desc": "Scalable data pipelines with Airflow, Spark, dbt, and Snowflake.", "href": "data-analytics.html#etl" }
-      ]
-    },
-    {
-      "id": "cloud-devops",
+      "id": "cloud-monitoring",
       "icon_key": "cloud",
-      "title": "Cloud & DevOps",
-      "desc": "Modern infrastructure that scales infinitely and costs pennies when idle — from migration to monitoring.",
-      "href": "cloud-devops.html",
-      "tech_stack": ["AWS", "Google Cloud", "Azure", "Docker", "Kubernetes", "Terraform", "GitHub Actions", "Jenkins", "Prometheus", "Grafana"],
+      "title": "2. Cloud, Security & Remote Monitoring (RMS)",
+      "desc": "Mission-critical cloud architecture, zero-trust cybersecurity, 24/7 IoT & infrastructure telemetry for every business category, and PM-KUSUM / DISCOM Solar RMS tenders.",
+      "href": "remote-monitoring.html",
+      "tech_stack": ["AWS", "Google Cloud", "Azure", "Cloudflare", "Docker", "Kubernetes", "Terraform", "Prometheus", "Grafana", "PostgreSQL"],
       "services": [
-        { "name": "Cloud Migration", "desc": "Seamless transition to AWS, Azure, or GCP — lift-and-shift or re-architecture.", "href": "cloud-devops.html#migration" },
-        { "name": "CI/CD Pipelines", "desc": "Automated testing and rapid deployments with GitHub Actions, Jenkins, and ArgoCD.", "href": "cloud-devops.html#cicd" },
-        { "name": "Serverless Architecture", "desc": "Scale infinitely and reduce costs with Lambda, Cloudflare Workers, and Vercel Edge.", "href": "cloud-devops.html#serverless" },
-        { "name": "Container Orchestration", "desc": "Docker, Kubernetes, Helm charts, and service mesh with Istio.", "href": "cloud-devops.html#containers" },
-        { "name": "Infrastructure as Code", "desc": "Terraform, Pulumi, and CloudFormation for reproducible infrastructure.", "href": "cloud-devops.html#iac" },
-        { "name": "Monitoring & Observability", "desc": "Prometheus, Grafana, Datadog, and ELK stack for real-time monitoring.", "href": "cloud-devops.html#monitoring" }
+        { "name": "Remote Monitoring (All Business Verticals)", "desc": "24/7 factory PLC, cold-chain, hospital, retail NVR/POS, fleet GPS, and IT server telemetry.", "href": "remote-monitoring.html" },
+        { "name": "Solar RMS & Government / PSU Tenders", "desc": "PM-KUSUM, MNRE & DISCOM inverter telemetry, Weather Stations (WMS), DG-PV zero-export & 5-Yr AMC.", "href": "solar-remote-monitoring.html" },
+        { "name": "Cloud Architecture & DevOps CI/CD", "desc": "AWS, GCP & Cloudflare migrations, Kubernetes orchestration, Terraform IaC & cost optimization.", "href": "cloud-devops.html" },
+        { "name": "Cybersecurity Audits & Zero-Trust", "desc": "VAPT penetration testing, OWASP hardening, SOC 2 / HIPAA / GDPR compliance & CloudVault bastions.", "href": "cloud-devops.html#security" },
+        { "name": "Data Analytics, BI & ETL Pipelines", "desc": "Real-time executive telemetry dashboards, data lakes, Airflow, dbt & Snowflake pipelines.", "href": "data-analytics.html" },
+        { "name": "Managed Cloud & SRE Support Retainer", "desc": "24/7 incident response, uptime probes, multi-WAN branch monitoring & SLA runbooks.", "href": "cloud-devops.html#monitoring" }
       ]
     },
     {
-      "id": "digital-marketing",
+      "id": "products-devices",
+      "icon_key": "device",
+      "title": "3. Connected Products & Edge Hardware",
+      "desc": "Pre-configured industrial gateways, solar data loggers, cold-chain LoRaWAN sensors, smart energy meters, biometric terminals, retail POS kits, and edge AI boxes — billed under proper GST HSN codes.",
+      "href": "products.html",
+      "tech_stack": ["Linux", "Docker", "Python", "AWS", "Cloudflare"],
+      "services": [
+        { "name": "TRAI SolarLog-4G & Weather Kits (WMS)", "desc": "MNRE/DISCOM-ready inverter data loggers, pyranometers & DG-PV zero-export controllers (HSN 8517/9015/9030).", "href": "products.html" },
+        { "name": "Pulse-GX Gateway & ColdGuard Sensors", "desc": "Industrial RS-485/Modbus edge gateways & WHO-GDP/FSSAI -40°C cold-chain nodes (HSN 8517/9025).", "href": "products.html" },
+        { "name": "WattSense Energy & FleetTrack GPS", "desc": "3-phase CT-clamp energy/DG analyzers and CAN-Bus 4G vehicle/cold-van trackers (HSN 9030/8526).", "href": "products.html" },
+        { "name": "BioAccess, RetailPOS & AI Edge NVR", "desc": "Cloud biometric HRMS terminals, dual-screen POS kits & GPU/NPU CCTV edge boxes (HSN 8543/8470/8471).", "href": "products.html" }
+      ]
+    },
+    {
+      "id": "growth-launchpad",
       "icon_key": "chart-up",
-      "title": "Digital Marketing & SEO",
-      "desc": "Data-driven marketing that delivers measurable ROI — from organic visibility to paid acquisition.",
-      "href": "digital-marketing.html",
-      "tech_stack": ["Google Ads", "Meta Ads", "HubSpot", "Mailchimp", "Google Analytics", "Ahrefs", "Semrush"],
+      "title": "4. Growth, Content & Startup Launchpad",
+      "desc": "Predictable organic & paid customer acquisition, AI multimedia production, and zero-to-one startup incubation taking founders from thesis to funded product in 30 days.",
+      "href": "incubator.html",
+      "tech_stack": ["Google Ads", "Meta Ads", "HubSpot", "Google Analytics", "Ahrefs", "Semrush", "Figma"],
       "services": [
-        { "name": "Organic Visibility & Content", "desc": "SEO, content strategy, GEO for AI-powered search visibility.", "href": "digital-marketing.html#organic" },
-        { "name": "Paid Advertising", "desc": "SEM, display ads, retargeting, and ROAS tracking on Google & Meta.", "href": "digital-marketing.html#paid" },
-        { "name": "Direct Nurturing & Retention", "desc": "Email, SMS, and WhatsApp marketing — drip campaigns and segmentation.", "href": "digital-marketing.html#nurturing" },
-        { "name": "Strategy, Tech & Analytics", "desc": "Analytics, CRO, marketing automation with HubSpot and Marketo.", "href": "digital-marketing.html#strategy" }
-      ]
-    },
-    {
-      "id": "crm-enterprise",
-      "icon_key": "briefcase",
-      "title": "CRM, ERP & Billing Softwares",
-      "desc": "Custom-built business platforms that replace off-the-shelf bloat — tailored to your workflows with real-time analytics.",
-      "href": "enterprise-platforms.html",
-      "tech_stack": ["Oracle NetSuite", "Microsoft Dynamics 365", "Salesforce", "Zoho CRM", "SAP", "Odoo"],
-      "services": [
-        { "name": "CRM Development & Implementation", "desc": "Custom CRM platforms or Salesforce/HubSpot configuration and customization.", "href": "enterprise-platforms.html#crm" },
-        { "name": "ERP Systems", "desc": "Inventory, billing, procurement, and supply chain management systems.", "href": "enterprise-platforms.html#erp" },
-        { "name": "HR & Workforce Management", "desc": "HRMS, payroll, attendance, leave management, and performance tracking.", "href": "enterprise-platforms.html#hrms" },
-        { "name": "Cybersecurity & Compliance", "desc": "SOC 2, GDPR, HIPAA compliance, penetration testing, and zero-trust architecture.", "href": "enterprise-platforms.html#security" }
-      ]
-    },
-    {
-      "id": "content-creation",
-      "icon_key": "palette",
-      "title": "Content Creation & Design",
-      "desc": "AI-powered content generation plus full-service creative design — from brand identity to motion graphics and UI/UX.",
-      "href": "content-creation.html",
-      "tech_stack": ["Figma", "Aftereffects", "Illustrator", "Photoshop", "Blender", "Canva", "Midjourney", "Lottie"],
-      "services": [
-        { "name": "AI Text Generation", "desc": "Automated blogs, product descriptions, and business communication.", "href": "content-creation.html#text" },
-        { "name": "AI Audio Generation", "desc": "Synthetic voiceovers, podcasts, and audio content at scale.", "href": "content-creation.html#audio" },
-        { "name": "AI Video Generation", "desc": "Text-to-video clips, product demos, and explainers.", "href": "content-creation.html#video" },
-        { "name": "AI Graphics & Visuals", "desc": "Rapid design iteration — social media, ads, and brand assets.", "href": "content-creation.html#graphics" },
-        { "name": "UI/UX Design", "desc": "User research, wireframes, high-fidelity prototypes in Figma.", "href": "ui-ux-design.html" },
-        { "name": "Brand Identity & Logo", "desc": "Complete brand systems — logo, typography, color palette, guidelines.", "href": "ui-ux-design.html#branding" },
-        { "name": "Motion Graphics & Animation", "desc": "Product demos, explainer videos, and Lottie animations.", "href": "content-creation.html#video" },
-        { "name": "Social Media Design", "desc": "Post templates, carousels, story designs, and campaign visuals.", "href": "content-creation.html#graphics" }
+        { "name": "30-Day Startup Incubator & MVP", "desc": "Production MVP, investor pitch deck, 3-year financial model, and DPIIT / SISFS grant readiness.", "href": "incubator.html" },
+        { "name": "Digital Marketing, SEO & GEO", "desc": "Technical SEO, AI search visibility, Google Maps ranking, and high-ROAS Google & Meta ads.", "href": "digital-marketing.html" },
+        { "name": "WhatsApp & Retention Automation", "desc": "Official WhatsApp Business API funnels, drip email journeys, and CRM conversion tracking.", "href": "digital-marketing.html#nurturing" },
+        { "name": "AI Content & Motion Explainer Video", "desc": "Brand copywriting, 2D/3D product walkthrough videos, and high-output social media creatives.", "href": "content-creation.html" }
       ]
     }
   ],
   "guarantee": {
     "title": "Our Commitment to You",
     "items": [
-      { "icon_key": "shield", "title": "Quality Guarantee", "desc": "Every project comes with rigorous QA, code reviews, and post-launch support to ensure production-grade quality." },
-      { "icon_key": "bolt", "title": "On-Time Delivery", "desc": "We commit to deadlines and deliver milestones on schedule with transparent sprint-based progress updates." },
-      { "icon_key": "lock", "title": "Data Security", "desc": "Enterprise-grade security practices including encryption, access controls, and compliance with SOC 2 and GDPR." },
-      { "icon_key": "users", "title": "Dedicated Support", "desc": "A dedicated project manager and engineering lead assigned to your account from day one through post-launch." }
+      { "icon_key": "shield", "title": "Single Entity Accountability", "desc": "Software, remote monitoring cloud, hardware devices, and growth — billed and supported cleanly under Trai Inc with proper GST SAC/HSN compliance." },
+      { "icon_key": "bolt", "title": "On-Time Milestone Delivery", "desc": "Sprint-driven execution or BOQ-aligned rollout schedules with transparent progress and zero hidden markups." },
+      { "icon_key": "lock", "title": "Security & IP Ownership", "desc": "100% source-code ownership, zero vendor lock-in on your telemetry data, and SOC 2 / zero-trust hardened infrastructure." },
+      { "icon_key": "users", "title": "Senior Architects & Support", "desc": "Direct access to principal engineers and multi-year SLA support teams from Bengaluru, Lucknow, Cape Town & Lusaka." }
     ]
   },
   "cta": {
-    "title": "Don't see what you need?",
-    "description": "We build custom solutions for unique challenges. Tell us about your project and our solutions architects will scope a plan within 48 hours.",
-    "button_text": "Request a Custom Quote"
+    "title": "Need software, remote monitoring, or tender hardware?",
+    "description": "Tell us your business size, industry, or tender scope — our architects will respond within 24 hours with a tailored roadmap and Proforma Invoice.",
+    "button_text": "Request Custom Scope & Quote"
   }
 }

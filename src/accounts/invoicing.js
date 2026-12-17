@@ -25,6 +25,69 @@ const DOC_TYPE_CONFIG = {
   sales_invoice: { prefixCol: "sales_invoice_prefix", seqCol: "next_sales_seq", defaultPrefix: "SI-", showHsn: true }
 };
 
+const EXTRA_HSN_PRESETS = [
+  { id: "hsn-999612", category: "hsn", label: "999612 — Motion Video & Animation Production", value: "999612" },
+  { id: "hsn-998399", category: "hsn", label: "998399 — Other Professional & Content Services", value: "998399" },
+  { id: "hsn-8517", category: "hsn", label: "8517 — IoT Gateways, SD-WAN Routers & SIP Bridges", value: "8517" },
+  { id: "hsn-9025", category: "hsn", label: "9025 — Cold-Chain Temperature & Humidity Sensors", value: "9025" },
+  { id: "hsn-9030", category: "hsn", label: "9030 — Smart 3-Phase Energy, DG & Solar Meters", value: "9030" },
+  { id: "hsn-9027", category: "hsn", label: "9027 — Cleanroom IAQ & Air Quality Analyzers", value: "9027" },
+  { id: "hsn-9031", category: "hsn", label: "9031 — AgriTech Soil & Telemetry Instruments", value: "9031" },
+  { id: "hsn-8526", category: "hsn", label: "8526 — GPS Fleet Trackers & Telemetry Receivers", value: "8526" },
+  { id: "hsn-8471", category: "hsn", label: "8471 — Edge AI Compute Boxes & Security Bastions", value: "8471" },
+  { id: "hsn-8543", category: "hsn", label: "8543 — Biometric Attendance & Smart Access Terminals", value: "8543" },
+  { id: "hsn-8470", category: "hsn", label: "8470 — Smart Retail POS & Thermal Billing Terminals", value: "8470" },
+  { id: "hsn-9015", category: "hsn", label: "9015 — Solar Weather & Meteorological Monitoring Stations", value: "9015" }
+];
+
+const TRAI_FULL_CATALOG_ITEMS = [
+  { id: "cat-ai-agent", cmsSlug: "ai-automation", name: "AI Agent & Workflow Automation", description: "Custom autonomous AI agents, LLM orchestration, and workflow automation", hsn: "998314", unit: "Project", rate: 75000, taxRate: 18 },
+  { id: "cat-web-saas", cmsSlug: "web-development", name: "Custom Web & SaaS Platform Engineering", description: "Full-stack web application design, API architecture, and cloud deployment", hsn: "998314", unit: "Project", rate: 100000, taxRate: 18 },
+  { id: "cat-mobile-app", cmsSlug: "mobile-apps", name: "Mobile App Development (iOS & Android)", description: "Cross-platform or native mobile application build and store release", hsn: "998314", unit: "Project", rate: 120000, taxRate: 18 },
+  { id: "cat-devops-cloud", cmsSlug: "cloud-devops", name: "Cloud Architecture & DevOps Setup", description: "CI/CD pipelines, Cloudflare/AWS infrastructure, monitoring, and security hardening", hsn: "998315", unit: "Project", rate: 45000, taxRate: 18 },
+  { id: "cat-cto-retainer", cmsSlug: null, name: "Fractional CTO & Technical Advisory", description: "Architecture review, sprint leadership, and technical advisory retainer", hsn: "998313", unit: "Month", rate: 60000, taxRate: 18 },
+  { id: "cat-seo-growth", cmsSlug: null, name: "Technical SEO & Performance Engineering", description: "Core Web Vitals optimization, schema markup, and CMS growth engineering", hsn: "998361", unit: "Month", rate: 30000, taxRate: 18 },
+  { id: "cat-custom-software", cmsSlug: "custom-software", name: "Custom Software & API Systems", description: "Bespoke enterprise software, microservices APIs, and legacy system integration", hsn: "998314", unit: "Project", rate: 90000, taxRate: 18 },
+  { id: "cat-ecommerce", cmsSlug: "ecommerce-development", name: "E-Commerce Storefront Engineering", description: "High-converting Shopify, WooCommerce, or headless commerce storefronts and payments", hsn: "998314", unit: "Project", rate: 65000, taxRate: 18 },
+  { id: "cat-wordpress-cms", cmsSlug: "wordpress-cms-development", name: "WordPress & Headless CMS Development", description: "Custom WordPress themes, plugins, edge caching, and scalable editorial CMS builds", hsn: "998314", unit: "Project", rate: 40000, taxRate: 18 },
+  { id: "cat-flutter-app", cmsSlug: "flutter-app-development", name: "Cross-Platform App Development (Flutter)", description: "Single-codebase iOS and Android Flutter mobile apps with native performance", hsn: "998314", unit: "Project", rate: 110000, taxRate: 18 },
+  { id: "cat-app-store", cmsSlug: null, name: "App Store Publishing & Compliance Setup", description: "Apple App Store and Google Play release management, guideline compliance, and review approvals", hsn: "998319", unit: "Project", rate: 20000, taxRate: 18 },
+  { id: "cat-desktop-apps", cmsSlug: null, name: "Desktop Application Engineering", description: "Cross-platform macOS, Windows, and Linux desktop software and local integrations", hsn: "998314", unit: "Project", rate: 85000, taxRate: 18 },
+  { id: "cat-workflow-automation", cmsSlug: "workflow-automation", name: "Business Workflow & API Automation", description: "End-to-end CRM, ERP, WhatsApp, and SaaS workflow automation pipelines", hsn: "998314", unit: "Project", rate: 45000, taxRate: 18 },
+  { id: "cat-ai-voice-agents", cmsSlug: null, name: "AI Voice & Customer Support Agents", description: "Conversational AI voice bots, RAG knowledge bases, and 24/7 customer support automation", hsn: "998314", unit: "Project", rate: 65000, taxRate: 18 },
+  { id: "cat-lead-gen", cmsSlug: "lead-gen-scraping", name: "Lead Generation & Data Extraction Automation", description: "Automated B2B lead enrichment, web data pipelines, and CRM sync bots", hsn: "998319", unit: "Project", rate: 40000, taxRate: 18 },
+  { id: "cat-data-analytics", cmsSlug: "data-analytics", name: "Data Analytics, BI & ETL Pipelines", description: "Executive BI dashboards, data warehousing, ETL pipelines, and predictive reporting", hsn: "998314", unit: "Project", rate: 60000, taxRate: 18 },
+  { id: "cat-enterprise-erp", cmsSlug: "enterprise-platforms", name: "Enterprise Platforms, ERP & HRMS Systems", description: "Unified ERP workflows, HR/workforce portals, inventory, and role-based operations software", hsn: "998314", unit: "Project", rate: 150000, taxRate: 18 },
+  { id: "cat-custom-crm", cmsSlug: "custom-crm-development", name: "Custom CRM Development & Implementation", description: "Bespoke multi-pipeline CRM, lead scoring, billing sync, and full data ownership", hsn: "998314", unit: "Project", rate: 85000, taxRate: 18 },
+  { id: "cat-cybersecurity", cmsSlug: "cybersecurity", name: "Cybersecurity Audit & Zero-Trust Hardening", description: "VAPT security audits, OWASP/Cloudflare zero-trust hardening, and compliance readiness", hsn: "998313", unit: "Project", rate: 50000, taxRate: 18 },
+  { id: "cat-digital-marketing", cmsSlug: "digital-marketing", name: "Digital Marketing & Paid Growth Retainer", description: "Performance ads (Google/Meta/LinkedIn), funnel CRO, retention automation, and ROI tracking", hsn: "998361", unit: "Month", rate: 40000, taxRate: 18 },
+  { id: "cat-ui-ux-design", cmsSlug: "ui-ux-design", name: "UI/UX Product & Brand Identity Design", description: "Wireframes, high-fidelity Figma design systems, conversion UX, and brand identity", hsn: "998391", unit: "Project", rate: 45000, taxRate: 18 },
+  { id: "cat-motion-video", cmsSlug: "motion-video", name: "Motion Graphics & Product Explainer Video", description: "2D/3D product explainers, UI walkthrough animations, and launch videos", hsn: "999612", unit: "Project", rate: 35000, taxRate: 18 },
+  { id: "cat-ai-content", cmsSlug: "content-creation", name: "AI Content Creation & Creative Production", description: "Multi-channel AI copywriting, social creatives, audio/video assets, and editorial workflows", hsn: "998399", unit: "Month", rate: 25000, taxRate: 18 },
+  { id: "cat-sre-retainer", cmsSlug: null, name: "Managed Cloud & SRE Support Retainer", description: "24/7 uptime monitoring, CI/CD maintenance, observability, and SLA engineering support", hsn: "998316", unit: "Month", rate: 35000, taxRate: 18 },
+  { id: "cat-remote-monitoring", cmsSlug: "remote-monitoring", name: "Remote Monitoring Systems & 24/7 Telemetry", description: "Multi-site IoT, cold-chain, energy, NVR/CCTV, fleet, and server monitoring across all business verticals", hsn: "998316", unit: "Month", rate: 35000, taxRate: 18 },
+  { id: "cat-solar-rms", cmsSlug: "solar-remote-monitoring", name: "Solar RMS, Nodal API & Tender Telemetry AMC", description: "PM-KUSUM, MNRE & DISCOM solar remote monitoring software, inverter SCADA integration, and 5-year cloud AMC", hsn: "998316", unit: "Project", rate: 45000, taxRate: 18 },
+  { id: "prod-pulse-gx", cmsSlug: null, name: "TRAI Pulse-GX Industrial IoT Gateway", description: "RS-485/Modbus/OPC-UA to MQTT/4G LTE DIN-rail edge gateway with offline ring buffer", hsn: "8517", unit: "Project", rate: 14500, taxRate: 18 },
+  { id: "prod-solarlog-4g", cmsSlug: null, name: "TRAI SolarLog-4G RMS Tender Data Logger", description: "PM-KUSUM/MNRE 4G + RS-485 solar inverter data logger with 90-day offline buffer and DISCOM API push", hsn: "8517", unit: "Project", rate: 13500, taxRate: 18 },
+  { id: "prod-wms-station", cmsSlug: null, name: "TRAI MetStation Solar Weather Kit (WMS)", description: "Solar GHI/POA pyranometer, module/ambient PT100 sensors & RS-485 anemometer for tender PR% audits", hsn: "9015", unit: "Project", rate: 34000, taxRate: 18 },
+  { id: "prod-zeroexport", cmsSlug: null, name: "TRAI ZeroExport DG-PV Reverse Power Controller", description: "Sub-second inverter curtailment controller for rooftop zero-export and DG-PV synchronization", hsn: "9030", unit: "Project", rate: 22000, taxRate: 18 },
+  { id: "prod-coldguard", cmsSlug: null, name: "TRAI ColdGuard LoRaWAN Temp & Humidity Node", description: "Wireless -40C to +85C cold-chain and pharma WHO-GDP compliance sensor", hsn: "9025", unit: "Project", rate: 6800, taxRate: 18 },
+  { id: "prod-wattsense", cmsSlug: null, name: "TRAI WattSense 3-Phase Smart Energy & DG Meter", description: "CT-clamp 3-phase power quality, solar net generation, and DG runtime analyzer", hsn: "9030", unit: "Project", rate: 9500, taxRate: 18 },
+  { id: "prod-enviroair", cmsSlug: null, name: "TRAI EnviroAir IAQ & Cleanroom Compliance Sensor", description: "CO2, PM2.5, VOC, humidity, and cleanroom differential pressure monitor", hsn: "9027", unit: "Project", rate: 11200, taxRate: 18 },
+  { id: "prod-agroprobe", cmsSlug: null, name: "TRAI AgroProbe Soil & Pump Telemetry Kit", description: "IP68 solar soil NPK/moisture probe with remote 3-phase irrigation pump relay", hsn: "9031", unit: "Project", rate: 12500, taxRate: 18 },
+  { id: "prod-fleettrack", cmsSlug: null, name: "TRAI FleetTrack 4G CAN-Bus & Cold-Van GPS Tracker", description: "4G LTE vehicle telemetry with BLE cargo bay temp tags and geofencing", hsn: "8526", unit: "Project", rate: 4900, taxRate: 18 },
+  { id: "prod-watchtower", cmsSlug: null, name: "TRAI Watchtower SD-WAN & Heartbeat Router", description: "Dual-WAN + 4G failover router with local ONVIF NVR/CCTV and POS probe", hsn: "8517", unit: "Project", rate: 16500, taxRate: 18 },
+  { id: "prod-sensevision", cmsSlug: null, name: "TRAI SenseVision AI Edge NVR Box", description: "On-premise GPU/NPU edge AI appliance for PPE detection, ANPR gates, and footfall analytics", hsn: "8471", unit: "Project", rate: 38000, taxRate: 18 },
+  { id: "prod-bioaccess", cmsSlug: null, name: "TRAI BioAccess Cloud Attendance & Access Terminal", description: "AI face/fingerprint/RFID biometric terminal synced live with HRMS & ERP", hsn: "8543", unit: "Project", rate: 12900, taxRate: 18 },
+  { id: "prod-retailpos", cmsSlug: null, name: "TRAI RetailPOS Smart Countertop & Thermal Kit", description: "Dual-display Android POS billing terminal with 80mm thermal printer & QR display", hsn: "8470", unit: "Project", rate: 19500, taxRate: 18 },
+  { id: "prod-voicebox", cmsSlug: null, name: "TRAI VoiceBox Edge SIP / AI Telephony Bridge", description: "4G/GSM & PRI-to-SIP bridge connecting office telephony to TRAI AI Voice Agents", hsn: "8517", unit: "Project", rate: 15000, taxRate: 18 },
+  { id: "prod-cloudvault", cmsSlug: null, name: "TRAI CloudVault Zero-Trust Security Kit", description: "WireGuard/Cloudflare Tunnel hardware bastion paired with 5x FIDO2 MFA keys", hsn: "8471", unit: "Project", rate: 18000, taxRate: 18 }
+];
+
+const TRAI_CMS_SLUG_MAP = Object.fromEntries(
+  TRAI_FULL_CATALOG_ITEMS.filter(item => item.cmsSlug).map(item => [item.cmsSlug, item])
+);
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
@@ -65,6 +128,68 @@ export async function ensureDefaultBillingProfile(env) {
      )`
   ).run();
   return await env.DB.prepare("SELECT * FROM cms_billing_profiles WHERE id = 'default'").first();
+}
+
+async function ensureFullServiceCatalog(env) {
+  const seedKey = "accounts.catalog_seed_version";
+  const marker = await env.DB.prepare(
+    "SELECT value_json FROM cms_settings WHERE setting_key = ?"
+  ).bind(seedKey).first();
+  if (marker && marker.value_json === '"v4"') return;
+
+  for (const p of EXTRA_HSN_PRESETS) {
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO cms_billing_presets (id, category, label, value, created_by) VALUES (?, ?, ?, ?, 'system')"
+    ).bind(p.id, p.category, p.label, p.value).run();
+  }
+
+  const profile = await ensureDefaultBillingProfile(env);
+  const { results: existingCatalog = [] } = await env.DB.prepare(
+    "SELECT id, source_entry_id, name FROM cms_billing_catalog"
+  ).all();
+  const { results: cmsServices = [] } = await env.DB.prepare(
+    "SELECT id, slug FROM cms_entries WHERE content_type = 'service'"
+  ).all();
+
+  const existingIds = new Set(existingCatalog.map(c => c.id));
+  const existingNames = new Set(existingCatalog.map(c => String(c.name || "").trim().toLowerCase()));
+  const usedSourceIds = new Set(existingCatalog.map(c => c.source_entry_id).filter(Boolean));
+  const slugToEntryId = new Map(cmsServices.map(s => [s.slug, s.id]));
+
+  for (const item of TRAI_FULL_CATALOG_ITEMS) {
+    const matchedEntryId = item.cmsSlug ? (slugToEntryId.get(item.cmsSlug) || null) : null;
+    const linkEntryId = matchedEntryId && !usedSourceIds.has(matchedEntryId) ? matchedEntryId : null;
+
+    if (!existingIds.has(item.id) && !existingNames.has(item.name.toLowerCase())) {
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO cms_billing_catalog
+           (id, source_entry_id, name, description, hsn_code, unit, default_rate, currency, tax_rate, active, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'system', 'system')`
+      ).bind(
+        item.id,
+        linkEntryId,
+        item.name,
+        item.description,
+        item.hsn,
+        item.unit,
+        item.rate,
+        profile?.default_currency || "INR",
+        item.taxRate
+      ).run();
+      if (linkEntryId) usedSourceIds.add(linkEntryId);
+    } else if (linkEntryId) {
+      await env.DB.prepare(
+        "UPDATE cms_billing_catalog SET source_entry_id = ? WHERE (id = ? OR lower(name) = ?) AND source_entry_id IS NULL"
+      ).bind(linkEntryId, item.id, item.name.toLowerCase()).run();
+      usedSourceIds.add(linkEntryId);
+    }
+  }
+
+  await env.DB.prepare(
+    `INSERT INTO cms_settings (setting_key, value_json, updated_by, updated_at)
+     VALUES (?, '"v4"', 'system', datetime('now'))
+     ON CONFLICT(setting_key) DO UPDATE SET value_json = '"v4"', updated_at = datetime('now')`
+  ).bind(seedKey).run();
 }
 
 export function computeInvoiceTotals(rawItems, opts = {}) {
@@ -628,6 +753,7 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
   // -------------------------------------------------------------------------
   if (resource === "presets") {
     if (request.method === "GET" && !id) {
+      await ensureFullServiceCatalog(env);
       const { results = [] } = await env.DB.prepare(
         "SELECT * FROM cms_billing_presets ORDER BY category ASC, created_at ASC"
       ).all();
@@ -679,6 +805,7 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
   // -------------------------------------------------------------------------
   if (resource === "catalog") {
     if (request.method === "GET" && !id) {
+      await ensureFullServiceCatalog(env);
       const { results = [] } = await env.DB.prepare(
         "SELECT * FROM cms_billing_catalog ORDER BY active DESC, name ASC"
       ).all();
@@ -689,34 +816,61 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const denied = canWrite();
       if (denied) return denied;
       const profile = await ensureDefaultBillingProfile(env);
+      await ensureFullServiceCatalog(env);
       const { results: services = [] } = await env.DB.prepare(
         "SELECT id, title, slug, data_json FROM cms_entries WHERE content_type = 'service' ORDER BY title ASC"
       ).all();
 
       let imported = 0;
       for (const svc of services) {
-        const existing = await env.DB.prepare(
+        const existingBySource = await env.DB.prepare(
           "SELECT id FROM cms_billing_catalog WHERE source_entry_id = ?"
         ).bind(svc.id).first();
-        if (existing) continue;
+        if (existingBySource) continue;
 
+        let parsedData = {};
         let summary = "";
         try {
-          const parsedData = JSON.parse(svc.data_json || "{}");
+          parsedData = JSON.parse(svc.data_json || "{}");
           summary = cleanStr(parsedData.summary || parsedData.subtitle || "", 350);
         } catch {}
+
+        const mapped = TRAI_CMS_SLUG_MAP[svc.slug] || null;
+        if (mapped) {
+          const existingByName = await env.DB.prepare(
+            "SELECT id, source_entry_id FROM cms_billing_catalog WHERE id = ? OR lower(name) = ? LIMIT 1"
+          ).bind(mapped.id, mapped.name.toLowerCase()).first();
+          if (existingByName) {
+            if (!existingByName.source_entry_id) {
+              await env.DB.prepare(
+                "UPDATE cms_billing_catalog SET source_entry_id = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?"
+              ).bind(svc.id, member.email, existingByName.id).run();
+            }
+            continue;
+          }
+        }
+
+        const svcName = cleanStr(parsedData.billing_name || parsedData.service_name || mapped?.name || svc.title, 200);
+        const svcDesc = cleanStr(mapped?.description || summary, 400);
+        const svcHsn = cleanStr(parsedData.hsn_code || mapped?.hsn || "998314", 24) || "998314";
+        const svcUnit = cleanStr(parsedData.unit || mapped?.unit || "Project", 40) || "Project";
+        const svcRate = Math.max(0, round2(parsedData.default_rate ?? mapped?.rate ?? 0));
+        const svcTaxRate = Math.min(100, Math.max(0, Number(parsedData.tax_rate ?? mapped?.taxRate ?? profile.default_tax_rate ?? 18) || 0));
 
         await env.DB.prepare(
           `INSERT INTO cms_billing_catalog
              (id, source_entry_id, name, description, hsn_code, unit, default_rate, currency, tax_rate, active, created_by, updated_by)
-           VALUES (?, ?, ?, ?, '998314', 'Project', 0, ?, ?, 1, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
         ).bind(
           crypto.randomUUID(),
           svc.id,
-          cleanStr(svc.title, 200),
-          summary,
+          svcName,
+          svcDesc,
+          svcHsn,
+          svcUnit,
+          svcRate,
           profile.default_currency || "INR",
-          Number(profile.default_tax_rate ?? 18),
+          svcTaxRate,
           member.email,
           member.email
         ).run();

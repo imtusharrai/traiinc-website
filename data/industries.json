@@ -37,7 +37,27 @@
       "icon": "🚛",
       "name": "Logistics & Supply Chain",
       "desc": "Optimizing global trade with real-time tracking, warehouse automation, and predictive route optimization.",
-      "features": ["IoT Integration", "Route Optimization AI", "Warehouse Management", "Fleet Monitoring"]
+      "features": ["4G FleetTrack GPS", "Cold-Van Telemetry", "Warehouse Management", "Route Optimization AI"],
+      "link": "remote-monitoring.html#fleet",
+      "link_label": "Explore Fleet & Warehouse RMS →"
+    },
+    {
+      "id": "solar-energy",
+      "icon": "☀️",
+      "name": "Solar, EV & Energy Utilities",
+      "desc": "PM-KUSUM, MNRE, and DISCOM-compliant Solar Remote Monitoring Systems (RMS), Weather Stations (WMS), zero-export DG-PV controllers, and smart energy metering.",
+      "features": ["SolarLog-4G RMS", "MNRE / DISCOM Sync", "WMS Pyranometers", "DG-PV Zero-Export"],
+      "link": "solar-remote-monitoring.html",
+      "link_label": "Explore Solar RMS & Tenders →"
+    },
+    {
+      "id": "agritech",
+      "icon": "🌱",
+      "name": "AgriTech, Cold Storages & Fisheries",
+      "desc": "Remote monitoring for grain silos, cold storages, soil NPK/moisture probes, pond aerator automation, and agri-land registry digitization.",
+      "features": ["AgroProbe Soil IoT", "Silo Humidity Alerts", "Automated Pump Relay", "GIS Land Digitization"],
+      "link": "remote-monitoring.html#cold-chain",
+      "link_label": "Explore Agri & Cold-Chain RMS →"
     },
     {
       "id": "edtech",

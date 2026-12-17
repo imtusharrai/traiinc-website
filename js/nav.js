@@ -60,154 +60,121 @@
             type: "layered",
             categories: [
                 {
-                    id: "ai-automation",
-                    label: "AI & Agentic Automation",
-                    hasChildren: true,
-                    href: "ai-automation.html",
-                    subitems: [
-                        { label: "Autonomous Workflow Agents", href: "ai-automation.html#workflows", desc: "Rule-driven & LLM agents executing back-office tasks" },
-                        { label: "Enterprise RAG & Knowledge Systems", href: "ai-automation.html#customer-service", desc: "Secure multi-tenant search over proprietary business data" },
-                        { label: "Multi-Agent System (MAS) Networks", href: "ai-automation.html#mas", desc: "Distributed autonomous agent swarms for complex operations" },
-                        { label: "AI Voice & Telephony Agents", href: "ai-automation.html#voice-agents", desc: "Human-grade conversational voice agents for sales & support" },
-                        { label: "Lead Gen & Scraping Pipelines", href: "ai-automation.html#lead-gen", desc: "Automated prospecting, web data extraction & CRM sync" },
-                        { label: "Predictive Analytics & Data Pipelines", href: "data-analytics.html", desc: "Real-time dashboards, dbt models & Apache Spark ETL" }
-                    ],
-                    miniFeature: {
-                        title: "Autonomous <span class='highlight'>Intelligence</span>",
-                        desc: "Deploy custom agentic infrastructure that operates 24/7 with senior architect oversight.",
-                        ctaLabel: "Explore AI Solutions →",
-                        ctaHref: "ai-automation.html"
-                    }
-                },
-                {
-                    id: "custom-software",
-                    label: "Custom Software & Web",
+                    id: "software-ai-systems",
+                    label: "Software, Apps & AI Systems",
                     hasChildren: true,
                     href: "custom-software.html",
                     subitems: [
-                        { label: "Bespoke Web Applications", href: "custom-software.html#web-apps", desc: "High-throughput React, Next.js & Node.js platforms" },
-                        { label: "Multi-Tenant SaaS Architecture", href: "custom-software.html#saas", desc: "Scalable subscription products with billing & RBAC" },
-                        { label: "High-Performance API Systems", href: "custom-software.html#api", desc: "Zero-latency REST & GraphQL microservice backends" },
-                        { label: "Modern Headless CMS Platforms", href: "custom-software.html#cms", desc: "Edge-cached dynamic content delivery architectures" },
-                        { label: "Enterprise Systems Integration", href: "custom-software.html#integration", desc: "Bi-directional sync between legacy databases & cloud APIs" },
-                        { label: "Custom E-Commerce Architectures", href: "custom-software.html#ecommerce", desc: "High-volume transactional storefronts & payment gateways" }
+                        { label: "Custom Software, SaaS & APIs", href: "custom-software.html", desc: "React, Next.js, Node.js & microservice backends with 100% IP ownership" },
+                        { label: "AI Agents, RAG & Voice Bots", href: "ai-automation.html", desc: "Autonomous workflow swarms, enterprise RAG search & AI telephony agents" },
+                        { label: "Mobile Apps & Flutter Engineering", href: "mobile-apps.html", desc: "Native iOS/Android, 60fps Flutter & App Store Publishing compliance" },
+                        { label: "Custom CRM, ERP & Billing Systems", href: "enterprise-platforms.html", desc: "Zero per-seat inventory, dealership CRM, HRMS & GST billing engines" },
+                        { label: "E-Commerce & CMS Engineering", href: "custom-software.html#ecommerce", desc: "High-converting Shopify, WooCommerce, headless commerce & WordPress" },
+                        { label: "Product Strategy & UI/UX Design", href: "ui-ux-design.html", desc: "User behavioral research, Figma design systems & conversion UX" }
                     ],
                     miniFeature: {
-                        title: "Production-Grade <span class='highlight'>Engineering</span>",
-                        desc: "Zero-bloat, modular software systems engineered for enterprise longevity.",
-                        ctaLabel: "Explore Custom Software →",
-                        ctaHref: "custom-software.html"
+                        title: "Full-Stack <span class='highlight'>Engineering</span>",
+                        desc: "Production web, mobile, ERP, and AI systems architected by senior engineers.",
+                        ctaLabel: "Explore All Solutions →",
+                        ctaHref: "solutions.html"
                     }
                 },
                 {
-                    id: "enterprise-platforms",
-                    label: "Enterprise Platforms & Cloud",
+                    id: "cloud-monitoring",
+                    label: "Cloud, Security & Remote Monitoring",
                     hasChildren: true,
-                    href: "enterprise-platforms.html",
+                    href: "remote-monitoring.html",
                     subitems: [
-                        { label: "Custom ERP & Supply Chain", href: "enterprise-platforms.html#erp", desc: "Multi-facility inventory, logistics & billing engines" },
-                        { label: "Enterprise CRM & Dealership Platforms", href: "enterprise-platforms.html#crm", desc: "Lead distribution, sales tracking & automated pipelines" },
-                        { label: "Cloud Migration & Architecture (AWS/GCP)", href: "cloud-devops.html#migration", desc: "Zero-downtime database and infrastructure cutovers" },
-                        { label: "CI/CD & Kubernetes Orchestration", href: "cloud-devops.html#cicd", desc: "Automated testing, container clusters & blue-green deploys" },
-                        { label: "Infrastructure as Code (Terraform)", href: "cloud-devops.html#iac", desc: "Deterministic multi-cloud provisioning & compliance" },
-                        { label: "SOC 2 & Zero-Trust Governance", href: "enterprise-platforms.html#security", desc: "Pen-testing, encryption at rest/transit & audit logging" }
+                        { label: "Remote Monitoring (All Business Verticals)", href: "remote-monitoring.html", desc: "24/7 factory PLC, cold-chain, hospital, retail POS/NVR, fleet & server telemetry" },
+                        { label: "Solar RMS & PSU / Govt Tenders", href: "solar-remote-monitoring.html", desc: "PM-KUSUM, MNRE & DISCOM data loggers, WMS weather stations & DG-PV zero-export" },
+                        { label: "Cloud Architecture & DevOps CI/CD", href: "cloud-devops.html", desc: "AWS, GCP & Cloudflare migrations, Kubernetes, Terraform & FinOps" },
+                        { label: "Cybersecurity Audits & Zero-Trust", href: "cybersecurity.html", desc: "VAPT testing, SOC 2 / HIPAA / GDPR hardening & Bastion security" },
+                        { label: "Data Analytics, BI & ETL Pipelines", href: "data-analytics.html", desc: "Live telemetry dashboards, Airflow/dbt pipelines & data warehousing" },
+                        { label: "Cold-Chain & Smart Energy Telemetry", href: "remote-monitoring.html#cold-chain", desc: "WHO-GDP/FSSAI -80°C compliance & 3-phase DG/power monitoring" }
                     ],
                     miniFeature: {
-                        title: "Enterprise <span class='highlight'>Reliability</span>",
-                        desc: "High-availability cloud infrastructure engineered for 99.99% uptime.",
-                        ctaLabel: "Explore Enterprise Platforms →",
-                        ctaHref: "enterprise-platforms.html"
+                        title: "Zero <span class='highlight'>Blind Spots</span>",
+                        desc: "24/7 cloud, infrastructure, and field-asset telemetry engineered for 99.98% uptime.",
+                        ctaLabel: "Explore Remote Monitoring →",
+                        ctaHref: "remote-monitoring.html"
                     }
                 },
                 {
-                    id: "mobile-apps",
-                    label: "Mobile Application Engineering",
+                    id: "products-devices",
+                    label: "Connected Products & Edge Devices",
                     hasChildren: true,
-                    href: "mobile-apps.html",
+                    href: "products.html",
                     subitems: [
-                        { label: "Native iOS & Android Engineering", href: "mobile-apps.html#native", desc: "Swift & Kotlin native apps optimized for performance" },
-                        { label: "Cross-Platform Flutter Apps", href: "mobile-apps.html#flutter", desc: "Single codebase with 60fps native performance across iOS & Android" },
-                        { label: "Offline-First Mobile Architecture", href: "mobile-apps.html#native", desc: "Local SQLite caching with resilient background sync" },
-                        { label: "App Store Publishing & Compliance", href: "mobile-apps.html#publishing", desc: "Apple App Store & Google Play guideline certification" },
-                        { label: "Enterprise Mobile Security", href: "mobile-apps.html#compliances", desc: "Biometric authentication, data encryption & secure storage" }
+                        { label: "All Products & Edge Devices (15 Kits)", href: "products.html", desc: "Pre-configured hardware billed with GST HSN codes for instant rollout" },
+                        { label: "SolarLog-4G RMS & Weather Kits (WMS)", href: "products.html", desc: "PM-KUSUM/DISCOM solar loggers, pyranometers & DG-PV zero-export controllers" },
+                        { label: "Pulse-GX Gateway & ColdGuard Nodes", href: "products.html", desc: "Industrial Modbus/RS-485 gateways & wireless LoRaWAN cold-chain sensors" },
+                        { label: "WattSense Energy & FleetTrack GPS", href: "products.html", desc: "3-phase CT power analyzers & 4G CAN-Bus cold-van vehicle trackers" },
+                        { label: "BioAccess Terminals & RetailPOS Kits", href: "products.html", desc: "Cloud biometric HRMS terminals & dual-screen Android GST billing POS" },
+                        { label: "SenseVision AI NVR & Watchtower SD-WAN", href: "products.html", desc: "Edge GPU computer vision NVR & multi-branch 4G failover routers" }
                     ],
                     miniFeature: {
-                        title: "Seamless <span class='highlight'>Mobile UX</span>",
-                        desc: "From concept to App Store feature in rapid milestone-driven sprints.",
-                        ctaLabel: "Explore Mobile Apps →",
-                        ctaHref: "mobile-apps.html"
+                        title: "Hardware + <span class='highlight'>Cloud</span>",
+                        desc: "Plug-and-play IoT devices & edge hardware connected straight into TRAI software.",
+                        ctaLabel: "Browse Products Catalog →",
+                        ctaHref: "products.html"
                     }
                 },
                 {
-                    id: "ui-ux-design",
-                    label: "Product Strategy & UI/UX Design",
+                    id: "growth-launchpad",
+                    label: "Growth, Content & Startup Launchpad",
                     hasChildren: true,
-                    href: "ui-ux-design.html",
+                    href: "incubator.html",
                     subitems: [
-                        { label: "User Research & Journey Mapping", href: "ui-ux-design.html#research", desc: "Customer journey mapping & friction-reduction analysis" },
-                        { label: "Interactive Figma Prototyping", href: "ui-ux-design.html#prototyping", desc: "Clickable high-fidelity prototypes tested with real users" },
-                        { label: "Living Design Systems & Tokens", href: "ui-ux-design.html#design-systems", desc: "Scalable component libraries in Figma and production code" },
-                        { label: "High-Conversion Interface Design", href: "ui-ux-design.html#conversion", desc: "Data-driven UI iterations that lift retention & conversion" },
-                        { label: "Comprehensive Brand Identity Systems", href: "ui-ux-design.html#branding", desc: "Logomarks, design guidelines & visual identity standards" },
-                        { label: "Design-to-Code Engineering Handoff", href: "ui-ux-design.html#handoff", desc: "Pixel-perfect CSS specs and component documentation" }
+                        { label: "30-Day Startup Incubator & MVP", href: "incubator.html", desc: "Production MVP, 12-slide investor deck & 3-year financial model" },
+                        { label: "DPIIT, SISFS Grants & Scope Estimator", href: "ai-engineering.html#estimator", desc: "Interactive architecture estimator, Seed Fund DPR & founder sprints" },
+                        { label: "Digital Marketing, SEO & GEO", href: "digital-marketing.html", desc: "Technical SEO, AI Search visibility, Google Maps & high-ROAS paid ads" },
+                        { label: "WhatsApp Business & Retention Funnels", href: "digital-marketing.html#nurturing", desc: "Automated WhatsApp sales journeys, drip email & CRM lead routing" },
+                        { label: "AI Content & Motion Explainer Video", href: "content-creation.html", desc: "Technical copywriting, 2D/3D product videos & brand media production" },
+                        { label: "B2B Lead Gen & Scraping Automation", href: "lead-gen-scraping.html", desc: "Automated prospecting, data enrichment & CRM pipeline sync" }
                     ],
                     miniFeature: {
-                        title: "Interfaces That <span class='highlight'>Convert</span>",
-                        desc: "World-class digital product design backed by user behavioral data.",
-                        ctaLabel: "Explore UI/UX Design →",
-                        ctaHref: "ui-ux-design.html"
-                    }
-                },
-                {
-                    id: "digital-marketing",
-                    label: "Digital Marketing & Growth",
-                    hasChildren: true,
-                    href: "digital-marketing.html",
-                    subitems: [
-                        { label: "Search Engine Optimization (SEO & GEO)", href: "digital-marketing.html#organic", desc: "Technical SEO, Generative AI Search & Google Maps ranking" },
-                        { label: "Performance Paid Advertising (PPC)", href: "digital-marketing.html#paid", desc: "High-ROAS Google Search, Meta Ads & cross-channel retargeting" },
-                        { label: "WhatsApp & Direct Automation", href: "digital-marketing.html#nurturing", desc: "Official WhatsApp Business API journeys, automated email sequences & SMS funnels" },
-                        { label: "Strategy, Tech & CRO Analytics", href: "digital-marketing.html#strategy", desc: "Conversion rate optimization, user funnel analytics & marketing automation" },
-                        { label: "AI Content & Video Creation", href: "content-creation.html", desc: "AI-augmented content pipelines, technical copywriting & explainers" },
-                        { label: "B2B Lead Generation & Scraping", href: "digital-marketing.html#organic", desc: "High-intent B2B prospect lists, data enrichment & automated outbound" }
-                    ],
-                    miniFeature: {
-                        title: "Data-Driven <span class='highlight'>Growth</span>",
-                        desc: "Turn organic search and paid traffic into predictable revenue with automated retention pipelines.",
-                        ctaLabel: "Explore Digital Marketing →",
-                        ctaHref: "digital-marketing.html"
+                        title: "Launch & <span class='highlight'>Scale Faster</span>",
+                        desc: "From 30-day investor-ready MVPs to automated SEO, WhatsApp, and AI content pipelines.",
+                        ctaLabel: "Explore Startup Incubator →",
+                        ctaHref: "incubator.html"
                     }
                 }
             ]
         },
 
-        incubator: {
-            label: "Startup Incubator & Funding",
+        whoWeServe: {
+            label: "Who We Serve",
             type: "flat",
             cols: [
                 {
-                    heading: "Zero-to-One Launchpad",
+                    heading: "By Business Size & Tenders",
                     items: [
-                        { icon: navIcons.startups, label: "Zero-to-One Incubation", href: "incubator.html#incubation", desc: "Idea validation, market sizing & lean system architecture" },
-                        { icon: navIcons.rocket, label: "30-Day MVP Launchpad", href: "incubator.html#mvp-launchpad", desc: "Live web/mobile product with auth, payments & admin" },
-                        { icon: navIcons.pitch, label: "Seed & Grant Readiness", href: "incubator.html#funding-readiness", desc: "12-15 slide pitch deck, 3-year model & investor data room" }
+                        { icon: navIcons.startups, label: "Startups & Founders", href: "startups.html", desc: "30-day MVPs, mobile apps & equity-free founder sprints" },
+                        { icon: navIcons.rocket, label: "Startup Incubator & Funding", href: "incubator.html", desc: "Investor decks, DPIIT/SISFS grants & MVP launchpad" },
+                        { icon: navIcons.d2c, label: "Micro, Retail & D2C MSMEs", href: "d2c.html", desc: "E-Commerce stores, RetailPOS, BioAccess & WhatsApp AI" },
+                        { icon: navIcons.smb, label: "Growing SMBs & Multi-Branch", href: "smb.html", desc: "Custom CRM/ERP, Fleet GPS & Watchtower branch monitoring" },
+                        { icon: navIcons.enterprise, label: "Large Enterprises & Industrial", href: "enterprise.html", desc: "Factory/cold-chain IoT telemetry, AI agents & SOC-2 cloud" },
+                        { icon: navIcons.grants, label: "Solar, PSU & Govt Tenders", href: "solar-remote-monitoring.html", desc: "PM-KUSUM/MNRE RMS loggers, WMS & 5-year nodal API SLA" }
                     ]
                 },
                 {
-                    heading: "Funding & Applications",
+                    heading: "By Industry Vertical",
                     items: [
-                        { icon: navIcons.grants, label: "DPIIT & SISFS Grants", href: "incubator.html#grants", desc: "Startup India Seed Fund & grant DPR documentation support" },
-                        { icon: navIcons.cohort, label: "Apply for 2026 Cohort", href: "incubator.html#apply", desc: "Fixed-fee founder sprints or hybrid venture co-build partnership" },
-                        { icon: navIcons.ai, label: "Scope & Funding Estimator", href: "ai-engineering.html#estimator", desc: "Calculate sprint timeline, tech stack & funding checklist" }
+                        { icon: navIcons.manufacturing, label: "Manufacturing, Solar & Energy", href: "industries.html#solar-energy", desc: "PLC telemetry, solar RMS tenders & DG zero-export control" },
+                        { icon: navIcons.healthcare, label: "Healthcare, Pharma & Cold Chains", href: "industries.html#healthcare", desc: "WHO-GDP -80°C vaccine sensors, cleanroom IAQ & patient portals" },
+                        { icon: navIcons.logistics, label: "Logistics, Fleet & AgriTech", href: "industries.html#logistics", desc: "4G CAN-Bus GPS, cold-van monitoring & silo/soil IoT" },
+                        { icon: navIcons.ecommerce, label: "Retail, QSR, E-Commerce & Travel", href: "industries.html#ecommerce", desc: "Omnichannel storefronts, POS kits & store NVR uptime probes" },
+                        { icon: navIcons.fintech, label: "FinTech, Real Estate & EdTech", href: "industries.html#fintech", desc: "ATM/kiosk heartbeat, smart HVAC metering & secure platforms" },
+                        { icon: navIcons.globe, label: "All 12+ Industries Overview", href: "industries.html", desc: "Compare software + monitoring + device stacks per sector" }
                     ]
                 }
             ],
             featured: {
-                stat: "30-Day Launchpad",
-                title: "Working Software Gets Funded",
-                desc: "Investors fund working traction, not slide decks alone. We take you from napkin idea to live product and investor data room in 30 days.",
-                ctaLabel: "Launch Your Startup / MVP →",
-                ctaHref: "incubator.html"
+                stat: "1 Company · Every Scale",
+                title: "Tailored Software + Hardware Bundles",
+                desc: "Whether you're launching an MVP, digitizing a store, monitoring 50 factories, or bidding on Solar RMS tenders — see the exact stack built for your size.",
+                ctaLabel: "Explore Solutions Matrix →",
+                ctaHref: "solutions.html"
             }
         },
 
@@ -427,12 +394,15 @@
                 <a href="index.html" class="logo" aria-label="Trai Inc"><span class="nav-brand-wordmark"><span class="brand-text">Trai</span><span class="brand-accent">Inc</span></span></a>
                 <ul class="nav-links" id="nav-links">
                     <li class="has-dropdown">
-                        <a href="solutions.html" class="${['solutions','ai-engineering','ai-automation','mobile-apps','web-development','custom-software','cloud-devops','enterprise-platforms','data-analytics','ui-ux-design','digital-marketing','content-creation'].includes(page)?'active':''}">${navData.services.label} ${chevronDown}</a>
+                        <a href="solutions.html" class="${['solutions','ai-engineering','ai-automation','mobile-apps','web-development','custom-software','cloud-devops','enterprise-platforms','data-analytics','ui-ux-design','digital-marketing','content-creation','remote-monitoring'].includes(page)?'active':''}">${navData.services.label} ${chevronDown}</a>
                         ${buildDropdown('services', navData.services)}
                     </li>
+                    <li>
+                        <a href="products.html" class="${page === 'products' ? 'active' : ''}">Products</a>
+                    </li>
                     <li class="has-dropdown">
-                        <a href="incubator.html" class="${['incubator','startups','funding-readiness'].includes(page)?'active':''}">${navData.incubator.label} ${chevronDown}</a>
-                        ${buildDropdown('incubator', navData.incubator)}
+                        <a href="industries.html" class="${['industries','incubator','startups','d2c','msmes','smb','enterprise','solar-remote-monitoring','funding-readiness'].includes(page)?'active':''}">${navData.whoWeServe.label} ${chevronDown}</a>
+                        ${buildDropdown('whoWeServe', navData.whoWeServe)}
                     </li>
                     <li class="has-dropdown">
                         <a href="clients.html" class="${['clients','case-studies','bhu-master','om-group','workezy','dashak-pharma'].includes(page)?'active':''}">${navData.caseStudies.label} ${chevronDown}</a>
@@ -604,18 +574,21 @@
                     <li><a href="mobile-apps.html">Mobile App Engineering</a></li>
                     <li><a href="enterprise-platforms.html">Enterprise CRM &amp; ERP</a></li>
                     <li><a href="cloud-devops.html">Cloud Native &amp; DevOps</a></li>
+                    <li><a href="remote-monitoring.html">Remote Monitoring Systems</a></li>
+                    <li><a href="solar-remote-monitoring.html">Solar RMS &amp; Tenders</a></li>
+                    <li><a href="products.html">Products &amp; Edge Devices</a></li>
                     <li><a href="digital-marketing.html">Digital Marketing &amp; Growth</a></li>
                     <li><a href="data-analytics.html">Data &amp; Edge Pipelines</a></li>
                 </ul>
             </div>
             <div class="link-group">
-                <h4>Startup Incubator</h4>
+                <h4>Segments &amp; Incubator</h4>
                 <ul>
-                    <li><a href="incubator.html">Startup Incubator &amp; Funding</a></li>
-                    <li><a href="incubator.html#mvp-launchpad">30-Day MVP Launchpad</a></li>
-                    <li><a href="incubator.html#funding-readiness">Seed &amp; Grant Readiness</a></li>
-                    <li><a href="incubator.html#grants">DPIIT &amp; SISFS Grants</a></li>
-                    <li><a href="incubator.html#apply">Apply for 2026 Cohort</a></li>
+                    <li><a href="industries.html">Industries &amp; Verticals</a></li>
+                    <li><a href="d2c.html">Retail &amp; D2C MSMEs</a></li>
+                    <li><a href="smb.html">Growing SMBs</a></li>
+                    <li><a href="enterprise.html">Large Enterprises</a></li>
+                    <li><a href="incubator.html">Startup Incubator &amp; MVP</a></li>
                     <li><a href="startups.html">Startups Program</a></li>
                     <li><a href="ai-engineering.html#estimator">Scope Estimator</a></li>
                 </ul>

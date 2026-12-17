@@ -1,0 +1,287 @@
+{
+  "hero": {
+    "mini_title": "HARDWARE + SOFTWARE ECOSYSTEM",
+    "title": "Products &amp; <em class=\"hero-cosmos-ai\">Edge Devices</em>",
+    "description": "Field-ready IoT gateways, cold-chain sensors, smart energy meters, AI vision boxes, biometric terminals, and retail POS kits — pre-configured for TRAI Inc software and Remote Monitoring Systems.",
+    "primary_cta": "Request Hardware Quote",
+    "primary_href": "contact.html?service=products-devices",
+    "secondary_cta": "Remote Monitoring Systems →",
+    "secondary_href": "remote-monitoring.html"
+  },
+  "stats": [
+    { "value": "12+", "label": "Edge Products & Kits" },
+    { "value": "8+", "label": "Business Verticals" },
+    { "value": "HSN/GST", "label": "Tax-Invoice Ready" },
+    { "value": "Plug & Play", "label": "Cloud Pre-Provisioned" }
+  ],
+  "categories": [
+    "All Products & Devices",
+    "Solar & Energy RMS",
+    "Remote Monitoring & IoT",
+    "Fleet, Retail & Biometrics",
+    "IT, Vision & AI Edge"
+  ],
+  "products": [
+    {
+      "id": "trai-pulse-gx",
+      "name": "TRAI Pulse-GX Industrial IoT Gateway",
+      "sku": "TI-GW-401",
+      "category": "Remote Monitoring & IoT",
+      "badge": "Core Telemetry Gateway",
+      "hsn": "8517",
+      "price_label": "₹14,500",
+      "unit": "Unit",
+      "icon": "📡",
+      "related_service": { "label": "Remote Monitoring Systems", "href": "remote-monitoring.html" },
+      "business_categories": ["Manufacturing & Factories", "Commercial Real Estate", "Utilities"],
+      "desc": "Rugged DIN-rail edge gateway bridging Modbus RTU/TCP, RS-485, OPC-UA, and legacy PLC machines to encrypted MQTT/HTTPS cloud pipelines with local offline buffering.",
+      "specs": ["RS-485 / Modbus RTU & TCP", "4G LTE + Dual Ethernet", "DIN-Rail IP40 Metal Enclosure", "Offline Ring Buffer (72 hrs)"]
+    },
+    {
+      "id": "trai-coldguard-node",
+      "name": "TRAI ColdGuard LoRaWAN Temp & Humidity Node",
+      "sku": "TI-CG-204",
+      "category": "Remote Monitoring & IoT",
+      "badge": "WHO-GDP / FSSAI Ready",
+      "hsn": "9025",
+      "price_label": "₹6,800",
+      "unit": "Unit",
+      "icon": "🌡️",
+      "related_service": { "label": "Remote Monitoring & Healthcare", "href": "remote-monitoring.html#cold-chain" },
+      "business_categories": ["Healthcare & Pharma", "Food & QSR Cold Storage", "D2C Warehouses"],
+      "desc": "High-accuracy wireless freezer, chiller, and cleanroom logger (-40°C to +85°C with external cryogenic probe support) built for uninterrupted regulatory audit compliance.",
+      "specs": ["±0.2°C Calibrated Accuracy", "Up to 3-Year Battery Life", "Door-Open Magnetic Reed Input", "Instant WhatsApp / Voice Breach Alerts"]
+    },
+    {
+      "id": "trai-solarlog-4g",
+      "name": "TRAI SolarLog-4G RMS Tender Data Logger",
+      "sku": "TI-SL-400",
+      "category": "Solar & Energy RMS",
+      "badge": "PM-KUSUM / MNRE Ready",
+      "hsn": "8517",
+      "price_label": "₹13,500",
+      "unit": "Unit",
+      "icon": "☀️",
+      "related_service": { "label": "Solar RMS & Tenders", "href": "solar-remote-monitoring.html" },
+      "business_categories": ["PM-KUSUM / MNRE Tenders", "DISCOM & PSU Solar", "C&I Solar EPCs"],
+      "desc": "Industrial 4G/Ethernet solar inverter data logger supporting up to 32 string/central inverters and MFM meters with automated push to MNRE, UPNEDA, SECI, and state DISCOM RMS portals.",
+      "specs": ["RS-485 / Modbus RTU & TCP (40+ Brands)", "90-Day Offline Ring Buffer Backfill", "Nodal Portal API Push (1–15 Min)", "Dual-SIM 4G LTE + RJ45 Ethernet"]
+    },
+    {
+      "id": "trai-wms-station",
+      "name": "TRAI MetStation Solar Weather Kit (WMS)",
+      "sku": "TI-WMS-90",
+      "category": "Solar & Energy RMS",
+      "badge": "IEC / Tender WMS",
+      "hsn": "9015",
+      "price_label": "₹34,000",
+      "unit": "Kit",
+      "icon": "🌦️",
+      "related_service": { "label": "Solar RMS & Tenders", "href": "solar-remote-monitoring.html#wms" },
+      "business_categories": ["Utility Solar Plants", "Ground-Mount Tenders", "O&M Audits"],
+      "desc": "Pre-calibrated solar weather monitoring station with GHI/POA pyranometer, PT100 module/ambient temperature sensors, and RS-485 anemometer for automated Performance Ratio (PR%) verification.",
+      "specs": ["Secondary Standard / Class-C Pyranometer", "Module Back-Sheet + Ambient PT100", "3-Cup / Ultrasonic Wind Speed Sensor", "Direct RS-485 Modbus Integration"]
+    },
+    {
+      "id": "trai-zeroexport-dg",
+      "name": "TRAI ZeroExport DG-PV Reverse Power Controller",
+      "sku": "TI-ZE-300",
+      "category": "Solar & Energy RMS",
+      "badge": "DG-PV & Zero Export",
+      "hsn": "9030",
+      "price_label": "₹22,000",
+      "unit": "Unit",
+      "icon": "⚡",
+      "related_service": { "label": "Solar RMS & DG Sync", "href": "solar-remote-monitoring.html#dg-pv" },
+      "business_categories": ["Factories & Plants", "Hospitals & Campuses", "Net-Metering Rooftops"],
+      "desc": "Sub-second closed-loop inverter curtailment controller enforcing zero reverse export to the grid and protecting Diesel Generators from reverse-power tripping.",
+      "specs": ["< 500ms Closed-Loop Curtailment", "Monitors Grid + DG AMF Inputs", "CT Class-0.5 Metering Included", "Remote Override & Audit Logs"]
+    },
+    {
+      "id": "trai-wattsense-meter",
+      "name": "TRAI WattSense 3-Phase Smart Energy & DG Meter",
+      "sku": "TI-EM-310",
+      "category": "Solar & Energy RMS",
+      "badge": "Energy & Solar",
+      "hsn": "9030",
+      "price_label": "₹9,500",
+      "unit": "Unit",
+      "icon": "⚡",
+      "related_service": { "label": "Remote Energy & Solar", "href": "remote-monitoring.html#energy" },
+      "business_categories": ["Solar & EV Charging", "Factories", "Hospitals & Commercial Buildings"],
+      "desc": "Non-intrusive CT-clamp 3-phase power analyzer tracking kWh, power factor, phase imbalance, diesel generator runtime, and solar inverter net generation in real time.",
+      "specs": ["Split-Core CT Clamps (No Rewiring)", "DG Runtime & Fuel Sensor Port", "Wi-Fi + RS-485 + 4G Ready", "Surge & Outage Event Logs"]
+    },
+    {
+      "id": "trai-enviroair-iaq",
+      "name": "TRAI EnviroAir IAQ & Cleanroom Sensor",
+      "sku": "TI-EA-118",
+      "category": "Remote Monitoring & IoT",
+      "badge": "Compliance & Safety",
+      "hsn": "9027",
+      "price_label": "₹11,200",
+      "unit": "Unit",
+      "icon": "🌬️",
+      "related_service": { "label": "Cybersecurity & Compliance", "href": "cybersecurity.html" },
+      "business_categories": ["Pharma Cleanrooms", "Hospitals & ICUs", "Smart Offices & Labs"],
+      "desc": "Continuous indoor air quality and cleanroom monitor measuring PM2.5, CO2, TVOC, ambient noise, and differential room pressure with real-time HVAC automation hooks.",
+      "specs": ["CO2, PM2.5, VOC & Humidity", "Differential Pressure Port", "BACnet / Modbus / MQTT Output", "Automated Audit PDF Reports"]
+    },
+    {
+      "id": "trai-agroprobe-kit",
+      "name": "TRAI AgroProbe Soil & Pump Telemetry Kit",
+      "sku": "TI-AG-502",
+      "category": "Remote Monitoring & IoT",
+      "badge": "AgriTech & Silo IoT",
+      "hsn": "9031",
+      "price_label": "₹12,500",
+      "unit": "Kit",
+      "icon": "🌱",
+      "related_service": { "label": "AgriTech & Remote Monitoring", "href": "remote-monitoring.html" },
+      "business_categories": ["AgriTech Farms", "Cold Storages", "Fisheries & Greenhouses"],
+      "desc": "IP68 waterproof field station measuring soil moisture, EC, pH, NPK, and water-tank/pond levels with solar charging and remote starter relay control for irrigation pumps.",
+      "specs": ["IP68 Weatherproof Enclosure", "Solar Panel + LiFePO4 Backup", "3-Phase Pump & Valve Relay Control", "LoRa / 4G Long-Range Link"]
+    },
+    {
+      "id": "trai-fleettrack-gps",
+      "name": "TRAI FleetTrack 4G CAN-Bus & Cold-Van Tracker",
+      "sku": "TI-FT-440",
+      "category": "Fleet, Retail & Biometrics",
+      "badge": "Fleet & Logistics",
+      "hsn": "8526",
+      "price_label": "₹4,900",
+      "unit": "Unit",
+      "icon": "🚛",
+      "related_service": { "label": "Enterprise Supply Chain & Fleet", "href": "enterprise-platforms.html" },
+      "business_categories": ["Logistics & 3PL", "Pharma Distribution", "Field Service Fleets"],
+      "desc": "Industrial 4G GPS + BLE sensor hub tracking real-time vehicle routes, engine CAN-Bus telemetry, fuel cap events, and refrigerated cargo bay temperatures.",
+      "specs": ["4G LTE + 2G Fallback + GNSS", "Supports up to 4 BLE Temp Tags", "Remote Immobilizer & Geo-Fencing", "Internal 6-Hour Tamper Battery"]
+    },
+    {
+      "id": "trai-watchtower-sdwan",
+      "name": "TRAI Watchtower SD-WAN & Heartbeat Router",
+      "sku": "TI-WT-700",
+      "category": "IT, Vision & AI Edge",
+      "badge": "Branch & IT Uptime",
+      "hsn": "8517",
+      "price_label": "₹16,500",
+      "unit": "Unit",
+      "icon": "🛡️",
+      "related_service": { "label": "Cloud, Network & SRE", "href": "cloud-devops.html" },
+      "business_categories": ["Multi-Branch Offices", "FinTech / ATMs & Kiosks", "Retail Chains"],
+      "desc": "Zero-touch branch edge router with automatic fiber-to-4G failover plus built-in probe agent monitoring local NVR/CCTV recording health, POS terminals, and printers.",
+      "specs": ["Dual-WAN + Embedded 4G Failover", "ONVIF CCTV & POS Heartbeat Probe", "WireGuard / Cloudflare Zero-Trust", "Remote Web Shell & Fleet OTA"]
+    },
+    {
+      "id": "trai-sensevision-ai",
+      "name": "TRAI SenseVision AI Edge NVR Box",
+      "sku": "TI-SV-880",
+      "category": "IT, Vision & AI Edge",
+      "badge": "Edge Computer Vision",
+      "hsn": "8471",
+      "price_label": "₹38,000",
+      "unit": "Unit",
+      "icon": "👁️",
+      "related_service": { "label": "AI & Automation", "href": "ai-automation.html" },
+      "business_categories": ["Manufacturing Safety", "Retail Store Analytics", "Gated Campuses"],
+      "desc": "Dedicated GPU/NPU edge compute appliance that runs real-time computer vision on existing IP/CCTV streams for PPE compliance, ANPR vehicle gate entry, and footfall heatmaps.",
+      "specs": ["Up to 8 RTSP/ONVIF Streams", "Local On-Premise Inference (Low Latency)", "PPE, Intrusion & ANPR Models", "WhatsApp Snapshot Incident Alerts"]
+    },
+    {
+      "id": "trai-bioaccess-terminal",
+      "name": "TRAI BioAccess Cloud Attendance & Access Terminal",
+      "sku": "TI-BA-320",
+      "category": "Fleet, Retail & Biometrics",
+      "badge": "HRMS & Access Sync",
+      "hsn": "8543",
+      "price_label": "₹12,900",
+      "unit": "Unit",
+      "icon": "🪪",
+      "related_service": { "label": "Custom CRM, ERP & HRMS", "href": "custom-crm-development.html" },
+      "business_categories": ["Offices & Co-Working", "Factories & Shifts", "Schools & Clinics"],
+      "desc": "AI-anti-spoof facial recognition, fingerprint, and RFID door-access terminal syncing attendance punches directly into TRAI HRMS, payroll, and shift rosters over Wi-Fi/4G.",
+      "specs": ["Face + Fingerprint + RFID Card", "Live Webhook Sync to HRMS/ERP", "10,000 User Capacity + Offline Logs", "Wiegand Door Lock Relay Output"]
+    },
+    {
+      "id": "trai-retailpos-kit",
+      "name": "TRAI RetailPOS Smart Countertop & Thermal Kit",
+      "sku": "TI-RP-610",
+      "category": "Fleet, Retail & Biometrics",
+      "badge": "Retail & D2C",
+      "hsn": "8470",
+      "price_label": "₹19,500",
+      "unit": "Kit",
+      "icon": "🧾",
+      "related_service": { "label": "E-Commerce & Billing Systems", "href": "ecommerce-development.html" },
+      "business_categories": ["Retail Stores & Franchises", "QSR & Restaurants", "Pharmacies"],
+      "desc": "Integrated touchscreen billing terminal paired with an 80mm thermal receipt printer, QR/UPI dynamic display, and barcode scanner synchronized with live online inventory.",
+      "specs": ["Dual Display (Operator + Customer)", "Built-In 80mm Thermal Printer", "GST Billing + Offline Queue", "Omnichannel Stock Sync"]
+    },
+    {
+      "id": "trai-voicebox-sip",
+      "name": "TRAI VoiceBox Edge SIP / AI Telephony Bridge",
+      "sku": "TI-VB-250",
+      "category": "IT, Vision & AI Edge",
+      "badge": "AI Voice & Telephony",
+      "hsn": "8517",
+      "price_label": "₹15,000",
+      "unit": "Unit",
+      "icon": "📞",
+      "related_service": { "label": "AI Voice & Workflow Automation", "href": "ai-automation.html#voice-agents" },
+      "business_categories": ["Customer Support Desks", "Dealerships & Real Estate", "Clinics"],
+      "desc": "On-premise PRI/SIM-to-SIP hardware bridge enabling existing office landline or GSM trunks to route live inbound/outbound calls directly through TRAI AI Voice Agents & CRM.",
+      "specs": ["4G/GSM & SIP Trunk Bridging", "Sub-300ms WebSocket Audio Stream", "Automatic Call Transcripts to CRM", "Zero Cloud Telephony Lock-In"]
+    },
+    {
+      "id": "trai-cloudvault-bastion",
+      "name": "TRAI CloudVault Zero-Trust Security Kit",
+      "sku": "TI-CV-910",
+      "category": "IT, Vision & AI Edge",
+      "badge": "Zero-Trust Security",
+      "hsn": "8471",
+      "price_label": "₹18,000",
+      "unit": "Kit",
+      "icon": "🔐",
+      "related_service": { "label": "Cybersecurity & DevOps", "href": "cybersecurity.html" },
+      "business_categories": ["FinTech Teams", "Enterprise IT", "Healthcare Providers"],
+      "desc": "Turnkey office security bundle combining a local Cloudflare Tunnel / WireGuard bastion appliance with 5 FIDO2 USB-C hardware security keys for admin and ERP access.",
+      "specs": ["Hardware Tunnel + Local DNS Filtering", "Includes 5x FIDO2 MFA Keys", "Audit-Logged SSH / DB Bastion", "Compatible with SOC 2 Controls"]
+    }
+  ],
+  "integration_steps": [
+    {
+      "number": "01",
+      "title": "Pre-Provisioned & Lab-Tested",
+      "desc": "Every gateway, sensor, meter, and terminal ships pre-flashed with your organization certificates, alert thresholds, and cloud endpoints — ready to power on out of the box."
+    },
+    {
+      "number": "02",
+      "title": "Connected to Your Software Stack",
+      "desc": "Streams telemetry, attendance, POS orders, or security events directly into TRAI Remote Monitoring dashboards, Custom ERP/CRM, WhatsApp alerts, and GST billing workflows."
+    },
+    {
+      "number": "03",
+      "title": "GST Billed & Locally Supported",
+      "desc": "Supplied under proper hardware HSN Tax Invoices with full warranty, spares support, and OTA remote firmware updates managed by our engineering team."
+    }
+  ],
+  "faq": [
+    {
+      "q": "Can we buy these devices standalone or bundled with TRAI monitoring software?",
+      "a": "Both. You can procure individual devices with proper GST Tax Invoices (HSN codes included) or deploy them as a complete hardware + cloud software bundle with 24/7 alerting and dashboard integration."
+    },
+    {
+      "q": "Do your devices integrate with our existing ERP, CRM, or third-party cloud?",
+      "a": "Yes. Every product supports open protocols (MQTT, REST webhooks, Modbus, ONVIF, or SIP) so data flows cleanly into TRAI-built dashboards as well as SAP, Odoo, Zoho, AWS, or your own APIs."
+    },
+    {
+      "q": "What if internet connectivity drops at a factory, cold room, or branch?",
+      "a": "Gateways and terminals include local non-volatile buffering plus optional 4G/LTE SIM failover, storing timestamped readings locally and backfilling automatically once online."
+    }
+  ],
+  "cta": {
+    "title": "Need custom hardware + software for your operations?",
+    "description": "Tell us your business category, site count, and devices needed — we'll share a Proforma Invoice, rollout timeline, and architecture within 24 hours.",
+    "button_text": "Request Product & Deployment Quote"
+  }
+}

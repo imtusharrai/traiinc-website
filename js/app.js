@@ -206,7 +206,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         'ai-agents', 'ai-automation', 'ai-voice-agents', 'cloud-devops',
         'custom-software', 'content-creation', 'cybersecurity', 'data-analytics', 'digital-marketing',
         'enterprise-platforms', 'lead-gen-scraping', 'mobile-apps', 'motion-video',
-        'ui-ux-design', 'web-development', 'workflow-automation',
+        'remote-monitoring', 'solar-remote-monitoring', 'ui-ux-design', 'web-development', 'workflow-automation',
         'flutter-app-development', 'ecommerce-development', 'custom-crm-development', 'wordpress-cms-development',
         'ai-automation-development'
     ];
@@ -229,6 +229,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         'project-communication-strategy': renderAbout,
         solutions: renderSolutions,
         industries: renderIndustries,
+        products: renderProducts,
         incubation: renderIncubation,
         careers: renderCareers,
         partner: renderPartner,
@@ -841,6 +842,33 @@ window.__TRAI_RENDERERS__ = renderers;
                             if (featured) {
                                 featured.style.display = featured.getAttribute('data-tag') === filter ? '' : 'none';
                             }
+                        }
+                    });
+                });
+            }
+
+            // --- Products & Devices filter click handler ---
+            if (pageId === 'products') {
+                const filterBtns = document.querySelectorAll('.products-filter-btn');
+                const cards = document.querySelectorAll('.product-card');
+                const countEl = document.getElementById('productsResultCount');
+                filterBtns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        filterBtns.forEach(b => {
+                            b.classList.remove('active');
+                            b.setAttribute('aria-pressed', 'false');
+                        });
+                        btn.classList.add('active');
+                        btn.setAttribute('aria-pressed', 'true');
+                        const filter = btn.getAttribute('data-filter') || 'All Products & Devices';
+                        let visible = 0;
+                        cards.forEach(card => {
+                            const match = filter === 'All Products & Devices' || card.getAttribute('data-category') === filter;
+                            card.hidden = !match;
+                            if (match) visible++;
+                        });
+                        if (countEl) {
+                            countEl.textContent = `Showing ${visible} ${visible === 1 ? 'device' : 'devices'}`;
                         }
                     });
                 });
@@ -2612,7 +2640,7 @@ function renderIndustries(data) {
                 ${ind.link ? `
                 <div style="margin-top: 24px;">
                     <a href="${ind.link}" class="btn-primary" style="padding: 9px 20px;  display: inline-block;">
-                        Explore Lucknow Solutions &rarr;
+                        ${ind.link_label || 'Explore Sector Solutions →'}
                     </a>
                 </div>` : ''}
             </div>`).join('')}
@@ -2631,6 +2659,125 @@ function renderIndustries(data) {
             <a href="contact.html" class="btn-primary large">${data.cta.button_text}</a>
         </div>
     </section>
+    `;
+}
+
+function renderProducts(data) {
+    const hero = data.hero || {};
+    const stats = data.stats || [];
+    const categories = data.categories || ['All Products & Devices'];
+    const products = data.products || [];
+    const steps = data.integration_steps || [];
+
+    return `
+    <section class="cf-hero-wrapper products-hero-wrapper">
+        <div class="solutions-hero-mesh" aria-hidden="true"></div>
+        <div class="cf-hero-content fade-in">
+            <h4 class="mini-title" data-cms-bind="tag">${hero.mini_title || 'HARDWARE + SOFTWARE ECOSYSTEM'}</h4>
+            <h1 class="solutions-header-title" data-cms-bind="title">${hero.title || 'Products &amp; Edge Devices'}</h1>
+            <p class="solutions-header-desc" data-cms-bind="subtitle">${hero.description || ''}</p>
+            <div class="products-hero-actions">
+                <a href="${hero.primary_href || 'contact.html?service=products-devices'}" class="btn-primary large">${hero.primary_cta || 'Request Hardware Quote'}</a>
+                ${hero.secondary_href ? `<a href="${hero.secondary_href}" class="btn-secondary large">${hero.secondary_cta || 'Explore Remote Monitoring →'}</a>` : ''}
+            </div>
+        </div>
+    </section>
+
+    ${stats.length ? `
+    <section class="service-stats-section fade-in">
+        <div class="container service-stats-row">
+            ${stats.map(s => `
+            <div>
+                <h3 class="service-stats-value">${s.value}</h3>
+                <p class="service-stats-label">${s.label}</p>
+            </div>`).join('')}
+        </div>
+    </section>` : ''}
+
+    <section class="products-catalog-section content-section fade-in">
+        <div class="container">
+            <div class="products-toolbar">
+                <div class="products-filter-row" role="group" aria-label="Filter products and devices by category">
+                    ${categories.map((cat, idx) => `
+                        <button type="button" class="blog-filter products-filter-btn ${idx === 0 ? 'active' : ''}" data-filter="${cat}" aria-pressed="${idx === 0 ? 'true' : 'false'}">${cat}</button>
+                    `).join('')}
+                </div>
+                <div class="products-count" id="productsResultCount">Showing ${products.length} devices</div>
+            </div>
+
+            <div class="products-grid" id="productsGrid">
+                ${products.map(p => `
+                <article class="product-card fade-in" data-category="${p.category}">
+                    <header class="product-card-header">
+                        <div class="product-card-top">
+                            <span class="product-card-icon">${renderVectorIcon(p.icon)}</span>
+                            <div class="product-card-badges">
+                                ${p.badge ? `<span class="product-badge">${p.badge}</span>` : ''}
+                                ${p.hsn ? `<span class="product-hsn-badge">HSN ${p.hsn}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="product-sku">${p.sku || ''}</div>
+                        <h3 class="product-title">${p.name}</h3>
+                    </header>
+
+                    <div class="product-card-body">
+                        <p class="product-desc">${p.desc}</p>
+                        ${p.business_categories && p.business_categories.length ? `
+                        <div class="product-verticals">
+                            ${p.business_categories.map(v => `<span class="product-vertical-pill">${v}</span>`).join('')}
+                        </div>` : ''}
+                        ${p.specs && p.specs.length ? `
+                        <ul class="product-specs">
+                            ${p.specs.map(spec => `<li>${spec}</li>`).join('')}
+                        </ul>` : ''}
+                    </div>
+
+                    <footer class="product-card-footer">
+                        <div class="product-pricing-row">
+                            <div>
+                                <span class="product-price-label">Starting at</span>
+                                <strong class="product-price">${p.price_label || 'Custom Quote'}</strong>
+                                ${p.unit ? `<span class="product-unit">/ ${p.unit}</span>` : ''}
+                            </div>
+                            ${p.related_service ? `<a href="${p.related_service.href}" class="product-service-link">${p.related_service.label} →</a>` : ''}
+                        </div>
+                        <a href="contact.html?service=products-devices&product=${encodeURIComponent(p.id)}" class="btn-primary product-cta-btn">Request Quote / Deploy →</a>
+                    </footer>
+                </article>`).join('')}
+            </div>
+        </div>
+    </section>
+
+    ${steps.length ? `
+    <section class="compare-section fade-in content-section">
+        <div class="container">
+            <div class="section-header center service-section-header">
+                <h4 class="mini-title service-mini-title">DEPLOYMENT WORKFLOW</h4>
+                <h2 class="service-section-h2">From Hardware Delivery to Live Cloud Telemetry</h2>
+            </div>
+            <div class="stepper">
+                ${steps.map(st => `
+                <div class="stepper-step">
+                    <h3 class="stepper-title">${st.number}. ${st.title}</h3>
+                    <p class="stepper-desc">${st.desc}</p>
+                </div>`).join('')}
+            </div>
+        </div>
+    </section>` : ''}
+
+    ${data.faq && data.faq.length ? renderFaq({ subtitle: 'QUESTIONS & ANSWERS', title: 'Products & Deployment FAQs', items: data.faq }) : ''}
+
+    ${data.cta ? `
+    <section class="grand-cta fade-in">
+        <div class="container">
+            <div class="grand-cta-inner">
+                <h2>${data.cta.title}</h2>
+                <p>${data.cta.description}</p>
+                <a href="contact.html?service=products-devices" class="btn-primary service-grand-cta-btn">${data.cta.button_text}</a>
+                <a href="remote-monitoring.html" class="btn-secondary service-grand-cta-btn">Explore Remote Monitoring →</a>
+            </div>
+        </div>
+    </section>` : ''}
     `;
 }
 
@@ -3754,7 +3901,7 @@ function renderServicePage(data, slug) {
                 <h2>${service.cta.title}</h2>
                 <p>${service.cta.description}</p>
                 <a href="${primaryHref}" ${primaryHref.startsWith('http') ? 'target="_blank"' : ''} class="btn-primary service-grand-cta-btn">${primaryLabel}</a>
-                ${service.cta.secondary_href ? `<a href="${service.cta.secondary_href}" target="_blank" class="btn-secondary service-grand-cta-btn">${service.cta.secondary_text || 'Contact Us'}</a>` : (service.cta.pricing_url ? `<a href="${service.cta.pricing_url}" class="btn-secondary service-grand-cta-btn">Scope &amp; Sprints</a>` : '')}
+                ${service.cta.secondary_href ? `<a href="${service.cta.secondary_href}" ${service.cta.secondary_href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''} class="btn-secondary service-grand-cta-btn">${service.cta.secondary_text || 'Contact Us'}</a>` : (service.cta.pricing_url ? `<a href="${service.cta.pricing_url}" class="btn-secondary service-grand-cta-btn">Scope &amp; Sprints</a>` : '')}
             </div>
         </div>
     </section>

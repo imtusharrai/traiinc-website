@@ -158,7 +158,25 @@ let syncedCatalogId = "";
   const upd = await updRes.json();
   assert.strictEqual(upd.item.hsn_code, "998313");
   assert.strictEqual(Number(upd.item.default_rate), 100000);
-  console.log("PASS Test 3: Website CMS service sync & HSN/SAC catalog pricing verified.");
+
+  // Also verify full TRAI Inc service catalog & tagline-safe sync
+  db.sqlite.prepare(
+    "INSERT INTO cms_entries (id, content_type, slug, title, status, data_json, created_by, updated_by) VALUES (?, 'service', ?, ?, 'published', ?, 'owner@traiinc.com', 'owner@traiinc.com')"
+  ).run("svc-cyber", "cybersecurity", "Zero trust. Total protection.", JSON.stringify({ summary: "Enterprise zero-trust hardening" }));
+
+  const catRes = await (await apiCall("/api/admin/v1/accounts/catalog")).json();
+  assert.ok(catRes.items.length >= 41, `Expected >=41 catalog items (services + products + solar), got ${catRes.items.length}`);
+  assert.ok(catRes.items.some(i => i.name === "Cybersecurity Audit & Zero-Trust Hardening" && i.hsn_code === "998313"));
+  assert.ok(catRes.items.some(i => i.name === "Remote Monitoring Systems & 24/7 Telemetry" && i.hsn_code === "998316"));
+  assert.ok(catRes.items.some(i => i.name === "Solar RMS, Nodal API & Tender Telemetry AMC" && i.hsn_code === "998316"));
+  assert.ok(catRes.items.some(i => i.name === "TRAI SolarLog-4G RMS Tender Data Logger" && i.hsn_code === "8517"));
+  assert.ok(catRes.items.some(i => i.name === "TRAI Pulse-GX Industrial IoT Gateway" && i.hsn_code === "8517"));
+  assert.ok(catRes.items.some(i => i.name === "Motion Graphics & Product Explainer Video" && i.hsn_code === "999612"));
+  assert.ok(catRes.items.some(i => i.name === "Digital Marketing & Paid Growth Retainer" && i.hsn_code === "998361"));
+
+  const resync = await (await apiCall("/api/admin/v1/accounts/catalog/sync-cms", "POST", {})).json();
+  assert.strictEqual(resync.items.some(i => i.name === "Zero trust. Total protection."), false, "CMS marketing tagline must not duplicate mapped Cybersecurity catalog service");
+  console.log("PASS Test 3: Website CMS service sync & full 24-service HSN/SAC catalog pricing verified.");
 }
 
 // Test 4: Proforma Invoice (PI) omits HSN codes completely + includes bank snapshot

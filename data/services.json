@@ -3412,5 +3412,329 @@
         "answer": "Standard turnaround is 24-48 hours for text content, 3-5 days for video and graphics. Rush delivery available for campaigns and product launches."
       }
     ]
+  },
+  "remote-monitoring": {
+    "title": "Monitor Every Asset.<br>Zero <span class='gradient-word'>Blind Spots.</span>",
+    "badge": "Remote Telemetry & IoT",
+    "subtitle": "24/7 unified remote monitoring systems for every business category — factories, cold chains, hospitals, retail stores, solar plants, IT servers, fleets, and multi-branch enterprises.",
+    "hero_image": "assets/images/services/data_analytics_hero.png",
+    "hero_image_alt": "TRAI Inc remote monitoring command dashboard",
+    "hero_cards": [
+      {
+        "icon": "📡",
+        "label": "Telemetry Uptime",
+        "value": "99.98%",
+        "active": true
+      },
+      {
+        "icon": "⏱️",
+        "label": "Alert Latency",
+        "value": "< 2 sec",
+        "active": false
+      }
+    ],
+    "icon": "📡",
+    "color": "#00f2fe",
+    "features": [
+      {
+        "icon": "🏭",
+        "color": "#00f2fe",
+        "title": "Industrial, PLC & Machinery Telemetry",
+        "desc": "Real-time Modbus/OPC-UA/MQTT ingestion from CNC machines, generators, HVAC chillers, compressors, and production lines with predictive downtime alerts.",
+        "id": "industrial",
+        "tech_stack": ["Python", "Docker", "PostgreSQL", "Prometheus", "Grafana"],
+        "insight": "Unplanned plant downtime costs lakhs per hour. Real-time vibration, current, and temperature thresholds catch faults hours before breakdown.",
+        "image": "assets/images/services/cloud_devops_feature_4.png"
+      },
+      {
+        "icon": "🌡️",
+        "color": "#4facfe",
+        "title": "Cold-Chain, Pharma & Warehouse Sensors",
+        "desc": "Continuous wireless -80°C to +85°C temperature, humidity, and door-open compliance logging with automated WHO-GDP / HACCP audit exports.",
+        "id": "cold-chain",
+        "tech_stack": ["AWS", "Cloudflare", "PostgreSQL", "Grafana", "React"],
+        "insight": "Automated threshold alerts over WhatsApp, SMS, and voice calls protect perishable inventory and vaccines around the clock.",
+        "image": "assets/images/services/data_analytics_feature_1.png"
+      },
+      {
+        "icon": "⚡",
+        "color": "#43e97b",
+        "title": "Smart Energy, Solar, DG & UPS Monitoring",
+        "desc": "Monitor 3-phase power quality, DG diesel runtime/fuel pilferage, solar inverter yield, battery bank voltage, and EV charger uptime across sites.",
+        "id": "energy",
+        "tech_stack": ["Node.js", "PostgreSQL", "Prometheus", "Grafana", "AWS"],
+        "insight": "Single-pane energy visibility across branches eliminates phantom loads, tracks DG fuel accuracy, and cuts utility spend by 15–25%.",
+        "image": "assets/images/services/cloud_devops_feature_3.png"
+      },
+      {
+        "icon": "🖥️",
+        "color": "#fa709a",
+        "title": "IT Infrastructure, NVR/CCTV & Branch Heartbeat",
+        "desc": "Continuous uptime checks across cloud servers, Kubernetes clusters, branch routers, POS billing terminals, ATMs, and CCTV/NVR camera recording status.",
+        "id": "it-heartbeat",
+        "tech_stack": ["Cloudflare", "Linux", "Docker", "Kubernetes", "Grafana"],
+        "insight": "Know the instant a store NVR stops recording or a branch router drops to 4G failover — before audits or customers notice.",
+        "image": "assets/images/services/cloud_devops_feature_5.png"
+      },
+      {
+        "icon": "🚛",
+        "color": "#a18cd1",
+        "title": "GPS Fleet, Field Workforce & Asset Tracking",
+        "desc": "Live OBD-II/CAN-Bus vehicle diagnostics, geo-fencing, cold-van temp tracking, idle-time alerts, and automated dispatch route telemetry.",
+        "id": "fleet",
+        "tech_stack": ["React", "Next.js", "PostgreSQL", "Python", "AWS"],
+        "insight": "Combine GPS location with engine telemetry and delivery status in one dispatch console.",
+        "image": "assets/images/services/enterprise_platforms_feature_2.png"
+      },
+      {
+        "icon": "🔔",
+        "color": "#38f9d7",
+        "title": "Multi-Channel Escalation & AI Anomaly Engine",
+        "desc": "Zero-noise alert routing via WhatsApp Business API, Slack, Email, SMS, and automated AI Voice calls with SLA escalation ladders and role-based dashboards.",
+        "id": "alerts",
+        "tech_stack": ["Python", "FastAPI", "React", "Next.js", "Cloudflare"],
+        "insight": "Alert fatigue kills monitoring. Smart deduplication and AI anomaly baselines ensure operators act only on genuine incidents.",
+        "image": "assets/images/services/data_analytics_feature_3.png"
+      }
+    ],
+    "process": [
+      {
+        "number": "01",
+        "title": "Site, Sensor & System Audit",
+        "desc": "We map your business category, critical equipment/servers, and connectivity options (Wi-Fi, LoRaWAN, Ethernet, 4G/LTE)."
+      },
+      {
+        "number": "02",
+        "title": "Edge Gateway & Cloud Setup",
+        "desc": "We deploy compatible hardware gateways/sensors (or connect existing APIs/agents) into an encrypted real-time cloud pipeline."
+      },
+      {
+        "number": "03",
+        "title": "Command Dashboards & 24/7 Alerts",
+        "desc": "Go live with mobile & web command dashboards, instant WhatsApp/SMS escalations, compliance logs, and remote diagnostics."
+      }
+    ],
+    "tech_stack": ["MQTT", "Prometheus", "Grafana", "Cloudflare", "PostgreSQL", "Python", "AWS"],
+    "stats": [
+      { "value": "8+", "label": "Business Verticals" },
+      { "value": "99.98%", "label": "Telemetry Uptime" },
+      { "value": "< 2s", "label": "Alert Delivery" },
+      { "value": "100%", "label": "Custom Alerts & Logs" }
+    ],
+    "benefits": {
+      "subtitle": "UNIFIED COMMAND",
+      "title": "Why businesses standardize on TRAI Remote Monitoring",
+      "items": [
+        { "title": "Hardware + Cloud Under One Roof", "desc": "We supply pre-configured IoT gateways, sensors, and edge appliances seamlessly paired with our custom cloud dashboards." },
+        { "title": "Works With Existing Equipment", "desc": "Retrofits legacy PLCs, DG sets, chillers, NVRs, and POS counters without replacing costly core machinery." },
+        { "title": "Multi-Site Portfolio View", "desc": "Monitor 5 or 5,000 distributed branches, pharmacies, warehouses, or retail stores from one mobile and desktop command center." },
+        { "title": "Automated Compliance Logs", "desc": "Tamper-proof timestamped audit trails ready for FSSAI, WHO-GDP, HIPAA, SOC 2, and industrial safety inspections." }
+      ]
+    },
+    "why_us": {
+      "subtitle": "ENGINEERING FIRST",
+      "title": "Built for mission-critical reliability",
+      "items": [
+        { "title": "Zero Vendor Lock-In", "desc": "You own your telemetry database, alert workflows, and hardware — no captive per-device SaaS tax forever." },
+        { "title": "Offline Buffering & 4G Failover", "desc": "Edge gateways buffer readings locally when internet drops and sync back chronologically once connectivity resumes." },
+        { "title": "ERP, CRM & Billing Integration", "desc": "Trigger auto-work-orders, SLA tickets, GST service logs, or preventive maintenance tasks directly inside your ERP/CRM." },
+        { "title": "Edge AI Vision Ready", "desc": "Pair numeric sensor streams with smart NVR camera analytics for PPE detection, footfall counting, and security alerts." }
+      ]
+    },
+    "industries": {
+      "subtitle": "ALL BUSINESS CATEGORIES",
+      "title": "Tailored Remote Monitoring for Every Business Category",
+      "items": [
+        { "title": "Manufacturing & Factories", "desc": "OEE tracking, CNC/PLC telemetry, compressed air, boiler pressure, vibration alerts, and DG power backup tracking." },
+        { "title": "Healthcare, Pharma & Cold Chains", "desc": "Vaccine & blood-bank freezer alerts, cleanroom differential pressure, ICU oxygen telemetry, and GDP audit reports." },
+        { "title": "Retail, QSR, Food & Warehousing", "desc": "Walk-in chiller compliance, multi-store POS uptime, CCTV/NVR health checks, energy meters, and shelf stock IoT." },
+        { "title": "Logistics, Fleet & Supply Chain", "desc": "Live vehicle GPS, refrigerated truck temperature curves, fuel-level sensors, driver behavior, and hub geo-fencing." },
+        { "title": "Commercial Real Estate & Hospitality", "desc": "Smart HVAC sub-metering, overhead water tank & pump automation, fire panel status, and diesel generator logs." },
+        { "title": "Solar, EV Charging & Energy Utilities", "desc": "Inverter fault codes, net-generation telemetry, battery BMS health, and EVSE charger online/offline heartbeats." },
+        { "title": "AgriTech, Cold Storages & Fisheries", "desc": "Soil moisture & NPK probes, grain silo humidity, greenhouse climate automation, and pond aerator pump monitoring." },
+        { "title": "IT, FinTech, ATMs & Multi-Branch Offices", "desc": "Cloud server metrics, firewall/SD-WAN uptime, UPS battery telemetry, biometric terminal sync, and tamper alerts." }
+      ]
+    },
+    "faq": [
+      {
+        "question": "Can you monitor our existing machines, CCTV/NVRs, or sensors?",
+        "answer": "Yes. Our edge gateways connect directly to existing Modbus, RS-485, OPC-UA, BACnet, ONVIF, SNMP, and REST endpoints so you don't have to rip and replace working equipment."
+      },
+      {
+        "question": "Do you also provide the hardware devices and sensors?",
+        "answer": "Yes — view our full lineup on the Products & Devices page, including Industrial IoT Gateways, LoRaWAN Cold-Chain Nodes, Smart Energy Meters, GPS Trackers, Biometric Terminals, and Edge AI Boxes."
+      },
+      {
+        "question": "How are instant alerts delivered to our operations team?",
+        "answer": "Alerts can trigger within 2 seconds via WhatsApp, SMS, automated Voice Call, Email, Slack, or mobile push notifications with escalation rules if unacknowledged."
+      }
+    ],
+    "cta": {
+      "title": "Ready for 24/7 visibility across every site?",
+      "description": "Deploy custom remote monitoring software and field-ready devices tailored to your business category.",
+      "button_text": "Request Monitoring Demo",
+      "secondary_href": "products.html",
+      "secondary_text": "Explore Compatible Devices →"
+    }
+  },
+  "solar-remote-monitoring": {
+    "title": "Solar RMS &amp; Tender <span class='gradient-word'>Telemetry.</span>",
+    "badge": "Solar RMS &amp; PSU Tenders",
+    "subtitle": "End-to-end Solar Remote Monitoring Systems (RMS) engineered for PM-KUSUM, MNRE, State Nodal (UPNEDA/SECI/DISCOM) tenders, and C&amp;I rooftop EPCs — compliant 4G data loggers, weather stations, DG-PV zero-export, and 5-year SCADA cloud.",
+    "hero_image": "assets/images/services/cloud_devops_hero.png",
+    "hero_image_alt": "TRAI Inc Solar Remote Monitoring & SCADA dashboard",
+    "hero_cards": [
+      {
+        "icon": "☀️",
+        "label": "MNRE / DISCOM Sync",
+        "value": "99.9% SLA",
+        "active": true
+      },
+      {
+        "icon": "⚡",
+        "label": "Inverters Supported",
+        "value": "40+ Brands",
+        "active": false
+      }
+    ],
+    "icon": "☀️",
+    "color": "#e6a100",
+    "features": [
+      {
+        "icon": "📡",
+        "color": "#e6a100",
+        "title": "PM-KUSUM & DISCOM Nodal API Compliance",
+        "desc": "Automated, encrypted 1-to-15 minute interval push to MNRE National Portal, UPNEDA, SECI, and state DISCOM RMS servers with local SD-card ring buffer recovery.",
+        "id": "kusum-sync",
+        "tech_stack": ["Python", "PostgreSQL", "Cloudflare", "AWS", "Grafana"],
+        "insight": "Tender penalties happen when data packets drop during rural 4G blackouts. Our edge loggers store up to 90 days locally and auto-backfill chronologically once signal returns.",
+        "image": "assets/images/services/cloud_devops_feature_1.png"
+      },
+      {
+        "icon": "🔌",
+        "color": "#00f2fe",
+        "title": "Universal Solar Inverter & MFM Integration",
+        "desc": "Pre-built Modbus RTU/TCP, RS-485, and SunSpec drivers for SMA, Sungrow, Growatt, Solis, GoodWe, Delta, Havells, Polycab, and string/central inverters plus DLMS net meters.",
+        "id": "inverters",
+        "tech_stack": ["Linux", "Python", "Docker", "Prometheus", "Grafana"],
+        "insight": "Avoid single-vendor portal silos across multi-site EPC portfolios — aggregate every inverter brand and ACDB/MF meter inside one unified SCADA dashboard.",
+        "image": "assets/images/services/cloud_devops_feature_4.png"
+      },
+      {
+        "icon": "🌦️",
+        "color": "#43e97b",
+        "title": "Weather Monitoring Station (WMS) Telemetry",
+        "desc": "High-accuracy GHI/POA solar pyranometers, module temperature PT100 sensors, ambient humidity, and wind anemometers calibrated for Performance Ratio (PR) & CUF audits.",
+        "id": "wms",
+        "tech_stack": ["PostgreSQL", "Grafana", "React", "AWS"],
+        "insight": "Accurate POA irradiance and module temperature telemetry proves actual plant PR% during EPC handover and O&M warranty disputes.",
+        "image": "assets/images/services/data_analytics_feature_1.png"
+      },
+      {
+        "icon": "⚡",
+        "color": "#fa709a",
+        "title": "Zero-Export & DG-PV Hybrid Synchronization",
+        "desc": "Sub-second dynamic inverter curtailment controllers preventing reverse grid power feed-in and maintaining minimum 30% Diesel Generator base load in industrial plants.",
+        "id": "dg-pv",
+        "tech_stack": ["Node.js", "PostgreSQL", "Prometheus", "Grafana"],
+        "insight": "Factory and hospital rooftop tenders frequently mandate UL/CEA-grade zero-export and DG-PV synchronization alongside RMS logging.",
+        "image": "assets/images/services/cloud_devops_feature_3.png"
+      },
+      {
+        "icon": "📊",
+        "color": "#4facfe",
+        "title": "White-Label EPC Portfolio & O&M Command",
+        "desc": "Multi-tenant kW/MW generation dashboards, string-fault WhatsApp escalations, automated monthly JMR generation bills, and role-based client portals.",
+        "id": "epc-portal",
+        "tech_stack": ["Next.js", "React", "PostgreSQL", "Cloudflare", "AWS"],
+        "insight": "Give your O&M engineers string-level fault alerts within seconds while handing institutional buyers clean live generation portals.",
+        "image": "assets/images/services/enterprise_platforms_feature_2.png"
+      },
+      {
+        "icon": "📄",
+        "color": "#a18cd1",
+        "title": "Tender BOQ Documentation, BOM & 5-Year AMC",
+        "desc": "Complete technical datasheets, GST Tax Invoices (HSN 8517/9015/9030 + SAC 998316), MAF support, and multi-year cloud hosting & SIM telemetry SLAs for bids.",
+        "id": "tender-boq",
+        "tech_stack": ["Cloudflare", "AWS", "PostgreSQL", "Docker"],
+        "insight": "Delivered under your single registered Trai Inc legal/GST entity so tender financial turnover, MSME status, and work orders stay 100% aligned.",
+        "image": "assets/images/services/cloud_devops_feature_5.png"
+      }
+    ],
+    "process": [
+      {
+        "number": "01",
+        "title": "BOQ & Inverter Matrix Review",
+        "desc": "Share your tender NIT / technical specifications, plant capacities (kW to MW), inverter brands, and nodal RMS protocol requirements."
+      },
+      {
+        "number": "02",
+        "title": "Pre-Configured RMS Hardware Dispatch",
+        "desc": "We ship pre-tested Solar 4G Data Loggers, Weather Sensors (WMS), and Zero-Export units with pre-bound cloud credentials and GST Tax Invoices."
+      },
+      {
+        "number": "03",
+        "title": "Commissioning, Nodal Verification & 5-Yr AMC",
+        "desc": "Remote commissioning support with your site electrician, live DISCOM/MNRE portal handshake verification, and ongoing 99.9% SLA telemetry."
+      }
+    ],
+    "tech_stack": ["MQTT", "Prometheus", "Grafana", "PostgreSQL", "Python", "AWS", "Cloudflare"],
+    "stats": [
+      { "value": "PM-KUSUM", "label": "& MNRE Protocol Ready" },
+      { "value": "40+", "label": "Inverter Brands" },
+      { "value": "90-Day", "label": "Offline Ring Buffer" },
+      { "value": "5-Yr SLA", "label": "Cloud & SIM AMC" }
+    ],
+    "benefits": {
+      "subtitle": "TENDER & EPC ADVANTAGE",
+      "title": "Built to win and deliver government & commercial solar tenders",
+      "items": [
+        { "title": "Single Entity Legal & GST Readiness", "desc": "Supplied directly by Trai Inc with proper hardware HSN (8517, 9015, 9030) and monitoring SAC (998316) GST invoices." },
+        { "title": "Hardware + Software Ownership", "desc": "We engineer both the SCADA/telemetry cloud and configure the edge data loggers — eliminating third-party blame games during O&M." },
+        { "title": "Protocol Flexibility", "desc": "Supports HTTP/REST, MQTT, FTP/CSV, JSON, and custom state nodal agency API schemas out of the box." },
+        { "title": "Plug & Play Site Commissioning", "desc": "Color-coded RS-485 terminal guides and WhatsApp remote diagnostics cut on-site commissioning time under 30 minutes per plant." }
+      ]
+    },
+    "why_us": {
+      "subtitle": "ENGINEERING RELIABILITY",
+      "title": "Why solar EPCs and tender bidders partner with Trai Inc",
+      "items": [
+        { "title": "Zero Per-Inverter Captive SaaS Markup", "desc": "Transparent per-site AMC or lifetime self-hosted cloud deployment options tailored to government tender margins." },
+        { "title": "Instant String & Trip Alerts", "desc": "Receive grid-failure, zero-generation, low PR%, or inverter fault alerts on WhatsApp and Email before penalties accrue." },
+        { "title": "Audit-Grade Generation & JMR Logs", "desc": "Export daily/monthly kWh generation curves, irradiance correlations, and downtime logs in 1 click." },
+        { "title": "Compatible With Any Business Scale", "desc": "Works identically from 5 kW PM-KUSUM pump clusters to 50 MW ground-mounted utility plants and hospital rooftops." }
+      ]
+    },
+    "industries": {
+      "subtitle": "SOLAR & UTILITY SEGMENTS",
+      "title": "Solar RMS Applications Across Every Tender & Sector",
+      "items": [
+        { "title": "PM-KUSUM Components A, B & C", "desc": "Solar water pump RMS, feeder-level solarization telemetry, and decentralized grid-connected plants (500 kW – 2 MW)." },
+        { "title": "Government & PSU Rooftop Tenders", "desc": "Railways, hospitals, universities, municipal buildings, and GeM/DISCOM-mandated net-metering RMS installations." },
+        { "title": "Commercial & Industrial (C&I) Solar + DG", "desc": "Factory, cold-storage, and mall rooftop systems requiring DG-PV reverse-power zero-export control & energy sub-metering." },
+        { "title": "Ground-Mounted Utility & IPP Plants", "desc": "Central inverter, SCB string current, Weather Monitoring Station (WMS), and automated PR/CUF loss diagnostics." }
+      ]
+    },
+    "faq": [
+      {
+        "question": "Does your Solar RMS support PM-KUSUM / MNRE / State DISCOM data push protocols?",
+        "answer": "Yes. Our SolarLog-4G data loggers and telemetry cloud push interval data directly in JSON/HTTPS, MQTT, or CSV/FTP formats matching MNRE, PM-KUSUM, UPNEDA, SECI, and state DISCOM RMS APIs."
+      },
+      {
+        "question": "Which solar inverters and energy meters are supported?",
+        "answer": "Any inverter or MFM meter speaking Modbus RTU (RS-485), Modbus TCP, or SunSpec — including SMA, Sungrow, Growatt, Solis, GoodWe, Delta, Havells, Polycab, East, Secure, L&T, and Schneider."
+      },
+      {
+        "question": "Do you supply compliant datasheets and GST Tax Invoices for tender submission?",
+        "answer": "Yes. We provide complete technical datasheets, compliance declarations, Proforma Invoices for bid BOQs, and GST Tax Invoices split accurately across hardware HSN codes and monitoring SAC 998316."
+      }
+    ],
+    "cta": {
+      "title": "Bidding on a Solar RMS tender or EPC rollout?",
+      "description": "Share your tender BOQ or plant count — we'll send hardware specs, nodal API readiness, and a formal Proforma Invoice within 24 hours.",
+      "button_text": "Request Tender BOQ Quote",
+      "secondary_href": "products.html",
+      "secondary_text": "View Solar Hardware SKUs →"
+    }
   }
 }

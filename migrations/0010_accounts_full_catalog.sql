@@ -1,0 +1,55 @@
+-- Migration: 0010_accounts_full_catalog.sql
+-- Expand Services, Products/Devices & HSN/SAC Catalog and GST presets to cover all TRAI Inc offerings.
+
+-- Additional SAC & Hardware HSN presets for services, IoT monitoring & edge devices
+INSERT OR IGNORE INTO cms_billing_presets (id, category, label, value) VALUES
+  ('hsn-999612', 'hsn', '999612 — Motion Video & Animation Production', '999612'),
+  ('hsn-998399', 'hsn', '998399 — Other Professional & Content Services', '998399'),
+  ('hsn-8517', 'hsn', '8517 — IoT Gateways, SD-WAN Routers & SIP Bridges', '8517'),
+  ('hsn-9025', 'hsn', '9025 — Cold-Chain Temperature & Humidity Sensors', '9025'),
+  ('hsn-9030', 'hsn', '9030 — Smart 3-Phase Energy, DG & Solar Meters', '9030'),
+  ('hsn-9027', 'hsn', '9027 — Cleanroom IAQ & Air Quality Analyzers', '9027'),
+  ('hsn-9031', 'hsn', '9031 — AgriTech Soil & Telemetry Instruments', '9031'),
+  ('hsn-8526', 'hsn', '8526 — GPS Fleet Trackers & Telemetry Receivers', '8526'),
+  ('hsn-8471', 'hsn', '8471 — Edge AI Compute Boxes & Security Bastions', '8471'),
+  ('hsn-8543', 'hsn', '8543 — Biometric Attendance & Smart Access Terminals', '8543'),
+  ('hsn-8470', 'hsn', '8470 — Smart Retail POS & Thermal Billing Terminals', '8470'),
+  ('hsn-9015', 'hsn', '9015 — Solar Weather & Meteorological Monitoring Stations', '9015');
+
+-- Full catalog of TRAI Inc services & hardware products
+INSERT OR IGNORE INTO cms_billing_catalog (id, name, description, hsn_code, unit, default_rate, currency, tax_rate, active) VALUES
+  ('cat-custom-software', 'Custom Software & API Systems', 'Bespoke enterprise software, microservices APIs, and legacy system integration', '998314', 'Project', 90000, 'INR', 18, 1),
+  ('cat-ecommerce', 'E-Commerce Storefront Engineering', 'High-converting Shopify, WooCommerce, or headless commerce storefronts and payments', '998314', 'Project', 65000, 'INR', 18, 1),
+  ('cat-wordpress-cms', 'WordPress & Headless CMS Development', 'Custom WordPress themes, plugins, edge caching, and scalable editorial CMS builds', '998314', 'Project', 40000, 'INR', 18, 1),
+  ('cat-flutter-app', 'Cross-Platform App Development (Flutter)', 'Single-codebase iOS and Android Flutter mobile apps with native performance', '998314', 'Project', 110000, 'INR', 18, 1),
+  ('cat-app-store', 'App Store Publishing & Compliance Setup', 'Apple App Store and Google Play release management, guideline compliance, and review approvals', '998319', 'Project', 20000, 'INR', 18, 1),
+  ('cat-desktop-apps', 'Desktop Application Engineering', 'Cross-platform macOS, Windows, and Linux desktop software and local integrations', '998314', 'Project', 85000, 'INR', 18, 1),
+  ('cat-workflow-automation', 'Business Workflow & API Automation', 'End-to-end CRM, ERP, WhatsApp, and SaaS workflow automation pipelines', '998314', 'Project', 45000, 'INR', 18, 1),
+  ('cat-ai-voice-agents', 'AI Voice & Customer Support Agents', 'Conversational AI voice bots, RAG knowledge bases, and 24/7 customer support automation', '998314', 'Project', 65000, 'INR', 18, 1),
+  ('cat-lead-gen', 'Lead Generation & Data Extraction Automation', 'Automated B2B lead enrichment, web data pipelines, and CRM sync bots', '998319', 'Project', 40000, 'INR', 18, 1),
+  ('cat-data-analytics', 'Data Analytics, BI & ETL Pipelines', 'Executive BI dashboards, data warehousing, ETL pipelines, and predictive reporting', '998314', 'Project', 60000, 'INR', 18, 1),
+  ('cat-enterprise-erp', 'Enterprise Platforms, ERP & HRMS Systems', 'Unified ERP workflows, HR/workforce portals, inventory, and role-based operations software', '998314', 'Project', 150000, 'INR', 18, 1),
+  ('cat-custom-crm', 'Custom CRM Development & Implementation', 'Bespoke multi-pipeline CRM, lead scoring, billing sync, and full data ownership', '998314', 'Project', 85000, 'INR', 18, 1),
+  ('cat-cybersecurity', 'Cybersecurity Audit & Zero-Trust Hardening', 'VAPT security audits, OWASP/Cloudflare zero-trust hardening, and compliance readiness', '998313', 'Project', 50000, 'INR', 18, 1),
+  ('cat-digital-marketing', 'Digital Marketing & Paid Growth Retainer', 'Performance ads (Google/Meta/LinkedIn), funnel CRO, retention automation, and ROI tracking', '998361', 'Month', 40000, 'INR', 18, 1),
+  ('cat-ui-ux-design', 'UI/UX Product & Brand Identity Design', 'Wireframes, high-fidelity Figma design systems, conversion UX, and brand identity', '998391', 'Project', 45000, 'INR', 18, 1),
+  ('cat-motion-video', 'Motion Graphics & Product Explainer Video', '2D/3D product explainers, UI walkthrough animations, and launch videos', '999612', 'Project', 35000, 'INR', 18, 1),
+  ('cat-ai-content', 'AI Content Creation & Creative Production', 'Multi-channel AI copywriting, social creatives, audio/video assets, and editorial workflows', '998399', 'Month', 25000, 'INR', 18, 1),
+  ('cat-sre-retainer', 'Managed Cloud & SRE Support Retainer', '24/7 uptime monitoring, CI/CD maintenance, observability, and SLA engineering support', '998316', 'Month', 35000, 'INR', 18, 1),
+  ('cat-remote-monitoring', 'Remote Monitoring Systems & 24/7 Telemetry', 'Multi-site IoT, cold-chain, energy, NVR/CCTV, fleet, and server monitoring across all business verticals', '998316', 'Month', 35000, 'INR', 18, 1),
+  ('cat-solar-rms', 'Solar RMS, Nodal API & Tender Telemetry AMC', 'PM-KUSUM, MNRE & DISCOM solar remote monitoring software, inverter SCADA integration, and 5-year cloud AMC', '998316', 'Project', 45000, 'INR', 18, 1),
+  ('prod-pulse-gx', 'TRAI Pulse-GX Industrial IoT Gateway', 'RS-485/Modbus/OPC-UA to MQTT/4G LTE DIN-rail edge gateway with offline ring buffer', '8517', 'Project', 14500, 'INR', 18, 1),
+  ('prod-solarlog-4g', 'TRAI SolarLog-4G RMS Tender Data Logger', 'PM-KUSUM/MNRE 4G + RS-485 solar inverter data logger with 90-day offline buffer and DISCOM API push', '8517', 'Project', 13500, 'INR', 18, 1),
+  ('prod-wms-station', 'TRAI MetStation Solar Weather Kit (WMS)', 'Solar GHI/POA pyranometer, module/ambient PT100 sensors & RS-485 anemometer for tender PR% audits', '9015', 'Project', 34000, 'INR', 18, 1),
+  ('prod-zeroexport', 'TRAI ZeroExport DG-PV Reverse Power Controller', 'Sub-second inverter curtailment controller for rooftop zero-export and DG-PV synchronization', '9030', 'Project', 22000, 'INR', 18, 1),
+  ('prod-coldguard', 'TRAI ColdGuard LoRaWAN Temp & Humidity Node', 'Wireless -40C to +85C cold-chain and pharma WHO-GDP compliance sensor', '9025', 'Project', 6800, 'INR', 18, 1),
+  ('prod-wattsense', 'TRAI WattSense 3-Phase Smart Energy & DG Meter', 'CT-clamp 3-phase power quality, solar net generation, and DG runtime analyzer', '9030', 'Project', 9500, 'INR', 18, 1),
+  ('prod-enviroair', 'TRAI EnviroAir IAQ & Cleanroom Compliance Sensor', 'CO2, PM2.5, VOC, humidity, and cleanroom differential pressure monitor', '9027', 'Project', 11200, 'INR', 18, 1),
+  ('prod-agroprobe', 'TRAI AgroProbe Soil & Pump Telemetry Kit', 'IP68 solar soil NPK/moisture probe with remote 3-phase irrigation pump relay', '9031', 'Project', 12500, 'INR', 18, 1),
+  ('prod-fleettrack', 'TRAI FleetTrack 4G CAN-Bus & Cold-Van GPS Tracker', '4G LTE vehicle telemetry with BLE cargo bay temp tags and geofencing', '8526', 'Project', 4900, 'INR', 18, 1),
+  ('prod-watchtower', 'TRAI Watchtower SD-WAN & Heartbeat Router', 'Dual-WAN + 4G failover router with local ONVIF NVR/CCTV and POS probe', '8517', 'Project', 16500, 'INR', 18, 1),
+  ('prod-sensevision', 'TRAI SenseVision AI Edge NVR Box', 'On-premise GPU/NPU edge AI appliance for PPE detection, ANPR gates, and footfall analytics', '8471', 'Project', 38000, 'INR', 18, 1),
+  ('prod-bioaccess', 'TRAI BioAccess Cloud Attendance & Access Terminal', 'AI face/fingerprint/RFID biometric terminal synced live with HRMS & ERP', '8543', 'Project', 12900, 'INR', 18, 1),
+  ('prod-retailpos', 'TRAI RetailPOS Smart Countertop & Thermal Kit', 'Dual-display Android POS billing terminal with 80mm thermal printer & QR display', '8470', 'Project', 19500, 'INR', 18, 1),
+  ('prod-voicebox', 'TRAI VoiceBox Edge SIP / AI Telephony Bridge', '4G/GSM & PRI-to-SIP bridge connecting office telephony to TRAI AI Voice Agents', '8517', 'Project', 15000, 'INR', 18, 1),
+  ('prod-cloudvault', 'TRAI CloudVault Zero-Trust Security Kit', 'WireGuard/Cloudflare Tunnel hardware bastion paired with 5x FIDO2 MFA keys', '8471', 'Project', 18000, 'INR', 18, 1);

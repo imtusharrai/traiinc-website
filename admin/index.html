@@ -1154,6 +1154,7 @@ dialog::backdrop {
     .side { transition: transform 0.22s ease; }
   }
   .side.open { transform: translateX(0); }
+  .brand { position: sticky; top: 0; z-index: 2; background: var(--card); }
   .sidebar-close-btn { display: inline-flex; align-items: center; justify-content: center; }
   .mobile-toggle { display: inline-flex; align-items: center; justify-content: center; }
   .grid.grid-3, .grid.grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1185,6 +1186,16 @@ dialog::backdrop {
   .profile-tab-btn { flex: 1 1 auto; text-align: center; }
   .invoice-sheet-wrap { padding: 16px; }
   .invoice-sheet-wrap .table-wrap table { min-width: 500px; }
+  .table-wrap:has(td.empty-state) thead { display: none; }
+  .table-wrap:has(td.empty-state) table,
+  .table-wrap:has(td.empty-state) tbody,
+  .table-wrap:has(td.empty-state) tr,
+  .table-wrap:has(td.empty-state) td.empty-state {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .table-wrap:has(td.empty-state) td.empty-state { padding: 32px 16px; text-align: center; }
 
   /* Card-per-item responsive layout for Invoice Line Items on Mobile */
   .invoice-items-table, .invoice-items-table tbody { display: block; width: 100%; }
@@ -7159,6 +7170,7 @@ function setMobileSidebarOpen(open) {
   const backdrop = $("#mobileDrawerBackdrop");
   const toggle = $("#menuToggle");
   if (!sidebar) return;
+  if (open) sidebar.scrollTop = 0;
   sidebar.classList.toggle("open", Boolean(open));
   if (backdrop) backdrop.classList.toggle("open", Boolean(open));
   if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
