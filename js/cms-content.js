@@ -479,6 +479,13 @@
           var updatedHtml = window.__TRAI_RENDERERS__[slug](data, slug);
           if (updatedHtml && dynamicContainer.innerHTML.trim() !== updatedHtml.trim()) {
             dynamicContainer.innerHTML = updatedHtml;
+            var hydratedFadeEls = dynamicContainer.querySelectorAll('.fade-in');
+            for (var fi = 0; fi < hydratedFadeEls.length; fi++) {
+              hydratedFadeEls[fi].classList.add('visible');
+            }
+            if (typeof window.__TRAI_REINIT_ANIMATIONS__ === 'function') {
+              window.__TRAI_REINIT_ANIMATIONS__();
+            }
             if (typeof window.__TRAI_REINIT_INTERACTIVE__ === 'function') {
               window.__TRAI_REINIT_INTERACTIVE__();
             }

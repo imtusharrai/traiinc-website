@@ -917,6 +917,7 @@ window.__TRAI_RENDERERS__ = renderers;
             }
 
             window.__TRAI_REINIT_INTERACTIVE__ = initInteractiveFeatures;
+            window.__TRAI_REINIT_ANIMATIONS__ = initAnimations;
             initInteractiveFeatures();
 
 

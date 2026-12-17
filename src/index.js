@@ -1,5 +1,6 @@
 import { handleSocialAdminApi, runSocialCron } from "./social/scheduler.js";
 import { handleAccountsAdminApi } from "./accounts/invoicing.js";
+import { ensureCmsBaselineSync } from "./cms/syncBaseline.js";
 import { ROLES, ROLE_CATALOG, isValidRole, hasCapability, getCapabilitiesForRole, getRoleMeta } from "./rbac.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
@@ -421,7 +422,8 @@ async function invalidateCache(ctx, env, tags = []) {
   }
 }
 
-async function publicContent(request, env) {
+async function publicContent(request, env, ctx) {
+  await ensureCmsBaselineSync(env, ctx, invalidateCache);
   const url = new URL(request.url);
   const type = url.searchParams.get("type");
   const slugValue = url.searchParams.get("slug");
@@ -546,6 +548,7 @@ async function adminApi(request, env, ctx, member) {
 
   // 2. Metrics & Overview
   if (request.method === "GET" && resource === "overview") {
+    await ensureCmsBaselineSync(env, ctx, invalidateCache);
     const entriesCounts = await env.DB.prepare(
       "SELECT COUNT(*) AS total, SUM(status = 'published') AS published, SUM(status = 'draft') AS drafts, SUM(status = 'archived') AS archived FROM cms_entries"
     ).first();
@@ -1178,7 +1181,7 @@ export default {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405, { "access-control-allow-origin": "*" });
       }
-      return await publicContent(request, env);
+      return await publicContent(request, env, ctx);
     }
 
     // Public settings route CORS (read-only for all origins)
