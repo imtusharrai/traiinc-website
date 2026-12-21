@@ -96,11 +96,16 @@ async function apiCall(pathname, method = "GET", body = undefined, role = "owner
   return await workerModule.fetch(req, makeEnv(role), { waitUntil() {} });
 }
 
-// Test 1: Pre-seeded ICICI / Tushar Rai Bank Details & Profile Update
+// Test 1: Pre-seeded ICICI / Tushar Rai Bank Details, Trai Inc Services Seller Identity & Profile Update
 {
   const res = await apiCall("/api/admin/v1/accounts/profile");
   assert.strictEqual(res.status, 200);
   const { profile } = await res.json();
+  assert.strictEqual(profile.business_name, "Trai Inc Services");
+  assert.strictEqual(profile.gstin, "09AVRPR6144G1ZZ");
+  assert.strictEqual(profile.pan, "AVRPR6144G");
+  assert.strictEqual(profile.email, "hello@traiinc.com");
+  assert.ok(profile.address.includes("B-42, Rajeev Nagar, Kalyanpur, Lucknow - 226022"));
   assert.strictEqual(profile.account_holder_name, "Tushar Rai");
   assert.strictEqual(profile.account_number, "125801501377");
   assert.strictEqual(profile.ifsc_code, "ICIC0006959");

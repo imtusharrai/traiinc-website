@@ -118,15 +118,41 @@ async function parseBody(request) {
 export async function ensureDefaultBillingProfile(env) {
   await env.DB.prepare(
     `INSERT OR IGNORE INTO cms_billing_profiles (
-       id, business_name, legal_name, state_name, state_code, address, email, phone, website,
+       id, business_name, legal_name, gstin, pan, state_name, state_code, address, email, phone, website,
        account_holder_name, bank_name, account_number, ifsc_code, branch_name, swift_code, upi_id, account_type
      ) VALUES (
-       'default', 'Trai Inc', 'Trai Inc', 'Uttar Pradesh', '09',
-       'B-2, 11th Floor, DLF MyPad, Opposite Hyatt Regency, Vibhuti Khand, Gomti Nagar, Lucknow, Uttar Pradesh 226010, India',
-       'support@traiinc.com', '+91 79054 95478', 'https://traiinc.com',
+       'default', 'Trai Inc Services', 'Trai Inc Services', '09AVRPR6144G1ZZ', 'AVRPR6144G', 'Uttar Pradesh', '09',
+       'B-42, Rajeev Nagar, Kalyanpur, Lucknow - 226022, Uttar Pradesh, India',
+       'hello@traiinc.com', '+91 79054 95478', 'https://traiinc.com',
        'Tushar Rai', 'ICICI Bank', '125801501377', 'ICIC0006959', 'Lucknow - Central Academy', '', '', 'Savings Account'
      )`
   ).run();
+
+  const syncKey = "accounts.profile_sync_version";
+  const marker = await env.DB.prepare(
+    "SELECT value_json FROM cms_settings WHERE setting_key = ?"
+  ).bind(syncKey).first();
+
+  if (!marker || marker.value_json !== '"2026-12-21.1"') {
+    await env.DB.prepare(
+      `UPDATE cms_billing_profiles SET
+         business_name = CASE WHEN business_name IN ('', 'Trai Inc') THEN 'Trai Inc Services' ELSE business_name END,
+         legal_name = CASE WHEN legal_name IN ('', 'Trai Inc') THEN 'Trai Inc Services' ELSE legal_name END,
+         gstin = CASE WHEN gstin = '' THEN '09AVRPR6144G1ZZ' ELSE gstin END,
+         pan = CASE WHEN pan = '' THEN 'AVRPR6144G' ELSE pan END,
+         address = CASE WHEN address = '' OR address LIKE '%DLF MyPad%' THEN 'B-42, Rajeev Nagar, Kalyanpur, Lucknow - 226022, Uttar Pradesh, India' ELSE address END,
+         email = CASE WHEN email IN ('', 'support@traiinc.com') THEN 'hello@traiinc.com' ELSE email END,
+         updated_at = datetime('now')
+       WHERE id = 'default'`
+    ).run();
+
+    await env.DB.prepare(
+      `INSERT INTO cms_settings (setting_key, value_json, updated_by, updated_at)
+       VALUES (?, '"2026-12-21.1"', 'system', datetime('now'))
+       ON CONFLICT(setting_key) DO UPDATE SET value_json = '"2026-12-21.1"', updated_at = datetime('now')`
+    ).bind(syncKey).run();
+  }
+
   return await env.DB.prepare("SELECT * FROM cms_billing_profiles WHERE id = 'default'").first();
 }
 
@@ -306,7 +332,29 @@ export function computeInvoiceTotals(rawItems, opts = {}) {
   };
 }
 
+function cleanDispatchMeta(raw) {
+  if (!raw || typeof raw !== "object") return undefined;
+  const meta = {
+    consignee_name: cleanStr(raw.consignee_name, 160),
+    consignee_address: cleanStr(raw.consignee_address, 400),
+    consignee_gstin: cleanStr(raw.consignee_gstin, 40).toUpperCase(),
+    consignee_pan: cleanStr(raw.consignee_pan, 40).toUpperCase(),
+    mode_of_payment: cleanStr(raw.mode_of_payment, 120),
+    ref_no_date: cleanStr(raw.ref_no_date, 120),
+    other_references: cleanStr(raw.other_references, 120),
+    buyer_order_no: cleanStr(raw.buyer_order_no, 120),
+    buyer_order_date: cleanStr(raw.buyer_order_date, 40),
+    delivery_note: cleanStr(raw.delivery_note, 120),
+    dispatch_doc_no: cleanStr(raw.dispatch_doc_no, 120),
+    dispatched_through: cleanStr(raw.dispatched_through, 120),
+    destination: cleanStr(raw.destination, 120),
+    terms_of_delivery: cleanStr(raw.terms_of_delivery, 300)
+  };
+  return Object.values(meta).some(Boolean) ? meta : undefined;
+}
+
 function buildSellerSnapshot(profile, overrides = {}) {
+  const dispatchMeta = cleanDispatchMeta(overrides.dispatch_meta || profile.dispatch_meta);
   return {
     business_name: cleanStr(overrides.business_name ?? profile.business_name, 160),
     legal_name: cleanStr(overrides.legal_name ?? profile.legal_name, 160),
@@ -317,7 +365,8 @@ function buildSellerSnapshot(profile, overrides = {}) {
     address: cleanStr(overrides.address ?? profile.address, 400),
     email: cleanStr(overrides.email ?? profile.email, 160),
     phone: cleanStr(overrides.phone ?? profile.phone, 60),
-    website: cleanStr(overrides.website ?? profile.website, 200)
+    website: cleanStr(overrides.website ?? profile.website, 200),
+    ...(dispatchMeta ? { dispatch_meta: dispatchMeta } : {})
   };
 }
 
@@ -531,8 +580,8 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const b = parsed.data;
 
       const next = {
-        business_name: cleanStr(b.business_name ?? profile.business_name, 160) || "Trai Inc",
-        legal_name: cleanStr(b.legal_name ?? profile.legal_name, 160) || "Trai Inc",
+        business_name: cleanStr(b.business_name ?? profile.business_name, 160) || "Trai Inc Services",
+        legal_name: cleanStr(b.legal_name ?? profile.legal_name, 160) || "Trai Inc Services",
         gstin: cleanStr(b.gstin ?? profile.gstin, 40).toUpperCase(),
         pan: cleanStr(b.pan ?? profile.pan, 40).toUpperCase(),
         state_name: cleanStr(b.state_name ?? profile.state_name, 80),
@@ -1075,7 +1124,10 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         : Math.min(calc.grand_total, Math.max(0, round2(b.amount_paid || 0)));
       const includeBank = b.include_bank_details === 0 || b.include_bank_details === false ? 0 : 1;
       const bankSnapshot = await resolveBankSnapshot(env, profile, b.bank_account_id, profile, b.bank_details || {});
-      const sellerSnapshot = buildSellerSnapshot(profile, b.seller_details || {});
+      const sellerSnapshot = buildSellerSnapshot(profile, {
+        ...(b.seller_details || {}),
+        ...(b.dispatch_meta ? { dispatch_meta: b.dispatch_meta } : {})
+      });
       if (b.save_client) {
         await maybeUpsertClientFromInvoice(env, member, b);
       }
@@ -1283,9 +1335,13 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const bankSnapshot = (b.refresh_bank_from_profile || b.bank_account_id)
         ? await resolveBankSnapshot(env, profile, b.bank_account_id, profile, b.bank_details || {})
         : buildBankSnapshot(existingBank, b.bank_details || {});
+      const sellerOverrides = {
+        ...(b.seller_details || {}),
+        ...(b.dispatch_meta !== undefined ? { dispatch_meta: b.dispatch_meta } : {})
+      };
       const sellerSnapshot = b.refresh_bank_from_profile
-        ? buildSellerSnapshot(profile, b.seller_details || {})
-        : buildSellerSnapshot(existingSeller, b.seller_details || {});
+        ? buildSellerSnapshot(profile, { dispatch_meta: existingSeller.dispatch_meta, ...sellerOverrides })
+        : buildSellerSnapshot(existingSeller, sellerOverrides);
       if (b.save_client) {
         await maybeUpsertClientFromInvoice(env, member, { ...existing, ...b });
       }
