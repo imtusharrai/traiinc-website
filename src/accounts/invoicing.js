@@ -20,9 +20,9 @@ export const VALID_INVOICE_STATUSES = new Set([
 ]);
 
 const DOC_TYPE_CONFIG = {
-  proforma_invoice: { prefixCol: "pi_prefix", seqCol: "next_pi_seq", defaultPrefix: "PI-", showHsn: false },
-  tax_invoice: { prefixCol: "tax_invoice_prefix", seqCol: "next_tax_seq", defaultPrefix: "TI-", showHsn: true },
-  sales_invoice: { prefixCol: "sales_invoice_prefix", seqCol: "next_sales_seq", defaultPrefix: "SI-", showHsn: true }
+  proforma_invoice: { prefixCol: "pi_prefix", seqCol: "next_pi_seq", defaultPrefix: "PI-TRAI-", showHsn: false },
+  tax_invoice: { prefixCol: "tax_invoice_prefix", seqCol: "next_tax_seq", defaultPrefix: "TI-TRAI-", showHsn: true },
+  sales_invoice: { prefixCol: "sales_invoice_prefix", seqCol: "next_sales_seq", defaultPrefix: "SI-TRAI-", showHsn: true }
 };
 
 const EXTRA_HSN_PRESETS = [
@@ -119,12 +119,14 @@ export async function ensureDefaultBillingProfile(env) {
   await env.DB.prepare(
     `INSERT OR IGNORE INTO cms_billing_profiles (
        id, business_name, legal_name, gstin, pan, state_name, state_code, address, email, phone, website,
-       account_holder_name, bank_name, account_number, ifsc_code, branch_name, swift_code, upi_id, account_type
+       account_holder_name, bank_name, account_number, ifsc_code, branch_name, swift_code, upi_id, account_type,
+       pi_prefix, tax_invoice_prefix, sales_invoice_prefix
      ) VALUES (
        'default', 'Trai Inc Services', 'Trai Inc Services', '09AVRPR6144G1ZZ', 'AVRPR6144G', 'Uttar Pradesh', '09',
        'B-42, Rajeev Nagar, Kalyanpur, Lucknow - 226022, Uttar Pradesh, India',
        'hello@traiinc.com', '+91 79054 95478', 'https://traiinc.com',
-       'Tushar Rai', 'ICICI Bank', '125801501377', 'ICIC0006959', 'Lucknow - Central Academy', '', '', 'Savings Account'
+       'Tushar Rai', 'ICICI Bank', '125801501377', 'ICIC0006959', 'Lucknow - Central Academy', '', '', 'Savings Account',
+       'PI-TRAI-', 'TI-TRAI-', 'SI-TRAI-'
      )`
   ).run();
 
@@ -133,7 +135,7 @@ export async function ensureDefaultBillingProfile(env) {
     "SELECT value_json FROM cms_settings WHERE setting_key = ?"
   ).bind(syncKey).first();
 
-  if (!marker || marker.value_json !== '"2026-12-21.1"') {
+  if (!marker || marker.value_json !== '"2026-12-21.2"') {
     await env.DB.prepare(
       `UPDATE cms_billing_profiles SET
          business_name = CASE WHEN business_name IN ('', 'Trai Inc') THEN 'Trai Inc Services' ELSE business_name END,
@@ -142,14 +144,17 @@ export async function ensureDefaultBillingProfile(env) {
          pan = CASE WHEN pan = '' THEN 'AVRPR6144G' ELSE pan END,
          address = CASE WHEN address = '' OR address LIKE '%DLF MyPad%' THEN 'B-42, Rajeev Nagar, Kalyanpur, Lucknow - 226022, Uttar Pradesh, India' ELSE address END,
          email = CASE WHEN email IN ('', 'support@traiinc.com') THEN 'hello@traiinc.com' ELSE email END,
+         pi_prefix = CASE WHEN pi_prefix IN ('', 'PI-') THEN 'PI-TRAI-' ELSE pi_prefix END,
+         tax_invoice_prefix = CASE WHEN tax_invoice_prefix IN ('', 'TI-') THEN 'TI-TRAI-' ELSE tax_invoice_prefix END,
+         sales_invoice_prefix = CASE WHEN sales_invoice_prefix IN ('', 'SI-') THEN 'SI-TRAI-' ELSE sales_invoice_prefix END,
          updated_at = datetime('now')
        WHERE id = 'default'`
     ).run();
 
     await env.DB.prepare(
       `INSERT INTO cms_settings (setting_key, value_json, updated_by, updated_at)
-       VALUES (?, '"2026-12-21.1"', 'system', datetime('now'))
-       ON CONFLICT(setting_key) DO UPDATE SET value_json = '"2026-12-21.1"', updated_at = datetime('now')`
+       VALUES (?, '"2026-12-21.2"', 'system', datetime('now'))
+       ON CONFLICT(setting_key) DO UPDATE SET value_json = '"2026-12-21.2"', updated_at = datetime('now')`
     ).bind(syncKey).run();
   }
 
@@ -448,14 +453,23 @@ async function maybeUpsertClientFromInvoice(env, member, b) {
   return newClientId;
 }
 
-async function allocateDocNumber(env, profile, docType) {
+async function allocateDocNumber(env, profile, docType, issueDate = "") {
   const cfg = DOC_TYPE_CONFIG[docType] || DOC_TYPE_CONFIG.proforma_invoice;
-  const year = new Date().getUTCFullYear();
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanStr(issueDate, 20));
+  let year, mmdd;
+  if (dateMatch) {
+    year = dateMatch[1];
+    mmdd = `${dateMatch[2]}${dateMatch[3]}`;
+  } else {
+    const ist = new Date(Date.now() + 330 * 60 * 1000);
+    year = String(ist.getUTCFullYear());
+    mmdd = `${String(ist.getUTCMonth() + 1).padStart(2, "0")}${String(ist.getUTCDate()).padStart(2, "0")}`;
+  }
   const prefix = cleanStr(profile[cfg.prefixCol] || cfg.defaultPrefix, 24) || cfg.defaultPrefix;
   let seq = Math.max(1, parseInt(profile[cfg.seqCol] || "1", 10) || 1);
 
   for (let attempts = 0; attempts < 50; attempts++) {
-    const candidate = `${prefix}${year}-${String(seq).padStart(4, "0")}`;
+    const candidate = `${prefix}${year}-${mmdd}-${String(seq).padStart(2, "0")}`;
     const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ?").bind(candidate).first();
     if (!clash) {
       await env.DB.prepare(
@@ -465,7 +479,7 @@ async function allocateDocNumber(env, profile, docType) {
     }
     seq++;
   }
-  return `${prefix}${year}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+  return `${prefix}${year}-${mmdd}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
 }
 
 async function getCatalogHsnMap(env) {
@@ -600,9 +614,9 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         account_type: cleanStr(b.account_type ?? profile.account_type, 80) || "Savings Account",
         default_currency: cleanStr(b.default_currency ?? profile.default_currency, 10).toUpperCase() || "INR",
         default_tax_rate: Math.min(100, Math.max(0, Number(b.default_tax_rate ?? profile.default_tax_rate ?? 18) || 0)),
-        pi_prefix: cleanStr(b.pi_prefix ?? profile.pi_prefix, 24) || "PI-",
-        tax_invoice_prefix: cleanStr(b.tax_invoice_prefix ?? profile.tax_invoice_prefix, 24) || "TI-",
-        sales_invoice_prefix: cleanStr(b.sales_invoice_prefix ?? profile.sales_invoice_prefix, 24) || "SI-",
+        pi_prefix: cleanStr(b.pi_prefix ?? profile.pi_prefix, 24) || "PI-TRAI-",
+        tax_invoice_prefix: cleanStr(b.tax_invoice_prefix ?? profile.tax_invoice_prefix, 24) || "TI-TRAI-",
+        sales_invoice_prefix: cleanStr(b.sales_invoice_prefix ?? profile.sales_invoice_prefix, 24) || "SI-TRAI-",
         next_pi_seq: Math.max(1, parseInt(b.next_pi_seq ?? profile.next_pi_seq ?? 1, 10) || 1),
         next_tax_seq: Math.max(1, parseInt(b.next_tax_seq ?? profile.next_tax_seq ?? 1, 10) || 1),
         next_sales_seq: Math.max(1, parseInt(b.next_sales_seq ?? profile.next_sales_seq ?? 1, 10) || 1),
@@ -1113,11 +1127,10 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       });
       if (calc.error) return json({ error: calc.error }, 400);
 
-      const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, docType);
+      const issueDate = cleanStr(b.issue_date, 20) || new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+      const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, docType, issueDate);
       const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ?").bind(docNumber).first();
       if (clash) return json({ error: `Document number '${docNumber}' already exists` }, 409);
-
-      const issueDate = cleanStr(b.issue_date, 20) || new Date().toISOString().slice(0, 10);
       const newId = crypto.randomUUID();
       const amountPaid = status === "paid"
         ? calc.grand_total
@@ -1201,8 +1214,8 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       if (calc.error) return json({ error: calc.error }, 400);
 
       const newId = crypto.randomUUID();
-      const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, targetType);
-      const issueDate = cleanStr(b.issue_date, 20) || new Date().toISOString().slice(0, 10);
+      const issueDate = cleanStr(b.issue_date, 20) || new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+      const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, targetType, issueDate);
 
       await env.DB.batch([
         env.DB.prepare(

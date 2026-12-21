@@ -189,6 +189,7 @@ let piId = "";
 {
   const piRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
     doc_type: "proforma_invoice",
+    issue_date: "2026-11-28",
     client_name: "Arjun Verma",
     client_company: "Veloce Ops Pvt Ltd",
     tax_mode: "cgst_sgst",
@@ -208,7 +209,7 @@ let piId = "";
   assert.strictEqual(piRes.status, 201);
   const { item: pi } = await piRes.json();
   piId = pi.id;
-  assert.ok(pi.doc_number.startsWith("PI-"));
+  assert.strictEqual(pi.doc_number, "PI-TRAI-2026-1128-01");
   assert.strictEqual(pi.show_hsn, false, "Proforma Invoice MUST have show_hsn=false");
   assert.strictEqual(pi.items[0].hsn_code, undefined, "Proforma Invoice items MUST NOT expose hsn_code");
   // Math: 100,000 - 10% = 90,000 taxable; CGST 9% = 8,100; SGST 9% = 8,100; Grand = 106,200

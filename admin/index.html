@@ -2264,22 +2264,22 @@ dialog::backdrop {
               <div class="form-group">
                 <label class="form-label" for="bpPiPrefix">PI Prefix / Next #</label>
                 <div style="display:flex;gap:6px">
-                  <input class="form-input" id="bpPiPrefix" style="width:72px" placeholder="PI-">
-                  <input class="form-input" type="number" min="1" id="bpPiSeq" style="width:76px" title="Next sequence">
+                  <input class="form-input" id="bpPiPrefix" style="width:104px;font-family:var(--mono)" placeholder="PI-TRAI-">
+                  <input class="form-input" type="number" min="1" id="bpPiSeq" style="width:72px" title="Next sequence">
                 </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="bpTaxPrefix">Tax Inv Prefix / Next #</label>
                 <div style="display:flex;gap:6px">
-                  <input class="form-input" id="bpTaxPrefix" style="width:72px" placeholder="TI-">
-                  <input class="form-input" type="number" min="1" id="bpTaxSeq" style="width:76px" title="Next sequence">
+                  <input class="form-input" id="bpTaxPrefix" style="width:104px;font-family:var(--mono)" placeholder="TI-TRAI-">
+                  <input class="form-input" type="number" min="1" id="bpTaxSeq" style="width:72px" title="Next sequence">
                 </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="bpSalesPrefix">Sales Inv Prefix / Next #</label>
                 <div style="display:flex;gap:6px">
-                  <input class="form-input" id="bpSalesPrefix" style="width:72px" placeholder="SI-">
-                  <input class="form-input" type="number" min="1" id="bpSalesSeq" style="width:76px" title="Next sequence">
+                  <input class="form-input" id="bpSalesPrefix" style="width:104px;font-family:var(--mono)" placeholder="SI-TRAI-">
+                  <input class="form-input" type="number" min="1" id="bpSalesSeq" style="width:72px" title="Next sequence">
                 </div>
               </div>
             </div>
@@ -2940,7 +2940,7 @@ dialog::backdrop {
         </div>
         <div class="form-group">
           <label class="form-label" for="invDocNumber">Document Number</label>
-          <input class="form-input" id="invDocNumber" placeholder="Auto-generated if blank" style="font-family:var(--mono)">
+          <input class="form-input" id="invDocNumber" placeholder="Auto: PI-TRAI-YYYY-MMDD-01" style="font-family:var(--mono)">
         </div>
         <div class="form-group">
           <label class="form-label" for="invStatus">Status</label>
@@ -7448,11 +7448,11 @@ async function loadAccountsBankView() {
     $("#bpDefaultCurrency").value = p.default_currency || "INR";
     $("#bpDefaultTaxRate").innerHTML = renderPresetOptionsHtml("tax_rate", String(p.default_tax_rate ?? 18), "＋ Add Custom GST %…");
     $("#bpDefaultTaxRate").value = String(p.default_tax_rate ?? 18);
-    $("#bpPiPrefix").value = p.pi_prefix || "PI-";
+    $("#bpPiPrefix").value = p.pi_prefix || "PI-TRAI-";
     $("#bpPiSeq").value = Number(p.next_pi_seq || 1);
-    $("#bpTaxPrefix").value = p.tax_invoice_prefix || "TI-";
+    $("#bpTaxPrefix").value = p.tax_invoice_prefix || "TI-TRAI-";
     $("#bpTaxSeq").value = Number(p.next_tax_seq || 1);
-    $("#bpSalesPrefix").value = p.sales_invoice_prefix || "SI-";
+    $("#bpSalesPrefix").value = p.sales_invoice_prefix || "SI-TRAI-";
     $("#bpSalesSeq").value = Number(p.next_sales_seq || 1);
     $("#bpDefaultTerms").value = p.default_terms || "";
     syncBankPreviewCard();
@@ -7483,11 +7483,11 @@ async function saveBillingProfile() {
     address: $("#bpAddress").value.trim(),
     default_currency: $("#bpDefaultCurrency").value === "__add_new__" ? "INR" : $("#bpDefaultCurrency").value,
     default_tax_rate: Number($("#bpDefaultTaxRate").value) || 0,
-    pi_prefix: $("#bpPiPrefix").value.trim() || "PI-",
+    pi_prefix: $("#bpPiPrefix").value.trim() || "PI-TRAI-",
     next_pi_seq: parseInt($("#bpPiSeq").value || "1", 10),
-    tax_invoice_prefix: $("#bpTaxPrefix").value.trim() || "TI-",
+    tax_invoice_prefix: $("#bpTaxPrefix").value.trim() || "TI-TRAI-",
     next_tax_seq: parseInt($("#bpTaxSeq").value || "1", 10),
-    sales_invoice_prefix: $("#bpSalesPrefix").value.trim() || "SI-",
+    sales_invoice_prefix: $("#bpSalesPrefix").value.trim() || "SI-TRAI-",
     next_sales_seq: parseInt($("#bpSalesSeq").value || "1", 10),
     default_terms: $("#bpDefaultTerms").value.trim()
   };
