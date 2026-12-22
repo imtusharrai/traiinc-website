@@ -221,6 +221,34 @@ let piId = "";
   assert.strictEqual(pi.bank_snapshot.ifsc_code, "ICIC0006959");
   assert.strictEqual(pi.bank_snapshot.account_holder_name, "Tushar Rai");
   assert.strictEqual(pi.bank_snapshot.account_type, "Savings Account");
+  const previewSameDayRes = await apiCall("/api/admin/v1/accounts/next-number?doc_type=proforma_invoice&issue_date=2026-11-28");
+  assert.strictEqual(previewSameDayRes.status, 200);
+  assert.strictEqual((await previewSameDayRes.json()).doc_number, "PI-TRAI-2026-1128-02");
+
+  const previewNewDayRes = await apiCall("/api/admin/v1/accounts/next-number?doc_type=proforma_invoice&issue_date=2026-12-22");
+  assert.strictEqual(previewNewDayRes.status, 200);
+  assert.strictEqual((await previewNewDayRes.json()).doc_number, "PI-TRAI-2026-1222-01");
+
+  const pi2Res = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
+    doc_type: "proforma_invoice",
+    issue_date: "2026-11-28",
+    client_name: "Same Day Client",
+    tax_mode: "none",
+    items: [{ name: "Quick Advisory", qty: 1, rate: 1000 }]
+  });
+  assert.strictEqual(pi2Res.status, 201);
+  assert.strictEqual((await pi2Res.json()).item.doc_number, "PI-TRAI-2026-1128-02");
+
+  const piNextDayRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
+    doc_type: "proforma_invoice",
+    issue_date: "2026-12-22",
+    client_name: "Next Day Client",
+    tax_mode: "none",
+    items: [{ name: "Quick Advisory", qty: 1, rate: 1000 }]
+  });
+  assert.strictEqual(piNextDayRes.status, 201);
+  assert.strictEqual((await piNextDayRes.json()).item.doc_number, "PI-TRAI-2026-1222-01");
+
   console.log("PASS Test 4: Proforma Invoice excludes HSN codes & computes GST/bank snapshot accurately.");
 }
 
@@ -280,7 +308,7 @@ let taxInvoiceId = "";
   assert.strictEqual(paidInv.balance_due, 0);
 
   const listRes = await (await apiCall("/api/admin/v1/accounts/invoices")).json();
-  assert.strictEqual(listRes.metrics.proforma_count, 1);
+  assert.strictEqual(listRes.metrics.proforma_count, 3);
   assert.strictEqual(listRes.metrics.tax_invoice_count, 1);
   assert.strictEqual(listRes.metrics.sales_invoice_count, 1);
   assert.strictEqual(listRes.metrics.paid_total, 106200);

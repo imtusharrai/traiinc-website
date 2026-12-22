@@ -37,7 +37,11 @@ const EXTRA_HSN_PRESETS = [
   { id: "hsn-8471", category: "hsn", label: "8471 — Edge AI Compute Boxes & Security Bastions", value: "8471" },
   { id: "hsn-8543", category: "hsn", label: "8543 — Biometric Attendance & Smart Access Terminals", value: "8543" },
   { id: "hsn-8470", category: "hsn", label: "8470 — Smart Retail POS & Thermal Billing Terminals", value: "8470" },
-  { id: "hsn-9015", category: "hsn", label: "9015 — Solar Weather & Meteorological Monitoring Stations", value: "9015" }
+  { id: "hsn-9015", category: "hsn", label: "9015 — Solar Weather & Meteorological Monitoring Stations", value: "9015" },
+  { id: "hsn-85371000", category: "hsn", label: "85371000 — DG-PV Sync Controllers & Switchgear Panels", value: "85371000" },
+  { id: "hsn-85363000", category: "hsn", label: "85363000 — Surge Protection Devices (Line / RS-485 SPD)", value: "85363000" },
+  { id: "hsn-90283010", category: "hsn", label: "90283010 — Multifunction Energy Meters (MFM) & CTs", value: "90283010" },
+  { id: "hsn-996812", category: "hsn", label: "996812 — Shipping, Freight & Courier Handling", value: "996812" }
 ];
 
 const TRAI_FULL_CATALOG_ITEMS = [
@@ -166,7 +170,7 @@ async function ensureFullServiceCatalog(env) {
   const marker = await env.DB.prepare(
     "SELECT value_json FROM cms_settings WHERE setting_key = ?"
   ).bind(seedKey).first();
-  if (marker && marker.value_json === '"v4"') return;
+  if (marker && marker.value_json === '"v5"') return;
 
   for (const p of EXTRA_HSN_PRESETS) {
     await env.DB.prepare(
@@ -218,8 +222,8 @@ async function ensureFullServiceCatalog(env) {
 
   await env.DB.prepare(
     `INSERT INTO cms_settings (setting_key, value_json, updated_by, updated_at)
-     VALUES (?, '"v4"', 'system', datetime('now'))
-     ON CONFLICT(setting_key) DO UPDATE SET value_json = '"v4"', updated_at = datetime('now')`
+     VALUES (?, '"v5"', 'system', datetime('now'))
+     ON CONFLICT(setting_key) DO UPDATE SET value_json = '"v5"', updated_at = datetime('now')`
   ).bind(seedKey).run();
 }
 
@@ -342,6 +346,7 @@ function cleanDispatchMeta(raw) {
   const meta = {
     consignee_name: cleanStr(raw.consignee_name, 160),
     consignee_address: cleanStr(raw.consignee_address, 400),
+    consignee_state: cleanStr(raw.consignee_state, 100),
     consignee_gstin: cleanStr(raw.consignee_gstin, 40).toUpperCase(),
     consignee_pan: cleanStr(raw.consignee_pan, 40).toUpperCase(),
     mode_of_payment: cleanStr(raw.mode_of_payment, 120),
@@ -365,6 +370,8 @@ function buildSellerSnapshot(profile, overrides = {}) {
     legal_name: cleanStr(overrides.legal_name ?? profile.legal_name, 160),
     gstin: cleanStr(overrides.gstin ?? profile.gstin, 40).toUpperCase(),
     pan: cleanStr(overrides.pan ?? profile.pan, 40).toUpperCase(),
+    udyam_no: cleanStr(overrides.udyam_no ?? profile.udyam_no ?? "UDYAM-UP-50-0287902", 60),
+    reg_no: cleanStr(overrides.reg_no ?? profile.reg_no ?? "UPSA28728526", 60),
     state_name: cleanStr(overrides.state_name ?? profile.state_name, 80),
     state_code: cleanStr(overrides.state_code ?? profile.state_code, 10),
     address: cleanStr(overrides.address ?? profile.address, 400),
@@ -453,7 +460,7 @@ async function maybeUpsertClientFromInvoice(env, member, b) {
   return newClientId;
 }
 
-async function allocateDocNumber(env, profile, docType, issueDate = "") {
+function resolveDocNumberParts(profile, docType, issueDate = "") {
   const cfg = DOC_TYPE_CONFIG[docType] || DOC_TYPE_CONFIG.proforma_invoice;
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cleanStr(issueDate, 20));
   let year, mmdd;
@@ -466,20 +473,39 @@ async function allocateDocNumber(env, profile, docType, issueDate = "") {
     mmdd = `${String(ist.getUTCMonth() + 1).padStart(2, "0")}${String(ist.getUTCDate()).padStart(2, "0")}`;
   }
   const prefix = cleanStr(profile[cfg.prefixCol] || cfg.defaultPrefix, 24) || cfg.defaultPrefix;
-  let seq = Math.max(1, parseInt(profile[cfg.seqCol] || "1", 10) || 1);
+  return { cfg, prefix, dateStem: `${prefix}${year}-${mmdd}-` };
+}
 
-  for (let attempts = 0; attempts < 50; attempts++) {
-    const candidate = `${prefix}${year}-${mmdd}-${String(seq).padStart(2, "0")}`;
-    const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ?").bind(candidate).first();
-    if (!clash) {
-      await env.DB.prepare(
-        `UPDATE cms_billing_profiles SET ${cfg.seqCol} = ?, updated_at = datetime('now') WHERE id = 'default'`
-      ).bind(seq + 1).run();
-      return candidate;
+async function previewNextDocNumber(env, profile, docType, issueDate = "") {
+  const { cfg, dateStem } = resolveDocNumberParts(profile, docType, issueDate);
+  const { results = [] } = await env.DB.prepare(
+    "SELECT doc_number FROM cms_invoices WHERE doc_number LIKE ?"
+  ).bind(`${dateStem}%`).all();
+
+  let maxOnDate = 0;
+  for (const row of results) {
+    const suffix = String(row.doc_number || "").slice(dateStem.length);
+    if (/^\d+$/.test(suffix)) {
+      maxOnDate = Math.max(maxOnDate, parseInt(suffix, 10) || 0);
     }
+  }
+
+  let seq = maxOnDate + 1;
+  for (let attempts = 0; attempts < 50; attempts++) {
+    const candidate = `${dateStem}${String(seq).padStart(2, "0")}`;
+    const clash = await env.DB.prepare("SELECT id FROM cms_invoices WHERE doc_number = ?").bind(candidate).first();
+    if (!clash) return { cfg, seq, candidate };
     seq++;
   }
-  return `${prefix}${year}-${mmdd}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+  return { cfg, seq, candidate: `${dateStem}${crypto.randomUUID().slice(0, 4).toUpperCase()}` };
+}
+
+async function allocateDocNumber(env, profile, docType, issueDate = "") {
+  const { cfg, seq, candidate } = await previewNextDocNumber(env, profile, docType, issueDate);
+  await env.DB.prepare(
+    `UPDATE cms_billing_profiles SET ${cfg.seqCol} = ?, updated_at = datetime('now') WHERE id = 'default'`
+  ).bind(seq + 1).run();
+  return candidate;
 }
 
 async function getCatalogHsnMap(env) {
@@ -1030,6 +1056,18 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
   }
 
   // -------------------------------------------------------------------------
+  // 2B. Next Automatic Document Number Preview (/api/admin/v1/accounts/next-number)
+  // -------------------------------------------------------------------------
+  if (resource === "next-number" && request.method === "GET") {
+    const profile = await ensureDefaultBillingProfile(env);
+    const reqType = cleanStr(url.searchParams.get("doc_type") || "proforma_invoice", 40);
+    const docType = VALID_DOC_TYPES.has(reqType) ? reqType : "proforma_invoice";
+    const issueDate = cleanStr(url.searchParams.get("issue_date"), 20) || new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+    const { candidate } = await previewNextDocNumber(env, profile, docType, issueDate);
+    return json({ doc_number: candidate, doc_type: docType, issue_date: issueDate });
+  }
+
+  // -------------------------------------------------------------------------
   // 3. Invoices & Proforma Invoices (/api/admin/v1/accounts/invoices)
   // -------------------------------------------------------------------------
   if (resource === "invoices") {
@@ -1217,6 +1255,17 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const issueDate = cleanStr(b.issue_date, 20) || new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
       const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, targetType, issueDate);
 
+      let sourceSeller = {};
+      try { sourceSeller = JSON.parse(source.seller_snapshot_json || "{}"); } catch {}
+      const convertedSeller = buildSellerSnapshot(profile, {
+        ...sourceSeller,
+        dispatch_meta: {
+          ...(sourceSeller.dispatch_meta || {}),
+          buyer_order_no: sourceSeller.dispatch_meta?.buyer_order_no || source.doc_number,
+          ref_no_date: sourceSeller.dispatch_meta?.ref_no_date || `${source.doc_number} dt. ${source.issue_date}`
+        }
+      });
+
       await env.DB.batch([
         env.DB.prepare(
           `INSERT INTO cms_invoices (
@@ -1239,7 +1288,7 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
           calc.tax_mode, source.include_bank_details,
           JSON.stringify(calc.items), calc.subtotal, calc.discount_amount, calc.taxable_amount,
           calc.cgst_total, calc.sgst_total, calc.igst_total, calc.tax_total, calc.round_off, calc.grand_total,
-          source.bank_snapshot_json, source.seller_snapshot_json, source.notes, source.terms,
+          source.bank_snapshot_json, JSON.stringify(convertedSeller), source.notes, source.terms,
           member.email, member.email
         ),
         env.DB.prepare(

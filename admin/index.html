@@ -2939,8 +2939,11 @@ dialog::backdrop {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="invDocNumber">Document Number</label>
-          <input class="form-input" id="invDocNumber" placeholder="Auto: PI-TRAI-YYYY-MMDD-01" style="font-family:var(--mono)">
+          <label class="form-label" for="invDocNumber">Document Number <span style="font-size:11px;font-weight:500;color:var(--muted)">(Auto)</span></label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input class="form-input" id="invDocNumber" placeholder="PI-TRAI-YYYY-MMDD-01" style="font-family:var(--mono)" oninput="onInvoiceDocNumberInput()">
+            <button type="button" class="btn sm" id="invAutoDocNumBtn" onclick="resetAutoDocNumber()" title="Auto-generate next document number" style="flex-shrink:0;padding:8px 10px">↻ Auto</button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="invStatus">Status</label>
@@ -2956,7 +2959,7 @@ dialog::backdrop {
         </div>
         <div class="form-group">
           <label class="form-label" for="invIssueDate">Issue Date <span style="color:var(--red)">*</span></label>
-          <input class="form-input" type="date" id="invIssueDate" required onchange="applyDueTermPreset()">
+          <input class="form-input" type="date" id="invIssueDate" required onchange="onInvoiceIssueDateChange()">
         </div>
         <div class="form-group">
           <label class="form-label" for="invDueTermPreset">Payment Due Term</label>
@@ -3071,14 +3074,18 @@ dialog::backdrop {
             <input class="form-input" id="invRefNoDate" placeholder="Optional RFQ / Tender Ref">
           </div>
         </div>
-        <div class="grid grid-2 mb-0">
+        <div class="grid grid-3 mb-0">
           <div class="form-group" style="margin-bottom:0">
-            <label class="form-label" for="invConsigneeName">Consignee Name (if different from Buyer)</label>
+            <label class="form-label" for="invConsigneeName">Consignee Name (if different)</label>
             <input class="form-input" id="invConsigneeName" placeholder="Leave blank to mirror Buyer">
           </div>
           <div class="form-group" style="margin-bottom:0">
-            <label class="form-label" for="invConsigneeAddress">Consignee Shipping Address (if different)</label>
+            <label class="form-label" for="invConsigneeAddress">Consignee Address / Project Scope</label>
             <input class="form-input" id="invConsigneeAddress" placeholder="Leave blank to mirror Billing Address">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label" for="invConsigneeState">Consignee State (Code)</label>
+            <input class="form-input" id="invConsigneeState" placeholder="e.g. Uttarakhand (Code: 05)">
           </div>
         </div>
       </details>
@@ -5670,7 +5677,11 @@ const FALLBACK_PRESETS = {
     { label: "998319 — Other Information Technology Services", value: "998319" },
     { label: "998361 — Digital Marketing & SEO Services", value: "998361" },
     { label: "998391 — UI/UX & Brand Design Services", value: "998391" },
-    { label: "8523 — Packaged Software / SaaS License", value: "8523" }
+    { label: "8523 — Packaged Software / SaaS License", value: "8523" },
+    { label: "85371000 — DG-PV Sync Controllers & Panels", value: "85371000" },
+    { label: "85363000 — Surge Protection Devices (SPD)", value: "85363000" },
+    { label: "90283010 — Multifunction Energy Meters & CTs", value: "90283010" },
+    { label: "996812 — Shipping & Courier Handling", value: "996812" }
   ],
   unit: [
     { label: "Project", value: "Project" }, { label: "Month (Retainer)", value: "Month" },
@@ -6047,7 +6058,86 @@ function onInvoiceDocTypeChange() {
     $("#invTaxMode").value = "cgst_sgst";
   }
 
+  refreshAutoDocNumber();
   renderInvoiceComposerItems();
+}
+
+function getTodayIstDate() {
+  return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function computeLocalNextDocNumber(docType, issueDate) {
+  const p = billingProfileCache || {};
+  const prefixMap = {
+    proforma_invoice: p.pi_prefix || "PI-TRAI-",
+    tax_invoice: p.tax_invoice_prefix || "TI-TRAI-",
+    sales_invoice: p.sales_invoice_prefix || "SI-TRAI-"
+  };
+  const prefix = prefixMap[docType] || "PI-TRAI-";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(issueDate || "").trim());
+  const dStr = m ? `${m[1]}-${m[2]}${m[3]}` : (() => {
+    const t = getTodayIstDate();
+    return `${t.slice(0, 4)}-${t.slice(5, 7)}${t.slice(8, 10)}`;
+  })();
+  const stem = `${prefix}${dStr}-`;
+  let maxSeq = 0;
+  for (const inv of (invoicesCache || [])) {
+    const num = String(inv.doc_number || "");
+    if (num.startsWith(stem)) {
+      const tail = num.slice(stem.length);
+      if (/^\d+$/.test(tail)) maxSeq = Math.max(maxSeq, parseInt(tail, 10) || 0);
+    }
+  }
+  return `${stem}${String(maxSeq + 1).padStart(2, "0")}`;
+}
+
+async function refreshAutoDocNumber(force = false) {
+  const input = $("#invDocNumber");
+  if (!input || $("#invEditId")?.value) return;
+  if (!force && input.dataset.autoMode === "false") return;
+  input.dataset.autoMode = "true";
+
+  const docType = $("#invDocType")?.value || "proforma_invoice";
+  const issueDate = $("#invIssueDate")?.value || getTodayIstDate();
+  input.value = computeLocalNextDocNumber(docType, issueDate);
+
+  try {
+    const reqId = (window._nextDocReqSeq = (window._nextDocReqSeq || 0) + 1);
+    const res = await api(`/api/admin/v1/accounts/next-number?doc_type=${encodeURIComponent(docType)}&issue_date=${encodeURIComponent(issueDate)}`);
+    if (
+      window._nextDocReqSeq === reqId &&
+      !$("#invEditId")?.value &&
+      input.dataset.autoMode === "true" &&
+      res?.doc_number
+    ) {
+      input.value = res.doc_number;
+    }
+  } catch {
+    // Keep local computed preview if offline/unavailable
+  }
+}
+
+function onInvoiceIssueDateChange() {
+  applyDueTermPreset();
+  refreshAutoDocNumber();
+}
+
+function onInvoiceDocNumberInput() {
+  const input = $("#invDocNumber");
+  if (!input) return;
+  if (!input.value.trim()) {
+    input.dataset.autoMode = "true";
+  } else {
+    input.dataset.autoMode = "false";
+  }
+}
+
+function resetAutoDocNumber() {
+  const input = $("#invDocNumber");
+  if (!input) return;
+  if ($("#invEditId")?.value) return;
+  input.dataset.autoMode = "true";
+  refreshAutoDocNumber(true);
 }
 
 function populateInvoiceCatalogPicker() {
@@ -6396,6 +6486,8 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       $("#invModalTitle").textContent = `Edit ${inv.doc_number}`;
       $("#invDocType").value = inv.doc_type;
       $("#invDocNumber").value = inv.doc_number;
+      $("#invDocNumber").dataset.autoMode = "false";
+      if ($("#invAutoDocNumBtn")) $("#invAutoDocNumBtn").classList.add("hidden");
       $("#invStatus").value = inv.status;
       $("#invDueTermPreset").value = "custom";
       $("#invIssueDate").value = inv.issue_date;
@@ -6422,6 +6514,7 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       $("#invRefNoDate").value = dm.ref_no_date || "";
       $("#invConsigneeName").value = dm.consignee_name || "";
       $("#invConsigneeAddress").value = dm.consignee_address || "";
+      if ($("#invConsigneeState")) $("#invConsigneeState").value = dm.consignee_state || "";
       if ($("#invDispatchDetails")) $("#invDispatchDetails").open = Boolean(dm.mode_of_payment || dm.buyer_order_no || dm.consignee_name);
       $("#invNotes").value = inv.notes || "";
       $("#invTerms").value = inv.terms || "";
@@ -6432,8 +6525,10 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
     const dt = defaultDocType || "proforma_invoice";
     $("#invModalTitle").textContent = `New ${(DOC_TYPE_META[dt] || DOC_TYPE_META.proforma_invoice).label}`;
     $("#invDocType").value = dt;
+    $("#invDocNumber").dataset.autoMode = "true";
+    if ($("#invAutoDocNumBtn")) $("#invAutoDocNumBtn").classList.remove("hidden");
     $("#invStatus").value = "issued";
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayIstDate();
     $("#invIssueDate").value = today;
     $("#invDueTermPreset").value = "15";
     applyDueTermPreset();
@@ -6473,9 +6568,11 @@ async function saveInvoiceDocument(openPreviewAfter = false) {
   const stateSel = $("#invClientState");
   const stateCode = stateSel?.options?.[stateSel.selectedIndex]?.dataset?.code || "";
   const bankPickerVal = $("#invBankPicker")?.value;
+  const docNumInput = $("#invDocNumber");
+  const isAutoDocNum = !editId && docNumInput?.dataset?.autoMode === "true";
   const payload = {
     doc_type: docType,
-    doc_number: $("#invDocNumber").value.trim() || undefined,
+    doc_number: isAutoDocNum ? undefined : (docNumInput.value.trim() || undefined),
     status: $("#invStatus").value,
     issue_date: $("#invIssueDate").value,
     due_date: $("#invDueDate").value,
@@ -6502,7 +6599,8 @@ async function saveInvoiceDocument(openPreviewAfter = false) {
       destination: $("#invDestination").value.trim(),
       ref_no_date: $("#invRefNoDate").value.trim(),
       consignee_name: $("#invConsigneeName").value.trim(),
-      consignee_address: $("#invConsigneeAddress").value.trim()
+      consignee_address: $("#invConsigneeAddress").value.trim(),
+      consignee_state: ($("#invConsigneeState")?.value || "").trim()
     },
     notes: $("#invNotes").value.trim(),
     terms: $("#invTerms").value.trim(),
@@ -6642,14 +6740,18 @@ function renderInvoiceDocumentHtml(inv) {
   const dm = s.dispatch_meta || {};
   const ccy = inv.currency || "INR";
   const hasTax = inv.tax_mode !== "none";
+  const hasDiscount = (inv.items || []).some(it => Number(it.discount_pct || 0) > 0);
   const copyTag = isPi ? "(PROFORMA FOR ACCEPTANCE)" : "(ORIGINAL FOR RECIPIENT)";
   const docLabel = isPi ? "Proforma Inv. No." : "Invoice No.";
+  const totalHeading = isPi ? "PROFORMA TOTAL (INCL. GST)" : "GRAND TOTAL (INCL. GST)";
 
   const buyerCompany = inv.client_company || inv.client_name || "";
   const buyerSub = inv.client_company && inv.client_name ? `Attn: ${inv.client_name}` : "";
   const consigneeName = dm.consignee_name || buyerCompany;
   const consigneeAddress = dm.consignee_address || inv.billing_address || "";
-  const paymentTermsText = dm.mode_of_payment || (inv.due_date ? `Due by ${inv.due_date}` : "AGAINST PI");
+  const paymentTermsText = dm.mode_of_payment || (inv.due_date ? `Due by ${inv.due_date}` : "Bank Transfer / AGAINST PI");
+  const proprietorName = b.account_holder_name || "Tushar Rai";
+  const footerRefText = dm.ref_no_date || dm.buyer_order_no || "";
 
   let totalQty = 0;
   const taxBuckets = new Map();
@@ -6685,7 +6787,7 @@ function renderInvoiceDocumentHtml(inv) {
         <td class="tally-b-r" style="text-align:right;font-weight:700;white-space:nowrap">${qty} ${escapeHtml(it.unit || "")}</td>
         <td class="tally-b-r" style="text-align:right;white-space:nowrap">${formatTallyMoney(rate, ccy)}</td>
         <td class="tally-b-r" style="text-align:center;color:#4b5563;white-space:nowrap">${escapeHtml(it.unit || "")}</td>
-        <td class="tally-b-r" style="text-align:right;color:#991b1b;white-space:nowrap">${Number(it.discount_pct || 0) > 0 ? `${Number(it.discount_pct)}%` : ""}</td>
+        ${hasDiscount ? `<td class="tally-b-r" style="text-align:right;color:#991b1b;white-space:nowrap">${Number(it.discount_pct || 0) > 0 ? `${Number(it.discount_pct)}%` : ""}</td>` : ""}
         <td style="text-align:right;font-weight:700;white-space:nowrap">${formatTallyMoney(taxableVal, ccy)}</td>
       </tr>
     `;
@@ -6764,10 +6866,10 @@ function renderInvoiceDocumentHtml(inv) {
   `;
 
   const bankLines = [
-    ["A/c Holder", b.account_holder_name],
+    ["Account Name", b.account_holder_name],
     ["Bank Name", b.bank_name],
     ["A/c No.", b.account_number],
-    ["Branch & IFS Code", [b.branch_name, b.ifsc_code].filter(Boolean).join(" & ")],
+    ["Branch & IFSC", [b.branch_name, b.ifsc_code].filter(Boolean).join(" & ")],
     b.account_type ? ["Account Type", b.account_type] : null,
     b.upi_id ? ["UPI ID", b.upi_id] : null,
     b.swift_code ? ["SWIFT Code", b.swift_code] : null
@@ -6790,32 +6892,32 @@ function renderInvoiceDocumentHtml(inv) {
           <div class="tally-head-grid tally-b-b-strong">
             <div class="tally-b-r-strong">
               <div class="tally-party-block tally-party-seller tally-b-b">
-                <div style="font-size:13px;font-weight:800;color:#111827">${escapeHtml(s.business_name || "Trai Inc Services")}</div>
-                ${s.legal_name && s.legal_name !== s.business_name ? `<div style="font-weight:600;color:#374151">${escapeHtml(s.legal_name)}</div>` : ""}
+                <div style="font-size:13px;font-weight:800;color:#111827">${escapeHtml(s.business_name || "Trai Inc Services")} <span style="font-size:10.5px;font-weight:700;color:#D91414">· Proprietor: ${escapeHtml(proprietorName)}</span></div>
                 ${s.address ? `<div style="color:#374151;margin-top:2px">${escapeHtml(s.address)}</div>` : ""}
-                ${s.gstin ? `<div style="margin-top:2px"><strong style="color:#991b1b">GSTIN/UIN :</strong> ${escapeHtml(s.gstin)}</div>` : ""}
+                <div style="margin-top:2px">${s.gstin ? `<strong style="color:#991b1b">GSTIN/UIN :</strong> ${escapeHtml(s.gstin)}` : ""}${s.pan ? `${s.gstin ? " · " : ""}<strong style="color:#991b1b">PAN :</strong> ${escapeHtml(s.pan)}` : ""}</div>
+                ${(s.udyam_no || s.reg_no) ? `<div style="font-size:10.5px;color:#374151">${[s.udyam_no ? `<strong style="color:#991b1b">Udyam :</strong> ${escapeHtml(s.udyam_no)}` : "", s.reg_no ? `<strong style="color:#991b1b">Reg :</strong> ${escapeHtml(s.reg_no)}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
                 ${s.state_name ? `<div><strong style="color:#991b1b">State Name :</strong> ${escapeHtml(s.state_name)}${s.state_code ? `, Code : ${escapeHtml(s.state_code)}` : ""}</div>` : ""}
                 <div>${s.phone ? `<strong style="color:#991b1b">Contact :</strong> ${escapeHtml(s.phone)}` : ""}${s.email ? ` · <span style="color:#D91414;font-weight:600">${escapeHtml(s.email)}</span>` : ""}</div>
               </div>
 
               <div class="tally-party-block tally-b-b">
-                <div class="tally-eyebrow">Consignee (Ship to)</div>
-                <div style="font-weight:700;color:#111827;margin-top:2px">${escapeHtml(consigneeName)}</div>
-                ${consigneeAddress ? `<div style="color:#374151">${escapeHtml(consigneeAddress)}</div>` : ""}
-                ${(dm.consignee_gstin || inv.client_gstin) ? `<div class="tally-kv"><span style="color:#4b5563">GSTIN/UIN</span><span>: ${escapeHtml(dm.consignee_gstin || inv.client_gstin)}</span></div>` : ""}
-                ${(dm.consignee_pan || inv.client_pan) ? `<div class="tally-kv"><span style="color:#4b5563">PAN/IT No</span><span>: ${escapeHtml(dm.consignee_pan || inv.client_pan)}</span></div>` : ""}
-                ${inv.client_state ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(inv.client_state)}${inv.client_state_code ? `, Code : ${escapeHtml(inv.client_state_code)}` : ""}</span></div>` : ""}
-              </div>
-
-              <div class="tally-party-block">
-                <div class="tally-eyebrow">Buyer (Bill to)</div>
+                <div class="tally-eyebrow">Buyer (Bill To)</div>
                 <div style="font-weight:700;color:#111827;margin-top:2px">${escapeHtml(buyerCompany)}</div>
                 ${buyerSub ? `<div style="color:#374151">${escapeHtml(buyerSub)}</div>` : ""}
                 ${inv.billing_address ? `<div style="color:#374151">${escapeHtml(inv.billing_address)}</div>` : ""}
                 ${inv.client_gstin ? `<div class="tally-kv"><span style="color:#4b5563">GSTIN/UIN</span><span>: ${escapeHtml(inv.client_gstin)}</span></div>` : ""}
+                ${inv.client_pan ? `<div class="tally-kv"><span style="color:#4b5563">PAN/IT No</span><span>: ${escapeHtml(inv.client_pan)}</span></div>` : ""}
                 ${inv.client_phone || inv.client_email ? `<div class="tally-kv"><span style="color:#4b5563">Contact</span><span>: ${escapeHtml([inv.client_phone, inv.client_email].filter(Boolean).join(" · "))}</span></div>` : ""}
                 ${inv.client_state ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(inv.client_state)}${inv.client_state_code ? `, Code : ${escapeHtml(inv.client_state_code)}` : ""}</span></div>` : ""}
                 ${inv.place_of_supply ? `<div class="tally-kv"><span style="color:#4b5563">Place of Supply</span><span style="font-weight:700;color:#991b1b">: ${escapeHtml(inv.place_of_supply)}</span></div>` : ""}
+              </div>
+
+              <div class="tally-party-block">
+                <div class="tally-eyebrow">Consignee / Project Site (Ship To)</div>
+                <div style="font-weight:700;color:#111827;margin-top:2px">${escapeHtml(consigneeName)}</div>
+                ${consigneeAddress ? `<div style="color:#374151">${escapeHtml(consigneeAddress)}</div>` : ""}
+                ${(dm.consignee_gstin || inv.client_gstin) ? `<div class="tally-kv"><span style="color:#4b5563">GSTIN/UIN</span><span>: ${escapeHtml(dm.consignee_gstin || inv.client_gstin)}</span></div>` : ""}
+                ${(dm.consignee_state || inv.client_state) ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(dm.consignee_state || `${inv.client_state}${inv.client_state_code ? `, Code : ${inv.client_state_code}` : ""}`)}</span></div>` : ""}
               </div>
             </div>
 
@@ -6836,7 +6938,7 @@ function renderInvoiceDocumentHtml(inv) {
                   <div class="tally-meta-val">${escapeHtml(inv.due_date || "—")}</div>
                 </div>
                 <div class="tally-meta-cell">
-                  <div class="tally-meta-label">Mode/Terms of Payment</div>
+                  <div class="tally-meta-label">Mode / Terms of Payment</div>
                   <div class="tally-meta-val" style="color:#991b1b">${escapeHtml(paymentTermsText)}</div>
                 </div>
               </div>
@@ -6846,23 +6948,13 @@ function renderInvoiceDocumentHtml(inv) {
                   <div class="tally-meta-val">${escapeHtml(dm.ref_no_date || "—")}</div>
                 </div>
                 <div class="tally-meta-cell">
-                  <div class="tally-meta-label">Currency / Status</div>
-                  <div class="tally-meta-val">${escapeHtml(ccy)} · ${escapeHtml(String(inv.status || "issued").toUpperCase())}</div>
+                  <div class="tally-meta-label">Buyer's Order / PO No.</div>
+                  <div class="tally-meta-val">${escapeHtml(dm.buyer_order_no || "—")}${dm.buyer_order_date ? ` (${escapeHtml(dm.buyer_order_date)})` : ""}</div>
                 </div>
               </div>
               <div class="tally-meta-row tally-b-b">
                 <div class="tally-meta-cell tally-b-r">
-                  <div class="tally-meta-label">Buyer's Order No.</div>
-                  <div class="tally-meta-val">${escapeHtml(dm.buyer_order_no || "—")}</div>
-                </div>
-                <div class="tally-meta-cell">
-                  <div class="tally-meta-label">Order Dated</div>
-                  <div class="tally-meta-val">${escapeHtml(dm.buyer_order_date || "—")}</div>
-                </div>
-              </div>
-              <div class="tally-meta-row tally-b-b">
-                <div class="tally-meta-cell tally-b-r">
-                  <div class="tally-meta-label">Dispatched through</div>
+                  <div class="tally-meta-label">Dispatched Through</div>
                   <div class="tally-meta-val">${escapeHtml(dm.dispatched_through || "—")}</div>
                 </div>
                 <div class="tally-meta-cell">
@@ -6871,8 +6963,8 @@ function renderInvoiceDocumentHtml(inv) {
                 </div>
               </div>
               <div class="tally-meta-cell" style="flex:1">
-                <div class="tally-meta-label" style="color:#991b1b;font-weight:700">${inv.notes ? "Notes / References" : "Terms of Delivery"}</div>
-                <div style="margin-top:2px;color:#374151;line-height:1.4">${escapeHtml(inv.notes || dm.terms_of_delivery || "Digital/Cloud delivery or courier dispatch as per agreed project milestone.")}</div>
+                <div class="tally-meta-label" style="color:#991b1b;font-weight:700">${inv.notes ? "Project / Technical Scope &amp; Notes" : "Terms of Delivery"}</div>
+                <div style="margin-top:2px;color:#374151;line-height:1.4;white-space:pre-line">${escapeHtml(inv.notes || dm.terms_of_delivery || "Standard digital/cloud provisioning or hardware dispatch per agreed milestone.")}</div>
               </div>
             </div>
           </div>
@@ -6884,10 +6976,10 @@ function renderInvoiceDocumentHtml(inv) {
                 <th class="tally-b-r" style="text-align:left">Description of Goods / Services</th>
                 ${showHsn ? '<th class="tally-b-r" style="width:72px;text-align:center">HSN/SAC</th>' : ''}
                 ${hasTax ? '<th class="tally-b-r" style="width:46px;text-align:center">GST<br>Rate</th>' : ''}
-                <th class="tally-b-r" style="width:74px;text-align:right">Quantity</th>
+                <th class="tally-b-r" style="width:74px;text-align:right">Qty</th>
                 <th class="tally-b-r" style="width:76px;text-align:right">Rate</th>
                 <th class="tally-b-r" style="width:52px;text-align:center">per</th>
-                <th class="tally-b-r" style="width:48px;text-align:right">Disc. %</th>
+                ${hasDiscount ? '<th class="tally-b-r" style="width:48px;text-align:right">Disc. %</th>' : ''}
                 <th style="width:94px;text-align:right">Amount</th>
               </tr>
             </thead>
@@ -6896,10 +6988,10 @@ function renderInvoiceDocumentHtml(inv) {
               <tr>
                 <td class="tally-b-r"></td>
                 <td class="tally-b-r" style="text-align:right;font-weight:700;padding-top:10px">
-                  <div style="height:14px"></div>
+                  <div style="font-size:10.5px;color:#4b5563">Taxable Subtotal</div>
                   ${inv.cgst_total > 0 ? '<div style="font-style:italic;color:#991b1b;margin-top:3px">CGST</div>' : ''}
                   ${inv.sgst_total > 0 ? '<div style="font-style:italic;color:#991b1b">SGST</div>' : ''}
-                  ${inv.igst_total > 0 ? '<div style="font-style:italic;color:#991b1b;margin-top:3px">IGST</div>' : ''}
+                  ${inv.igst_total > 0 ? '<div style="font-style:italic;color:#991b1b;margin-top:3px">Integrated Tax (IGST)</div>' : ''}
                   ${roundOffVal !== 0 ? '<div style="font-style:italic;color:#4b5563;margin-top:2px"><span style="font-weight:400">Add/Less :</span> Round Off</div>' : ''}
                 </td>
                 ${showHsn ? '<td class="tally-b-r"></td>' : ''}
@@ -6907,7 +6999,7 @@ function renderInvoiceDocumentHtml(inv) {
                 <td class="tally-b-r"></td>
                 <td class="tally-b-r"></td>
                 <td class="tally-b-r"></td>
-                <td class="tally-b-r"></td>
+                ${hasDiscount ? '<td class="tally-b-r"></td>' : ''}
                 <td style="text-align:right;font-weight:700;padding-top:10px;white-space:nowrap">
                   <div style="border-top:1px solid #991b1b;padding-top:3px">${formatTallyMoney(inv.taxable_amount, ccy)}</div>
                   ${inv.cgst_total > 0 ? `<div style="margin-top:3px">${formatTallyMoney(inv.cgst_total, ccy)}</div>` : ''}
@@ -6918,13 +7010,13 @@ function renderInvoiceDocumentHtml(inv) {
               </tr>
               <tr class="tally-b-t-strong" style="background:#fef2f2;font-weight:800">
                 <td class="tally-b-r"></td>
-                <td class="tally-b-r" style="text-align:right;color:#991b1b">Total</td>
+                <td class="tally-b-r" style="text-align:right;color:#991b1b">${escapeHtml(totalHeading)}</td>
                 ${showHsn ? '<td class="tally-b-r"></td>' : ''}
                 ${hasTax ? '<td class="tally-b-r"></td>' : ''}
                 <td class="tally-b-r" style="text-align:right;white-space:nowrap">${totalQty} Items</td>
                 <td class="tally-b-r"></td>
                 <td class="tally-b-r"></td>
-                <td class="tally-b-r"></td>
+                ${hasDiscount ? '<td class="tally-b-r"></td>' : ''}
                 <td style="text-align:right;font-size:13px;color:#D91414;white-space:nowrap">${formatMoney(inv.grand_total, ccy)}</td>
               </tr>
             </tbody>
@@ -6942,30 +7034,30 @@ function renderInvoiceDocumentHtml(inv) {
           ${taxSummaryHtml}
 
           <div class="tally-foot-grid">
-            <div style="padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px">
-              ${s.pan ? `<div class="tally-kv"><span style="color:#4b5563">Company's PAN</span><span style="font-weight:700">: ${escapeHtml(s.pan)}</span></div>` : ""}
-              <div>
-                <div style="text-decoration:underline;font-weight:700;color:#991b1b;font-size:10.5px">Declaration</div>
-                <div style="font-size:10.5px;color:#374151;line-height:1.4;margin-top:2px">
-                  We declare that this ${isPi ? "proforma invoice" : "invoice"} shows the actual price of the goods/services described and that all particulars are true and correct.
-                </div>
-              </div>
-              ${inv.terms ? `<div style="font-size:10px;color:#4b5563;white-space:pre-line;line-height:1.4;margin-top:4px"><strong style="color:#991b1b">Terms &amp; Conditions:</strong>\n${escapeHtml(inv.terms)}</div>` : ""}
-            </div>
-
-            <div style="display:flex;flex-direction:column;justify-content:space-between;background:#fffafa">
+            <div style="padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#fffafa">
               ${inv.include_bank_details !== false ? `
-                <div style="padding:8px 10px">
-                  <div class="tally-eyebrow">Company's Bank Details</div>
+                <div>
+                  <div class="tally-eyebrow">Company's Bank &amp; Payment Details</div>
                   <div style="margin-top:4px;font-size:10.5px">
-                    ${bankLines.map(([k, v]) => `<div class="tally-kv" style="grid-template-columns:115px 1fr"><span style="color:#4b5563">${escapeHtml(k)}</span><span style="font-weight:700;color:#111827">: ${escapeHtml(v || "")}</span></div>`).join("")}
+                    ${bankLines.map(([k, v]) => `<div class="tally-kv" style="grid-template-columns:112px 1fr"><span style="color:#4b5563">${escapeHtml(k)}</span><span style="font-weight:700;color:#111827">: ${escapeHtml(v || "")}</span></div>`).join("")}
                   </div>
                 </div>
-              ` : '<div style="padding:8px 10px"></div>'}
+              ` : ''}
+              ${inv.terms ? `<div style="font-size:10px;color:#374151;white-space:pre-line;line-height:1.4;border-top:1px solid #e5c7c7;padding-top:6px"><strong style="color:#991b1b">Terms &amp; Conditions:</strong>\n${escapeHtml(inv.terms)}</div>` : ""}
+            </div>
 
-              <div class="tally-sign-box tally-b-t tally-b-l">
+            <div class="tally-b-l" style="display:flex;flex-direction:column;justify-content:space-between;background:#ffffff">
+              <div style="padding:8px 10px">
+                <div style="text-decoration:underline;font-weight:700;color:#991b1b;font-size:10.5px">Declaration</div>
+                <div style="font-size:10.5px;color:#374151;line-height:1.4;margin-top:2px">
+                  We declare that this ${isPi ? "proforma invoice" : "invoice"} shows the actual price of the goods/services described and that all particulars are true and correct. E. &amp; O.E.
+                </div>
+                ${isPi ? `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #d6b4b4;font-size:10.5px"><strong style="color:#111827">Client Acceptance — ${escapeHtml(buyerCompany)}</strong><div style="color:#6b7280;margin-top:18px">Authorised Signatory &amp; Seal / Date</div></div>` : ''}
+              </div>
+
+              <div class="tally-sign-box tally-b-t">
                 <div style="font-weight:700;color:#111827">for <span style="color:#D91414">${escapeHtml(s.business_name || "Trai Inc Services")}</span></div>
-                <div style="color:#4b5563;margin-top:20px">Authorised Signatory</div>
+                <div style="color:#4b5563;margin-top:18px">${escapeHtml(proprietorName)} — Authorised Signatory</div>
               </div>
             </div>
           </div>
@@ -6973,7 +7065,7 @@ function renderInvoiceDocumentHtml(inv) {
 
         <div class="tally-jurisdiction">
           <strong>SUBJECT TO LUCKNOW JURISDICTION</strong>
-          <span>This is a Computer Generated ${isPi ? "Proforma Invoice" : "Invoice"} · ${escapeHtml(s.website || "https://traiinc.com")}</span>
+          <span>This is a Computer Generated ${isPi ? "Proforma Invoice" : "Invoice"}${footerRefText ? ` · Ref: ${escapeHtml(footerRefText)}` : ""} · ${escapeHtml(s.website || "https://traiinc.com")}</span>
         </div>
       </div>
     </div>
