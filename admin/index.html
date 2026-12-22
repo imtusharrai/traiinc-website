@@ -1977,6 +1977,14 @@ dialog::backdrop {
             <button type="button" class="btn" onclick="switchView('accounts_clients')">⊞ Clients</button>
             <button type="button" class="btn" onclick="switchView('accounts_catalog')">⊟ Services &amp; HSN</button>
             <button type="button" class="btn" onclick="switchView('accounts_bank')">⚖ Bank Setup</button>
+            <select class="filter-select" id="accountsQuickCreatePicker" data-cap="accounts.write" onchange="onAccountsQuickCreateSelect()" style="font-weight:600;max-width:240px" title="Quick create PI / Invoice or copy an existing document">
+              <option value="">⚡ Quick Create / Copy From…</option>
+              <optgroup label="Create New Document">
+                <option value="new:proforma_invoice">＋ New Proforma Invoice (PI)</option>
+                <option value="new:tax_invoice">＋ New Tax Invoice (GST + HSN)</option>
+                <option value="new:sales_invoice">＋ New Sales Invoice (Commercial + HSN)</option>
+              </optgroup>
+            </select>
             <button type="button" class="btn primary" data-cap="accounts.write" onclick="openInvoiceModal('proforma_invoice')">＋ Proforma Invoice (PI)</button>
             <button type="button" class="btn" data-cap="accounts.write" onclick="openInvoiceModal('tax_invoice')" style="border-color:var(--green);color:var(--green);font-weight:700">＋ Tax Invoice</button>
             <button type="button" class="btn" data-cap="accounts.write" onclick="openInvoiceModal('sales_invoice')" style="border-color:#2563eb;color:#1d4ed8;font-weight:700">＋ Sales Invoice</button>
@@ -3007,6 +3015,8 @@ dialog::backdrop {
             <option value="7">Net 7 Days</option>
             <option value="30">Net 30 Days</option>
             <option value="45">Net 45 Days</option>
+            <option value="60">Net 60 Days</option>
+            <option value="90">Net 90 Days</option>
             <option value="custom">Custom Due Date</option>
           </select>
         </div>
@@ -3020,7 +3030,7 @@ dialog::backdrop {
       </div>
 
       <div class="guide-box" style="padding:10px 12px;margin-bottom:14px;background:#fcfcfd">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <label class="form-label" for="invClientPicker" style="margin-bottom:0">Saved Client</label>
             <select class="form-select picker-select" id="invClientPicker" style="padding:6px 10px;font-size:12px" onchange="onInvoiceClientPickerChange()">
@@ -3028,9 +3038,17 @@ dialog::backdrop {
             </select>
             <button type="button" class="btn sm" onclick="openBillingClientModal(null, true)">＋ Add New Client</button>
           </div>
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer">
-            <input type="checkbox" id="invSaveClient" checked> Save client to Directory
-          </label>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:6px">
+              <label class="form-label" for="invCopyFromPicker" style="margin-bottom:0;white-space:nowrap">Copy From</label>
+              <select class="form-select picker-select" id="invCopyFromPicker" style="padding:6px 10px;font-size:12px;min-width:190px;max-width:250px" onchange="onInvoiceCopyFromChange()">
+                <option value="">— Start Blank or Copy Existing PI / Inv… —</option>
+              </select>
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer">
+              <input type="checkbox" id="invSaveClient" checked> Save client to Directory
+            </label>
+          </div>
         </div>
       </div>
 
@@ -3077,7 +3095,7 @@ dialog::backdrop {
         </div>
         <div class="form-group">
           <label class="form-label" for="invPlaceOfSupply">Place of Supply</label>
-          <input class="form-input" id="invPlaceOfSupply" placeholder="Auto from state">
+          <select class="form-select" id="invPlaceOfSupply" onchange="onComposerPresetSelect('place_of_supply', 'invPlaceOfSupply', 'Add Custom Place of Supply', 'Place of Supply', 'e.g. Mumbai, Maharashtra (27)')"></select>
         </div>
         <div class="form-group">
           <label class="form-label" for="invCurrency">Currency</label>
@@ -3098,47 +3116,37 @@ dialog::backdrop {
         <input class="form-input" id="invBillingAddress" placeholder="Street, City, State, PIN / Country">
       </div>
 
-      <details id="invDispatchDetails" class="guide-box" style="padding:10px 12px;margin-bottom:14px;background:#fcfcfd">
-        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink)">Consignee (Ship to) &amp; Order / Dispatch Details (Optional)</summary>
+      <details id="invDispatchDetails" class="guide-box" open style="padding:10px 12px;margin-bottom:14px;background:#fcfcfd">
+        <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink)">Mode / Terms of Payment, Order / Dispatch &amp; Consignee Dropdowns</summary>
         <div class="grid grid-3 mb-0" style="margin-top:10px">
           <div class="form-group">
             <label class="form-label" for="invModeOfPayment">Mode / Terms of Payment</label>
-            <input class="form-input" id="invModeOfPayment" list="invPaymentModeList" placeholder="e.g. Bank Transfer (NEFT / RTGS / UPI)">
-            <datalist id="invPaymentModeList">
-              <option value="Bank Transfer (NEFT / RTGS / UPI)"></option>
-              <option value="Against PI (NEFT / RTGS / UPI)"></option>
-              <option value="Against PI (100% Advance)"></option>
-              <option value="Net 15 Days (Bank Transfer)"></option>
-              <option value="Milestone Linked (50% Advance / 50% Delivery)"></option>
-            </datalist>
+            <select class="form-select" id="invModeOfPayment" onchange="onComposerPresetSelect('dispatch_payment_mode', 'invModeOfPayment', 'Add Payment Terms Option', 'Mode / Terms of Payment', 'e.g. 50% Advance / 50% on Delivery')"></select>
           </div>
           <div class="form-group">
             <label class="form-label" for="invBuyerOrderNo">Buyer's Order / PO No.</label>
-            <input class="form-input" id="invBuyerOrderNo" placeholder="e.g. Against PI / Verbal / PO No.">
+            <select class="form-select" id="invBuyerOrderNo" onchange="onComposerPresetSelect('buyer_order_preset', 'invBuyerOrderNo', 'Add Buyer Order / PO No.', 'PO / Order Number or Reference', 'e.g. PO-2026-8841 or Email Approval')"></select>
           </div>
           <div class="form-group">
             <label class="form-label" for="invBuyerOrderDate">Order Date</label>
-            <input class="form-input" type="date" id="invBuyerOrderDate">
+            <div style="display:flex;gap:4px;align-items:center">
+              <input class="form-input" type="date" id="invBuyerOrderDate">
+              <button type="button" class="btn sm" onclick="openDateInputPicker('invBuyerOrderDate')" title="Open calendar" style="flex-shrink:0;padding:8px 9px">📅</button>
+            </div>
           </div>
         </div>
         <div class="grid grid-3 mb-0">
           <div class="form-group">
             <label class="form-label" for="invDispatchedThrough">Dispatched Through</label>
-            <input class="form-input" id="invDispatchedThrough" list="invDispatchList" placeholder="e.g. Courier / Transporter">
-            <datalist id="invDispatchList">
-              <option value="Courier / Transporter"></option>
-              <option value="Courier &amp; Cloud Provisioning"></option>
-              <option value="Cloud Provision &amp; Digital Delivery"></option>
-              <option value="On-Site Commissioning &amp; Handover"></option>
-            </datalist>
+            <select class="form-select" id="invDispatchedThrough" onchange="onComposerPresetSelect('dispatched_through', 'invDispatchedThrough', 'Add Dispatch Mode Option', 'Dispatched Through', 'e.g. BlueDart Air / Cloud Provision')"></select>
           </div>
           <div class="form-group">
             <label class="form-label" for="invDestination">Destination</label>
-            <input class="form-input" id="invDestination" placeholder="e.g. Gurugram, Haryana">
+            <select class="form-select" id="invDestination" onchange="onComposerPresetSelect('destination', 'invDestination', 'Add Custom Destination', 'Destination (City, State)', 'e.g. Gurugram, Haryana')"></select>
           </div>
           <div class="form-group">
             <label class="form-label" for="invRefNoDate">Reference No. &amp; Date</label>
-            <input class="form-input" id="invRefNoDate" placeholder="e.g. PI-TRAI-2026-1024-01 dt. 24-Oct-2026">
+            <select class="form-select" id="invRefNoDate" onchange="onComposerPresetSelect('ref_no_preset', 'invRefNoDate', 'Add Custom Reference No. & Date', 'Reference No. & Date', 'e.g. PI-TRAI-2026-1024-01 dt. 24-Oct-2026')"></select>
           </div>
         </div>
         <div class="grid grid-2 mb-0">
@@ -3151,6 +3159,12 @@ dialog::backdrop {
             <input class="form-input" id="invIrnNo" style="font-family:var(--mono)" placeholder="Optional 64-char IRN">
           </div>
         </div>
+        <div class="form-group" style="margin-bottom:8px">
+          <label class="form-label" for="invConsigneePicker">Ship To / Consignee Preset (Saved Clients)</label>
+          <select class="form-select" id="invConsigneePicker" onchange="onConsigneeClientPickerChange()">
+            <option value="">— Same as Buyer (Mirror Billing) —</option>
+          </select>
+        </div>
         <div class="grid grid-3 mb-0">
           <div class="form-group" style="margin-bottom:0">
             <label class="form-label" for="invConsigneeName">Consignee Name (if different)</label>
@@ -3162,7 +3176,7 @@ dialog::backdrop {
           </div>
           <div class="form-group" style="margin-bottom:0">
             <label class="form-label" for="invConsigneeState">Consignee State (Code)</label>
-            <input class="form-input" id="invConsigneeState" placeholder="e.g. Uttarakhand, Code : 05">
+            <select class="form-select" id="invConsigneeState" onchange="onComposerPresetSelect('consignee_state_preset', 'invConsigneeState', 'Add Custom Consignee State', 'Consignee State & Code', 'e.g. Uttarakhand, Code : 05')"></select>
           </div>
         </div>
       </details>
@@ -3319,10 +3333,44 @@ dialog::backdrop {
         </div>
       </div>
 
+      <div id="payBalanceSummaryCard" class="guide-box" style="padding:10px 12px;margin-bottom:14px;background:#fef2f2;border-color:#fecaca;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px">
+        <div>
+          <div style="font-size:10.5px;color:#64748b;font-weight:600">Document Total</div>
+          <div style="font-weight:800;color:#111827" id="paySummaryTotal">—</div>
+        </div>
+        <div>
+          <div style="font-size:10.5px;color:#64748b;font-weight:600">Already Received</div>
+          <div style="font-weight:800;color:#15803d" id="paySummaryAlreadyPaid">₹0.00</div>
+        </div>
+        <div>
+          <div style="font-size:10.5px;color:#64748b;font-weight:600">Pending Amount</div>
+          <div style="font-weight:800;color:#D91414" id="paySummaryPending">—</div>
+        </div>
+      </div>
+
+      <div class="grid grid-2 mb-0">
+        <div class="form-group">
+          <label class="form-label" for="payEntryMode">Payment Option</label>
+          <select class="form-select" id="payEntryMode" onchange="onPaymentEntryModeChange()">
+            <option value="full">Full Payment (Clear Pending)</option>
+            <option value="partial">Partial Payment Received</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="payPendingDisplay">Pending Amount (After This Payment)</label>
+          <input class="form-input" id="payPendingDisplay" readonly style="font-weight:700;background:#f8fafc;color:#b91c1c">
+        </div>
+      </div>
+
+      <label id="payAddToExistingWrap" class="hidden" style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#166534;margin-bottom:12px;cursor:pointer">
+        <input type="checkbox" id="payAddToExisting" checked onchange="updatePaymentModalSummary()">
+        <span id="payAddToExistingLabel">Add this partial payment to already received amount</span>
+      </label>
+
       <div class="grid grid-3 mb-0">
         <div class="form-group">
-          <label class="form-label" for="payAmount">Amount Received</label>
-          <input class="form-input" type="number" step="0.01" min="0" id="payAmount" required>
+          <label class="form-label" for="payAmount" id="payAmountLabel">Amount Received</label>
+          <input class="form-input" type="number" step="0.01" min="0" id="payAmount" required oninput="onPaymentAmountInput()">
         </div>
         <div class="form-group">
           <label class="form-label" for="payDate">Payment Received Date</label>
@@ -3333,7 +3381,7 @@ dialog::backdrop {
         </div>
         <div class="form-group">
           <label class="form-label" for="payStatus">Payment Status</label>
-          <select class="form-select" id="payStatus">
+          <select class="form-select" id="payStatus" onchange="updatePaymentModalSummary()">
             <option value="paid">Paid in Full</option>
             <option value="partially_paid">Partially Paid</option>
             <option value="issued">Issued (Unpaid)</option>
@@ -3341,6 +3389,8 @@ dialog::backdrop {
           </select>
         </div>
       </div>
+
+      <div id="payHistoryWrap" class="hidden" style="margin-bottom:12px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--border);font-size:11px"></div>
 
       <div class="grid grid-2 mb-0">
         <div class="form-group">
@@ -3540,7 +3590,7 @@ dialog::backdrop {
         </div>
         <div class="form-group">
           <label class="form-label" for="nbType">Account Type</label>
-          <select class="form-select" id="nbType"></select>
+          <select class="form-select" id="nbType" onchange="onModalBankTypeSelect()"></select>
         </div>
       </div>
       <div class="grid grid-2 mb-0">
@@ -5880,13 +5930,125 @@ const FALLBACK_PRESETS = {
   account_type: [
     { label: "Savings Account", value: "Savings Account" },
     { label: "Current Account", value: "Current Account" },
-    { label: "EEFC / Export Account", value: "EEFC Account" }
+    { label: "EEFC / Export Account", value: "EEFC Account" },
+    { label: "Overdraft / CC Account", value: "Overdraft Account" }
   ],
   payment_mode: [
-    { label: "UPI", value: "UPI" }, { label: "NEFT", value: "NEFT" },
-    { label: "RTGS", value: "RTGS" }, { label: "IMPS", value: "IMPS" },
+    { label: "UPI", value: "UPI" },
+    { label: "Google Pay (GPay)", value: "Google Pay (GPay)" },
+    { label: "PhonePe", value: "PhonePe" },
+    { label: "Paytm UPI", value: "Paytm UPI" },
+    { label: "NEFT", value: "NEFT" },
+    { label: "RTGS", value: "RTGS" },
+    { label: "IMPS", value: "IMPS" },
+    { label: "Bank Transfer", value: "Bank Transfer" },
     { label: "ICICI Bank Transfer", value: "ICICI Bank Transfer" },
-    { label: "SWIFT Wire", value: "SWIFT" }, { label: "Card / Payment Link", value: "Card" }
+    { label: "Cheque / Demand Draft", value: "Cheque / Demand Draft" },
+    { label: "Cash", value: "Cash" },
+    { label: "Card / Payment Link", value: "Card" },
+    { label: "Razorpay / Payment Gateway", value: "Razorpay / Payment Gateway" },
+    { label: "SWIFT / Wire Transfer", value: "SWIFT" },
+    { label: "Wise / Payoneer", value: "Wise / Payoneer" },
+    { label: "TDS / Credit Adjustment", value: "TDS / Credit Adjustment" }
+  ],
+  dispatch_payment_mode: [
+    { label: "Bank Transfer (NEFT / RTGS / UPI)", value: "Bank Transfer (NEFT / RTGS / UPI)" },
+    { label: "Against PI (NEFT / RTGS / UPI)", value: "Against PI (NEFT / RTGS / UPI)" },
+    { label: "Against PI (100% Advance)", value: "Against PI (100% Advance)" },
+    { label: "100% Advance with Purchase Order", value: "100% Advance with Purchase Order" },
+    { label: "50% Advance / 50% on Delivery", value: "50% Advance / 50% on Delivery" },
+    { label: "40% Advance / 40% UAT / 20% Go-Live", value: "40% Advance / 40% UAT / 20% Go-Live" },
+    { label: "30% Advance / 40% Dispatch / 30% Commissioning", value: "30% Advance / 40% Dispatch / 30% Commissioning" },
+    { label: "Milestone Linked (Custom Milestones)", value: "Milestone Linked (Custom Milestones)" },
+    { label: "Due on Receipt", value: "Due on Receipt" },
+    { label: "Net 7 Days (Bank Transfer)", value: "Net 7 Days (Bank Transfer)" },
+    { label: "Net 15 Days (Bank Transfer)", value: "Net 15 Days (Bank Transfer)" },
+    { label: "Net 30 Days (Corporate PO)", value: "Net 30 Days (Corporate PO)" },
+    { label: "Net 45 Days (Enterprise / Govt PO)", value: "Net 45 Days (Enterprise / Govt PO)" },
+    { label: "Net 60 Days", value: "Net 60 Days" },
+    { label: "Monthly Advance (Retainer by 5th)", value: "Monthly Advance (Retainer by 5th)" },
+    { label: "Quarterly Advance", value: "Quarterly Advance" },
+    { label: "Annual Subscription Advance", value: "Annual Subscription Advance" },
+    { label: "UPI / Instant Payment", value: "UPI / Instant Payment" },
+    { label: "Payment Gateway / Card / Link", value: "Payment Gateway / Card / Link" },
+    { label: "Cheque / Demand Draft Payable at Lucknow", value: "Cheque / Demand Draft Payable at Lucknow" },
+    { label: "GeM / PFMS / Treasury Transfer", value: "GeM / PFMS / Treasury Transfer" },
+    { label: "Letter of Credit (LC)", value: "Letter of Credit (LC)" },
+    { label: "International Wire / SWIFT (Advance)", value: "International Wire / SWIFT (Advance)" }
+  ],
+  buyer_order_preset: [
+    { label: "Verbal / RFQ", value: "Verbal / RFQ" },
+    { label: "Against PI", value: "Against PI" },
+    { label: "Email Approval / Work Order", value: "Email Approval / Work Order" },
+    { label: "WhatsApp Confirmation", value: "WhatsApp Confirmation" },
+    { label: "Signed Proposal / SOW", value: "Signed Proposal / SOW" },
+    { label: "GeM / Government Tender PO", value: "GeM / Government Tender PO" },
+    { label: "L1 Tender Award / LOA", value: "L1 Tender Award / LOA" },
+    { label: "Rate Contract / Empanelment", value: "Rate Contract / Empanelment" },
+    { label: "Annual Maintenance Contract (AMC)", value: "Annual Maintenance Contract (AMC)" },
+    { label: "Retainer Agreement", value: "Retainer Agreement" },
+    { label: "Direct Online / Subscription Order", value: "Direct Online / Subscription Order" }
+  ],
+  dispatched_through: [
+    { label: "Courier / Transporter", value: "Courier / Transporter" },
+    { label: "Courier & Cloud Provisioning", value: "Courier & Cloud Provisioning" },
+    { label: "Cloud Provision & Digital Delivery", value: "Cloud Provision & Digital Delivery" },
+    { label: "Digital Delivery / Email & Portal", value: "Digital Delivery / Email & Portal" },
+    { label: "On-Site Commissioning & Handover", value: "On-Site Commissioning & Handover" },
+    { label: "Remote Server Deployment & SSH", value: "Remote Server Deployment & SSH" },
+    { label: "BlueDart Air Express", value: "BlueDart Air Express" },
+    { label: "DTDC Courier", value: "DTDC Courier" },
+    { label: "Delhivery Surface / Air", value: "Delhivery Surface / Air" },
+    { label: "Speed Post (India Post)", value: "Speed Post (India Post)" },
+    { label: "Transport / Lorry Receipt (LR)", value: "Transport / Lorry Receipt (LR)" },
+    { label: "Self Pickup / Ex-Works Lucknow", value: "Self Pickup / Ex-Works Lucknow" },
+    { label: "Not Applicable (Pure Service)", value: "Not Applicable (Pure Service)" }
+  ],
+  destination: [
+    { label: "Lucknow, Uttar Pradesh", value: "Lucknow, Uttar Pradesh" },
+    { label: "Kanpur, Uttar Pradesh", value: "Kanpur, Uttar Pradesh" },
+    { label: "Varanasi, Uttar Pradesh", value: "Varanasi, Uttar Pradesh" },
+    { label: "Prayagraj, Uttar Pradesh", value: "Prayagraj, Uttar Pradesh" },
+    { label: "Noida / Greater Noida, UP", value: "Noida / Greater Noida, UP" },
+    { label: "Delhi NCR", value: "Delhi NCR" },
+    { label: "Gurugram, Haryana", value: "Gurugram, Haryana" },
+    { label: "Bengaluru, Karnataka", value: "Bengaluru, Karnataka" },
+    { label: "Mumbai, Maharashtra", value: "Mumbai, Maharashtra" },
+    { label: "Pune, Maharashtra", value: "Pune, Maharashtra" },
+    { label: "Hyderabad, Telangana", value: "Hyderabad, Telangana" },
+    { label: "Chennai, Tamil Nadu", value: "Chennai, Tamil Nadu" },
+    { label: "Ahmedabad, Gujarat", value: "Ahmedabad, Gujarat" },
+    { label: "Jaipur, Rajasthan", value: "Jaipur, Rajasthan" },
+    { label: "Dehradun, Uttarakhand", value: "Dehradun, Uttarakhand" },
+    { label: "Chamoli, Uttarakhand", value: "Chamoli, Uttarakhand" },
+    { label: "Bhopal, Madhya Pradesh", value: "Bhopal, Madhya Pradesh" },
+    { label: "Patna, Bihar", value: "Patna, Bihar" },
+    { label: "Kolkata, West Bengal", value: "Kolkata, West Bengal" },
+    { label: "Pan India / Remote Delivery", value: "Pan India / Remote Delivery" },
+    { label: "International / Export", value: "International / Export" }
+  ],
+  place_of_supply: [],
+  ref_no_preset: [
+    { label: "Direct Order (No Prior Reference)", value: "Direct Order" },
+    { label: "Against Tender / RFP", value: "Against Tender / RFP" },
+    { label: "Against Annual Rate Contract", value: "Against Annual Rate Contract" }
+  ],
+  consignee_state_preset: [],
+  scope_preset: [
+    { label: "SITC — Supply, Installation, Testing & Commissioning", value: "Supply, Installation, Testing & Commissioning (SITC) with 12 months warranty" },
+    { label: "Remote Monitoring & Cloud Telemetry Subscription", value: "12 months cloud telemetry portal, real-time alerts, API & historian access" },
+    { label: "Solar SCADA / MFM / Weather Station Integration", value: "Modbus/RS-485 integration, data logger configuration & SLDC/portal sync" },
+    { label: "Full-Stack Software Engineering & QA Delivery", value: "Requirements, UI/UX, backend API engineering, testing & production deployment" },
+    { label: "AI Agent & Workflow Automation Build", value: "LLM workflow orchestration, webhook/API connectors & production monitoring" },
+    { label: "Cloud Architecture, Security & DevOps Setup", value: "Cloudflare/AWS provisioning, CI/CD pipelines, SSL & zero-downtime deployment" },
+    { label: "Packaging, Freight & Transit Insurance", value: "Insured courier/transport handling to destination site" }
+  ],
+  discount_preset: [
+    { label: "0%", value: "0" }, { label: "2%", value: "2" },
+    { label: "5%", value: "5" }, { label: "10%", value: "10" },
+    { label: "12%", value: "12" }, { label: "15%", value: "15" },
+    { label: "20%", value: "20" }, { label: "25%", value: "25" },
+    { label: "50%", value: "50" }
   ],
   terms_template: [],
   note_template: []
@@ -5958,6 +6120,9 @@ async function ensureAccountsMetadata(force = false) {
   if (!billingClientsCache.length || force) reqs.push(api("/api/admin/v1/accounts/clients").then(r => { billingClientsCache = r.items || []; }));
   if (!billingBanksCache.length || force) reqs.push(api("/api/admin/v1/accounts/banks").then(r => { billingBanksCache = r.items || []; }));
   if (!Object.keys(billingPresetsCache).length || force) reqs.push(api("/api/admin/v1/accounts/presets").then(r => { billingPresetsCache = r.grouped || {}; }));
+  if (!invoicesCache.length && hasCap("accounts.read")) {
+    reqs.push(api("/api/admin/v1/accounts/invoices").then(r => { invoicesCache = r.items || []; }).catch(() => {}));
+  }
   if (reqs.length) await Promise.all(reqs);
 }
 
@@ -5966,7 +6131,7 @@ function getPresetList(category, currentVal = "") {
   const merged = dbList.length ? [...dbList] : [...(FALLBACK_PRESETS[category] || [])];
   const valStr = String(currentVal ?? "").trim();
   if (valStr && !merged.some(p => String(p.value) === valStr)) {
-    merged.push({ label: category === "tax_rate" ? `${valStr}%` : valStr, value: valStr });
+    merged.push({ label: (category === "tax_rate" || category === "discount_preset") ? `${valStr}%` : valStr, value: valStr });
   }
   return merged;
 }
@@ -6156,6 +6321,7 @@ async function loadInvoicesList() {
     if (!accountsDocTypeFilter && !status && !q && $("#badge-accounts-invoices")) {
       $("#badge-accounts-invoices").textContent = invoicesCache.length;
     }
+    populateAccountsQuickCreatePicker();
 
     const canWrite = hasCap("accounts.write");
     const tbody = $("#accountsInvoicesTableBody");
@@ -6202,8 +6368,8 @@ async function loadInvoicesList() {
           </td>
           <td>
             <div style="font-weight:700">${formatMoney(inv.grand_total, inv.currency)}</div>
-            ${inv.amount_paid > 0 ? `<div style="font-size:11px;color:#15803d">Paid: ${formatMoney(inv.amount_paid, inv.currency)}${inv.payment_date ? ` (${escapeHtml(formatDocDate(inv.payment_date))})` : ""}</div>` : ""}
-            ${inv.balance_due > 0 && inv.status !== "paid" ? `<div style="font-size:11px;color:var(--red)">Due: ${formatMoney(inv.balance_due, inv.currency)}</div>` : ""}
+            ${inv.amount_paid > 0 ? `<div style="font-size:11px;color:#15803d;font-weight:600">Paid: ${formatMoney(inv.amount_paid, inv.currency)}${inv.payment_date ? ` (${escapeHtml(formatDocDate(inv.payment_date))})` : ""}</div>` : ""}
+            ${inv.balance_due > 0 && inv.status !== "paid" ? `<div style="font-size:11px;color:var(--red);font-weight:700">Pending: ${formatMoney(inv.balance_due, inv.currency)}</div>` : (inv.amount_paid > 0 ? `<div style="font-size:11px;color:#15803d">Pending: ${formatMoney(0, inv.currency)}</div>` : "")}
           </td>
           <td>
             <span class="badge ${stCls}"><span class="badge-dot"></span>${escapeHtml(inv.status.replace("_", " "))}</span>
@@ -6389,7 +6555,7 @@ function renderInvoiceComposerItems() {
       <th style="width:68px">Qty</th>
       <th style="width:105px">Unit</th>
       <th style="width:102px">Rate</th>
-      <th style="width:62px">Disc %</th>
+      <th style="width:74px">Disc %</th>
       <th style="width:94px">GST %</th>
       <th style="width:104px;text-align:right">Total</th>
       <th style="width:34px"></th>
@@ -6409,19 +6575,26 @@ function renderInvoiceComposerItems() {
     `;
   };
 
+  const scopeQuickSelect = (idx, curDesc) => `
+    <select class="form-select" style="margin-bottom:4px;font-size:11px;color:#475569" onchange="onLineItemScopeSelect(${idx}, this)">
+      ${renderPresetOptionsHtml("scope_preset", curDesc || "", "＋ Save Scope as Preset…", true, "— Quick Scope / Deliverables Preset (Optional) —")}
+    </select>
+  `;
+
   body.innerHTML = invoiceComposerItems.map((it, idx) => `
     <tr>
       <td class="inv-col-num" style="padding-top:10px;color:var(--muted);font-weight:600">${idx + 1}</td>
       <td class="inv-col-service" data-label="Service & Description">
         ${catalogQuickSelect(idx, it.name)}
         <input class="form-input" value="${escapeHtml(it.name || "")}" placeholder="Service name *" oninput="updateInvoiceItemField(${idx}, 'name', this.value)" style="margin-bottom:4px;font-weight:600">
-        <input class="form-input" value="${escapeHtml(it.description || "")}" placeholder="Scope / deliverables note (optional)" oninput="updateInvoiceItemField(${idx}, 'description', this.value)" style="font-size:11px;color:var(--muted)">
+        ${scopeQuickSelect(idx, it.description)}
+        <input class="form-input" id="invItemDesc_${idx}" value="${escapeHtml(it.description || "")}" placeholder="Scope / deliverables note (optional)" oninput="updateInvoiceItemField(${idx}, 'description', this.value)" style="font-size:11px;color:var(--muted)">
       </td>
       ${showHsn ? `<td class="inv-col-hsn" data-label="HSN / SAC Code"><select class="form-select" style="font-family:var(--mono)" onchange="onLineItemPresetChange(${idx}, 'hsn', 'hsn_code', this)">${renderPresetOptionsHtml("hsn", it.hsn_code || "998314", "＋ Add New HSN…")}</select></td>` : ""}
       <td data-label="Qty"><input class="form-input" type="number" step="0.01" min="0" value="${Number(it.qty ?? 1)}" oninput="updateInvoiceItemField(${idx}, 'qty', this.value)"></td>
       <td data-label="Unit"><select class="form-select" onchange="onLineItemPresetChange(${idx}, 'unit', 'unit', this)">${renderPresetOptionsHtml("unit", it.unit || "Project", "＋ Add Unit…")}</select></td>
       <td data-label="Rate"><input class="form-input" type="number" step="0.01" min="0" value="${Number(it.rate ?? 0)}" oninput="updateInvoiceItemField(${idx}, 'rate', this.value)"></td>
-      <td data-label="Disc %"><input class="form-input" type="number" step="0.01" min="0" max="100" value="${Number(it.discount_pct ?? 0)}" oninput="updateInvoiceItemField(${idx}, 'discount_pct', this.value)"></td>
+      <td data-label="Disc %"><select class="form-select" onchange="onLineItemPresetChange(${idx}, 'discount_preset', 'discount_pct', this)">${renderPresetOptionsHtml("discount_preset", String(it.discount_pct ?? 0), "＋ Custom %…")}</select></td>
       <td data-label="GST %"><select class="form-select" onchange="onLineItemPresetChange(${idx}, 'tax_rate', 'tax_rate', this)">${renderPresetOptionsHtml("tax_rate", String(it.tax_rate ?? 18), "＋ Custom %…")}</select></td>
       <td data-label="Line Total" style="padding-top:10px;text-align:right;font-weight:700" id="invLineTotal_${idx}">0.00</td>
       <td data-label="Remove" style="padding-top:6px"><button type="button" class="btn sm danger" style="padding:4px 8px" onclick="removeInvoiceLineRow(${idx})" ${invoiceComposerItems.length <= 1 ? "disabled" : ""}>✕</button></td>
@@ -6453,21 +6626,54 @@ function onLineItemCatalogSelect(idx, selectEl) {
   }
 }
 
+function onLineItemScopeSelect(idx, selectEl) {
+  const val = selectEl.value;
+  if (val === "__add_new__") {
+    const prev = invoiceComposerItems[idx]?.description ?? "";
+    openBillingPresetDialog({
+      category: "scope_preset",
+      title: "Save Scope / Deliverables Preset",
+      valueLabel: "Deliverables / Scope Text",
+      valuePlaceholder: "e.g. SITC with 12 months warranty & cloud telemetry",
+      labelLabel: "Dropdown Short Title",
+      labelPlaceholder: "e.g. SITC + 12M Warranty",
+      prevValue: prev,
+      onSaved: (newVal) => {
+        if (invoiceComposerItems[idx]) invoiceComposerItems[idx].description = newVal || "";
+        renderInvoiceComposerItems();
+      }
+    });
+    if (prev) setTimeout(() => { if ($("#presetValueInput")) $("#presetValueInput").value = prev; }, 20);
+    return;
+  }
+  if (invoiceComposerItems[idx] && val) {
+    invoiceComposerItems[idx].description = val;
+    const descInput = $(`#invItemDesc_${idx}`);
+    if (descInput) descInput.value = val;
+  }
+}
+
 function onLineItemPresetChange(idx, category, field, selectEl) {
   const val = selectEl.value;
   if (val === "__add_new__") {
     const prev = invoiceComposerItems[idx]?.[field] ?? "";
-    const titles = { hsn: "Add New HSN / SAC Code", unit: "Add New Billing Unit", tax_rate: "Add Custom GST % Rate" };
+    const titles = {
+      hsn: "Add New HSN / SAC Code",
+      unit: "Add New Billing Unit",
+      tax_rate: "Add Custom GST % Rate",
+      discount_preset: "Add Custom Discount % Rate"
+    };
+    const isPct = category === "tax_rate" || category === "discount_preset";
     openBillingPresetDialog({
       category,
       title: titles[category] || "Add New Option",
-      valueLabel: category === "hsn" ? "HSN / SAC Code" : (category === "tax_rate" ? "GST Percentage" : "Unit Name"),
-      valuePlaceholder: category === "hsn" ? "e.g. 998312" : (category === "tax_rate" ? "e.g. 15" : "e.g. Sprint"),
+      valueLabel: category === "hsn" ? "HSN / SAC Code" : (category === "tax_rate" ? "GST Percentage" : (category === "discount_preset" ? "Discount Percentage" : "Unit Name")),
+      valuePlaceholder: category === "hsn" ? "e.g. 998312" : (isPct ? "e.g. 7.5" : "e.g. Sprint"),
       labelLabel: "Dropdown Label",
       prevValue: prev,
       onSaved: (newVal) => {
         if (invoiceComposerItems[idx]) {
-          invoiceComposerItems[idx][field] = category === "tax_rate" ? (Number(newVal) || 0) : newVal;
+          invoiceComposerItems[idx][field] = isPct ? (Number(newVal) || 0) : newVal;
         }
         renderInvoiceComposerItems();
       }
@@ -6590,6 +6796,293 @@ function applyDueTermPreset() {
   $("#invDueDate").value = base.toISOString().slice(0, 10);
 }
 
+function setSelectValueEnsuringOption(selectId, value, customLabel = "") {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  const val = String(value ?? "");
+  if (!Array.from(sel.options).some(o => o.value === val)) {
+    const opt = document.createElement("option");
+    opt.value = val;
+    opt.textContent = customLabel || val || "—";
+    const addNewOpt = Array.from(sel.options).find(o => o.value === "__add_new__");
+    if (addNewOpt) sel.insertBefore(opt, addNewOpt);
+    else sel.appendChild(opt);
+  }
+  sel.value = val;
+  sel.dataset.prev = val;
+}
+
+function populateAccountsQuickCreatePicker() {
+  const sel = $("#accountsQuickCreatePicker");
+  if (!sel) return;
+  const cloneDocs = (invoicesCache || []).slice(0, 20);
+  sel.innerHTML = `
+    <option value="">⚡ Quick Create / Copy From…</option>
+    <optgroup label="Create New Document">
+      <option value="new:proforma_invoice">＋ New Proforma Invoice (PI)</option>
+      <option value="new:tax_invoice">＋ New Tax Invoice (GST + HSN)</option>
+      <option value="new:sales_invoice">＋ New Sales Invoice (Commercial + HSN)</option>
+    </optgroup>
+    ${cloneDocs.length ? `
+      <optgroup label="Copy / Clone Existing PI or Invoice">
+        ${cloneDocs.map(d => `<option value="copy:${escapeHtml(d.id)}">Clone ${escapeHtml(d.doc_number)} — ${escapeHtml(d.client_company || d.client_name)}</option>`).join("")}
+      </optgroup>
+    ` : ""}
+  `;
+}
+
+async function onAccountsQuickCreateSelect() {
+  const sel = $("#accountsQuickCreatePicker");
+  if (!sel || !sel.value) return;
+  const val = sel.value;
+  sel.value = "";
+  if (val.startsWith("new:")) {
+    await openInvoiceModal(val.slice(4));
+    return;
+  }
+  if (val.startsWith("copy:")) {
+    const copyId = val.slice(5);
+    const src = invoicesCache.find(d => d.id === copyId);
+    await openInvoiceModal(src?.doc_type || "proforma_invoice", null, copyId);
+  }
+}
+
+function buildSelectWithCustomOptions({ selectId, blankLabel, options, addNewLabel }) {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  const prevVal = sel.value === "__add_new__" ? (sel.dataset.prev || "") : sel.value;
+  const seen = new Set();
+  const deduped = [];
+  for (const item of options) {
+    const val = String(item.value ?? "");
+    if (!val || seen.has(val)) continue;
+    seen.add(val);
+    deduped.push({ label: String(item.label || val), value: val });
+  }
+  let html = blankLabel !== null ? `<option value="">${escapeHtml(blankLabel)}</option>` : "";
+  html += deduped.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+  if (addNewLabel) {
+    html += `<option value="__add_new__">${escapeHtml(addNewLabel)}</option>`;
+  }
+  sel.innerHTML = html;
+  if (prevVal && prevVal !== "__add_new__") {
+    setSelectValueEnsuringOption(selectId, prevVal);
+  } else {
+    sel.dataset.prev = sel.value || "";
+  }
+}
+
+function populateComposerDropdowns() {
+  const recentDocs = invoicesCache || [];
+  const piDocs = recentDocs.filter(d => d.doc_type === "proforma_invoice");
+
+  const copySel = $("#invCopyFromPicker");
+  if (copySel) {
+    const curCopy = copySel.value;
+    copySel.innerHTML = '<option value="">— Start Blank or Copy Existing PI / Inv… —</option>' +
+      recentDocs.slice(0, 30).map(d => {
+        const typeTag = (DOC_TYPE_META[d.doc_type] || DOC_TYPE_META.proforma_invoice).shortLabel;
+        return `<option value="${escapeHtml(d.id)}">[${escapeHtml(typeTag)}] ${escapeHtml(d.doc_number)} — ${escapeHtml(d.client_company || d.client_name)} (${formatMoney(d.grand_total, d.currency)})</option>`;
+      }).join("");
+    if (curCopy && recentDocs.some(d => d.id === curCopy)) copySel.value = curCopy;
+  }
+
+  buildSelectWithCustomOptions({
+    selectId: "invPlaceOfSupply",
+    blankLabel: "— Auto / Select Place of Supply —",
+    options: [
+      ...INDIAN_STATES.map(([name, code]) => ({ label: `${name} (${code})`, value: `${name} (${code})` })),
+      ...getPresetList("place_of_supply")
+    ],
+    addNewLabel: "＋ Add Custom Place of Supply…"
+  });
+
+  buildSelectWithCustomOptions({
+    selectId: "invModeOfPayment",
+    blankLabel: "— Select Mode / Terms of Payment —",
+    options: getPresetList("dispatch_payment_mode"),
+    addNewLabel: "＋ Add New Payment Terms…"
+  });
+
+  buildSelectWithCustomOptions({
+    selectId: "invBuyerOrderNo",
+    blankLabel: "— Select Order / PO No. —",
+    options: [
+      ...getPresetList("buyer_order_preset"),
+      ...piDocs.slice(0, 20).map(pi => ({
+        label: `Against ${pi.doc_number} — ${pi.client_company || pi.client_name}`,
+        value: pi.doc_number
+      }))
+    ],
+    addNewLabel: "＋ Add Custom Order / PO No.…"
+  });
+
+  buildSelectWithCustomOptions({
+    selectId: "invDispatchedThrough",
+    blankLabel: "— Select Dispatch Mode —",
+    options: getPresetList("dispatched_through"),
+    addNewLabel: "＋ Add New Dispatch Mode…"
+  });
+
+  const clientDests = [];
+  for (const c of billingClientsCache || []) {
+    if (c.state_name) clientDests.push({ label: c.state_name, value: c.state_name });
+  }
+  buildSelectWithCustomOptions({
+    selectId: "invDestination",
+    blankLabel: "— Select Destination —",
+    options: [
+      ...getPresetList("destination"),
+      ...clientDests
+    ],
+    addNewLabel: "＋ Add Custom Destination…"
+  });
+
+  buildSelectWithCustomOptions({
+    selectId: "invRefNoDate",
+    blankLabel: "— None / Direct Order —",
+    options: [
+      ...recentDocs.slice(0, 25).map(d => {
+        const refText = `${d.doc_number} dt. ${formatDocDate(d.issue_date)}`;
+        return { label: `${refText} (${d.client_company || d.client_name})`, value: refText };
+      }),
+      ...getPresetList("ref_no_preset")
+    ],
+    addNewLabel: "＋ Add Custom Reference No. & Date…"
+  });
+
+  const conSel = $("#invConsigneePicker");
+  if (conSel) {
+    const prevCon = conSel.value;
+    conSel.innerHTML = '<option value="">— Same as Buyer (Mirror Billing) —</option>' +
+      (billingClientsCache || []).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.company ? `${c.company} (${c.name})` : c.name)}${c.state_name ? ` · ${escapeHtml(c.state_name)}` : ""}</option>`).join("") +
+      '<option value="__add_new__">＋ Add New Client to Directory…</option>';
+    if (prevCon && billingClientsCache.some(c => c.id === prevCon)) conSel.value = prevCon;
+  }
+
+  buildSelectWithCustomOptions({
+    selectId: "invConsigneeState",
+    blankLabel: "— Same as Buyer State —",
+    options: [
+      ...INDIAN_STATES.map(([name, code]) => ({ label: `${name}, Code : ${code}`, value: `${name}, Code : ${code}` })),
+      ...getPresetList("consignee_state_preset")
+    ],
+    addNewLabel: "＋ Add Custom Consignee State…"
+  });
+}
+
+function onComposerPresetSelect(category, selectId, dialogTitle, valueLabel, valuePlaceholder = "") {
+  const sel = $(`#${selectId}`);
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    const prev = sel.dataset.prev || "";
+    openBillingPresetDialog({
+      category,
+      title: dialogTitle || "Add New Option",
+      valueLabel: valueLabel || "Value",
+      valuePlaceholder,
+      labelLabel: "Dropdown Label (Optional)",
+      labelPlaceholder: "Leave blank to use Value",
+      prevValue: prev,
+      onSaved: (val) => {
+        populateComposerDropdowns();
+        setSelectValueEnsuringOption(selectId, val);
+      }
+    });
+    return;
+  }
+  sel.dataset.prev = sel.value;
+}
+
+function onConsigneeClientPickerChange() {
+  const sel = $("#invConsigneePicker");
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    sel.value = "";
+    openBillingClientModal(null, "consignee");
+    return;
+  }
+  if (!sel.value) {
+    $("#invConsigneeName").value = "";
+    $("#invConsigneeAddress").value = "";
+    setSelectValueEnsuringOption("invConsigneeState", "");
+    return;
+  }
+  const cli = billingClientsCache.find(c => c.id === sel.value);
+  if (!cli) return;
+  $("#invConsigneeName").value = cli.company || cli.name || "";
+  $("#invConsigneeAddress").value = cli.billing_address || "";
+  const stVal = cli.state_name ? `${cli.state_name}, Code : ${cli.state_code || "09"}` : "";
+  setSelectValueEnsuringOption("invConsigneeState", stVal);
+}
+
+function onInvoiceCopyFromChange() {
+  const sel = $("#invCopyFromPicker");
+  if (!sel || !sel.value) return;
+  const src = invoicesCache.find(i => i.id === sel.value);
+  if (!src) return;
+  if ($("#invEditId")?.value) {
+    sel.value = "";
+    return;
+  }
+  $("#invClientName").value = src.client_name || "";
+  $("#invClientCompany").value = src.client_company || "";
+  if ($("#invClientContactPerson")) $("#invClientContactPerson").value = src.client_contact_person || "";
+  $("#invClientEmail").value = src.client_email || "";
+  $("#invClientPhone").value = src.client_phone || "";
+  if ($("#invClientWhatsApp")) $("#invClientWhatsApp").value = src.client_whatsapp || "";
+  $("#invClientGstin").value = src.client_gstin || "";
+  populateStateSelect("invClientState", src.client_state || "");
+  setSelectValueEnsuringOption("invPlaceOfSupply", src.place_of_supply || "");
+  $("#invCurrency").innerHTML = renderPresetOptionsHtml("currency", src.currency || "INR", "＋ Add New Currency…");
+  $("#invCurrency").value = src.currency || "INR";
+  $("#invTaxMode").value = src.tax_mode || "cgst_sgst";
+  $("#invBillingAddress").value = src.billing_address || "";
+  $("#invIncludeBank").checked = src.include_bank_details !== false;
+  $("#invAutoRoundOff").checked = Number(src.round_off || 0) !== 0;
+
+  const dm = src.seller_snapshot?.dispatch_meta || {};
+  setSelectValueEnsuringOption("invModeOfPayment", dm.mode_of_payment || "");
+  setSelectValueEnsuringOption("invBuyerOrderNo", dm.buyer_order_no || (src.doc_type === "proforma_invoice" ? src.doc_number : ""));
+  $("#invBuyerOrderDate").value = dm.buyer_order_date || src.issue_date || "";
+  setSelectValueEnsuringOption("invDispatchedThrough", dm.dispatched_through || "");
+  setSelectValueEnsuringOption("invDestination", dm.destination || "");
+  const curTargetType = $("#invDocType")?.value || "proforma_invoice";
+  const suggestedRef = (curTargetType !== "proforma_invoice" && src.doc_type === "proforma_invoice")
+    ? `${src.doc_number} dt. ${formatDocDate(src.issue_date)}`
+    : (dm.ref_no_date || "");
+  setSelectValueEnsuringOption("invRefNoDate", suggestedRef);
+  if ($("#invEwayBillNo")) $("#invEwayBillNo").value = dm.eway_bill_no || "";
+  if ($("#invIrnNo")) $("#invIrnNo").value = dm.irn_no || "";
+  $("#invConsigneeName").value = dm.consignee_name || "";
+  $("#invConsigneeAddress").value = dm.consignee_address || "";
+  setSelectValueEnsuringOption("invConsigneeState", dm.consignee_state || "");
+  $("#invNotes").value = src.notes || "";
+  $("#invTerms").value = src.terms || "";
+
+  const matchedClient = billingClientsCache.find(c =>
+    (src.client_email && c.email === src.client_email) ||
+    (src.client_company && c.company === src.client_company) ||
+    (src.client_name && c.name === src.client_name)
+  );
+  populateInvoiceClientAndBankPickers(matchedClient?.id || "", src.bank_snapshot?.bank_account_id || "");
+
+  invoiceComposerItems = (src.items || []).map(it => ({
+    catalog_id: it.catalog_id || "",
+    name: it.name || "",
+    description: it.description || "",
+    hsn_code: it.hsn_code || "998314",
+    qty: Number(it.qty ?? 1),
+    unit: it.unit || "Project",
+    rate: Number(it.rate ?? 0),
+    discount_pct: Number(it.discount_pct ?? 0),
+    tax_rate: Number(it.tax_rate ?? 18)
+  }));
+  renderInvoiceComposerItems();
+  onBankIncludeToggle();
+  showToast(`Copied details & items from ${src.doc_number}`, "success");
+}
+
 function onInvoiceClientPickerChange() {
   const sel = $("#invClientPicker");
   if (!sel) return;
@@ -6608,10 +7101,10 @@ function onInvoiceClientPickerChange() {
   if ($("#invClientWhatsApp")) $("#invClientWhatsApp").value = cli.whatsapp_number || cli.phone || "";
   $("#invClientGstin").value = cli.gstin || "";
   populateStateSelect("invClientState", cli.state_name || "");
-  $("#invPlaceOfSupply").value = cli.place_of_supply || (cli.state_name ? `${cli.state_name} (${cli.state_code || ""})` : "");
+  setSelectValueEnsuringOption("invPlaceOfSupply", cli.place_of_supply || (cli.state_name ? `${cli.state_name} (${cli.state_code || ""})` : ""));
   $("#invBillingAddress").value = cli.billing_address || "";
   if ($("#invDestination") && !$("#invDestination").value.trim() && cli.state_name) {
-    $("#invDestination").value = cli.state_name;
+    setSelectValueEnsuringOption("invDestination", cli.state_name);
   }
   if (cli.default_currency) {
     $("#invCurrency").value = cli.default_currency;
@@ -6626,7 +7119,7 @@ function onInvoiceClientStateChange(keepPos = false) {
   const stateName = sel.value;
   const stateCode = opt?.dataset?.code || "";
   if (!keepPos && stateName) {
-    $("#invPlaceOfSupply").value = stateCode ? `${stateName} (${stateCode})` : stateName;
+    setSelectValueEnsuringOption("invPlaceOfSupply", stateCode ? `${stateName} (${stateCode})` : stateName);
   }
   const sellerState = billingProfileCache?.state_name || "Uttar Pradesh";
   if (stateName === "Outside India (Export)") {
@@ -6680,19 +7173,25 @@ function onTemplateSelectChange(category, selectId, textareaId) {
     return;
   }
   if (sel.value) {
-    ta.value = sel.value;
+    ta.value = normalizeEscapedNewlines(sel.value);
   }
 }
 
-async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = null) {
+async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = null, copyFromId = null) {
   await ensureAccountsMetadata();
   $("#invoiceForm").reset();
   $("#invEditId").value = editId || "";
   populateInvoiceCatalogPicker();
+  populateComposerDropdowns();
 
   const p = billingProfileCache || {};
   $("#invCurrency").innerHTML = renderPresetOptionsHtml("currency", p.default_currency || "INR", "＋ Add New Currency…");
   populateStateSelect("invClientState", p.state_name || "Uttar Pradesh");
+
+  if ($("#invCopyFromPicker")) {
+    $("#invCopyFromPicker").disabled = Boolean(editId);
+    $("#invCopyFromPicker").value = copyFromId || "";
+  }
 
   if (editId) {
     const inv = invoicesCache.find(i => i.id === editId);
@@ -6714,7 +7213,7 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       if ($("#invClientWhatsApp")) $("#invClientWhatsApp").value = inv.client_whatsapp || "";
       $("#invClientGstin").value = inv.client_gstin || "";
       populateStateSelect("invClientState", inv.client_state || "");
-      $("#invPlaceOfSupply").value = inv.place_of_supply || "";
+      setSelectValueEnsuringOption("invPlaceOfSupply", inv.place_of_supply || "");
       $("#invCurrency").innerHTML = renderPresetOptionsHtml("currency", inv.currency || "INR", "＋ Add New Currency…");
       $("#invCurrency").value = inv.currency || "INR";
       $("#invTaxMode").value = inv.tax_mode || "cgst_sgst";
@@ -6722,20 +7221,20 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       $("#invIncludeBank").checked = inv.include_bank_details !== false;
       $("#invAutoRoundOff").checked = Number(inv.round_off || 0) !== 0;
       const dm = inv.seller_snapshot?.dispatch_meta || {};
-      $("#invModeOfPayment").value = dm.mode_of_payment || "";
-      $("#invBuyerOrderNo").value = dm.buyer_order_no || "";
+      setSelectValueEnsuringOption("invModeOfPayment", dm.mode_of_payment || "");
+      setSelectValueEnsuringOption("invBuyerOrderNo", dm.buyer_order_no || "");
       $("#invBuyerOrderDate").value = dm.buyer_order_date || "";
-      $("#invDispatchedThrough").value = dm.dispatched_through || "";
-      $("#invDestination").value = dm.destination || "";
-      $("#invRefNoDate").value = dm.ref_no_date || "";
+      setSelectValueEnsuringOption("invDispatchedThrough", dm.dispatched_through || "");
+      setSelectValueEnsuringOption("invDestination", dm.destination || "");
+      setSelectValueEnsuringOption("invRefNoDate", dm.ref_no_date || "");
       if ($("#invEwayBillNo")) $("#invEwayBillNo").value = dm.eway_bill_no || "";
       if ($("#invIrnNo")) $("#invIrnNo").value = dm.irn_no || "";
       $("#invConsigneeName").value = dm.consignee_name || "";
       $("#invConsigneeAddress").value = dm.consignee_address || "";
-      if ($("#invConsigneeState")) $("#invConsigneeState").value = dm.consignee_state || "";
+      setSelectValueEnsuringOption("invConsigneeState", dm.consignee_state || "");
       if ($("#invDispatchDetails")) $("#invDispatchDetails").open = Boolean(dm.mode_of_payment || dm.buyer_order_no || dm.consignee_name || dm.eway_bill_no || dm.irn_no);
-      $("#invNotes").value = inv.notes || "";
-      $("#invTerms").value = inv.terms || "";
+      $("#invNotes").value = normalizeEscapedNewlines(inv.notes || "");
+      $("#invTerms").value = normalizeEscapedNewlines(inv.terms || "");
       populateInvoiceClientAndBankPickers("", inv.bank_snapshot?.bank_account_id || "");
       invoiceComposerItems = (inv.items || []).map(it => ({ ...it }));
     }
@@ -6752,15 +7251,19 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
     applyDueTermPreset();
     $("#invCurrency").value = p.default_currency || "INR";
     $("#invTaxMode").value = "cgst_sgst";
-    $("#invPlaceOfSupply").value = p.state_name ? `${p.state_name} (${p.state_code || "09"})` : "";
-    $("#invModeOfPayment").value = dt === "proforma_invoice" ? "Against PI (NEFT / RTGS / UPI)" : "Bank Transfer (NEFT / RTGS / UPI)";
-    $("#invBuyerOrderNo").value = dt === "proforma_invoice" ? "Verbal / RFQ" : "Against PI";
-    $("#invDispatchedThrough").value = "Courier / Transporter";
+    setSelectValueEnsuringOption("invPlaceOfSupply", p.state_name ? `${p.state_name} (${p.state_code || "09"})` : "");
+    setSelectValueEnsuringOption("invModeOfPayment", dt === "proforma_invoice" ? "Against PI (NEFT / RTGS / UPI)" : "Bank Transfer (NEFT / RTGS / UPI)");
+    setSelectValueEnsuringOption("invBuyerOrderNo", dt === "proforma_invoice" ? "Verbal / RFQ" : "Against PI");
+    setSelectValueEnsuringOption("invDispatchedThrough", "Courier / Transporter");
+    setSelectValueEnsuringOption("invDestination", "");
+    setSelectValueEnsuringOption("invRefNoDate", "");
+    setSelectValueEnsuringOption("invConsigneeState", "");
+    if ($("#invConsigneePicker")) $("#invConsigneePicker").value = "";
     $("#invIncludeBank").checked = true;
     $("#invAutoRoundOff").checked = true;
     $("#invSaveClient").checked = true;
-    if ($("#invDispatchDetails")) $("#invDispatchDetails").open = false;
-    $("#invTerms").value = p.default_terms || "";
+    if ($("#invDispatchDetails")) $("#invDispatchDetails").open = true;
+    $("#invTerms").value = normalizeEscapedNewlines(p.default_terms || "");
     populateInvoiceClientAndBankPickers();
     const firstCatalog = billingCatalogCache.find(c => c.active);
     invoiceComposerItems = firstCatalog
@@ -6776,6 +7279,10 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
           tax_rate: Number(firstCatalog.tax_rate ?? 18)
         }]
       : [{ catalog_id: "", name: "", description: "", hsn_code: "998314", qty: 1, unit: "Project", rate: 0, discount_pct: 0, tax_rate: Number(p.default_tax_rate ?? 18) }];
+    if (copyFromId) {
+      $("#invCopyFromPicker").value = copyFromId;
+      onInvoiceCopyFromChange();
+    }
   }
 
   onBankIncludeToggle();
@@ -7083,11 +7590,16 @@ async function processPaymentScreenshotFile(file) {
     if (parsed.amount !== null) {
       $("#payAmount").value = parsed.amount;
       foundParts.push(`Amount: ${parsed.amount}`);
-      if (inv && Number(inv.grand_total) > 0 && parsed.amount < Number(inv.grand_total)) {
+      const prevPaid = ($("#payAddToExisting")?.checked && Number(inv?.amount_paid || 0) > 0) ? Number(inv.amount_paid || 0) : 0;
+      const totalAfter = roundMoney(prevPaid + parsed.amount);
+      if (inv && Number(inv.grand_total) > 0 && totalAfter < Number(inv.grand_total)) {
+        if ($("#payEntryMode")) $("#payEntryMode").value = "partial";
         $("#payStatus").value = "partially_paid";
       } else {
+        if ($("#payEntryMode")) $("#payEntryMode").value = "full";
         $("#payStatus").value = "paid";
       }
+      updatePaymentModalSummary();
     }
     if (parsed.date) {
       $("#payDate").value = parsed.date;
@@ -7148,27 +7660,136 @@ invoicePaymentDialog?.addEventListener("paste", (event) => {
   }
 });
 
+let currentPaymentModalInv = null;
+
+function computePaymentModalTotals() {
+  const inv = currentPaymentModalInv;
+  if (!inv) return { grandTotal: 0, prevPaid: 0, entered: 0, addPartial: false, nextPaid: 0, pending: 0 };
+  const grandTotal = Number(inv.grand_total || 0);
+  const prevPaid = Math.max(0, roundMoney(Number(inv.amount_paid || 0)));
+  const entered = Math.max(0, roundMoney(Number($("#payAmount")?.value || 0)));
+  const addPartial = Boolean(prevPaid > 0 && $("#payAddToExisting")?.checked);
+  const nextPaid = Math.min(grandTotal, addPartial ? roundMoney(prevPaid + entered) : entered);
+  const pending = roundMoney(Math.max(0, grandTotal - nextPaid));
+  return { grandTotal, prevPaid, entered, addPartial, nextPaid, pending };
+}
+
+function updatePaymentModalSummary() {
+  const inv = currentPaymentModalInv;
+  if (!inv) return;
+  const ccy = inv.currency || "INR";
+  const { grandTotal, prevPaid, nextPaid, pending } = computePaymentModalTotals();
+  if ($("#paySummaryTotal")) $("#paySummaryTotal").textContent = formatMoney(grandTotal, ccy);
+  if ($("#paySummaryAlreadyPaid")) $("#paySummaryAlreadyPaid").textContent = formatMoney(prevPaid, ccy);
+  if ($("#paySummaryPending")) {
+    $("#paySummaryPending").textContent = formatMoney(pending, ccy);
+    $("#paySummaryPending").style.color = pending > 0 ? "#D91414" : "#15803d";
+  }
+  if ($("#payPendingDisplay")) {
+    $("#payPendingDisplay").value = pending > 0
+      ? `${formatMoney(pending, ccy)} (Pending)`
+      : `${formatMoney(0, ccy)} (Settled in Full)`;
+    $("#payPendingDisplay").style.color = pending > 0 ? "#b91c1c" : "#15803d";
+  }
+  if ($("#payAmountLabel")) {
+    $("#payAmountLabel").textContent = (prevPaid > 0 && $("#payAddToExisting")?.checked)
+      ? "Installment Received Now"
+      : "Amount Received";
+  }
+}
+
+function onPaymentAmountInput() {
+  const { grandTotal, nextPaid, pending } = computePaymentModalTotals();
+  if (nextPaid <= 0) {
+    $("#payStatus").value = "issued";
+  } else if (pending > 0 && grandTotal > 0) {
+    $("#payStatus").value = "partially_paid";
+    if ($("#payEntryMode")) $("#payEntryMode").value = "partial";
+  } else {
+    $("#payStatus").value = "paid";
+    if ($("#payEntryMode")) $("#payEntryMode").value = "full";
+  }
+  updatePaymentModalSummary();
+}
+
+function onPaymentEntryModeChange() {
+  const inv = currentPaymentModalInv;
+  if (!inv) return;
+  const mode = $("#payEntryMode")?.value || "full";
+  const grandTotal = Number(inv.grand_total || 0);
+  const prevPaid = Math.max(0, roundMoney(Number(inv.amount_paid || 0)));
+  if (mode === "full") {
+    if (prevPaid > 0 && $("#payAddToExisting")?.checked) {
+      $("#payAmount").value = roundMoney(Math.max(0, grandTotal - prevPaid));
+    } else {
+      $("#payAmount").value = grandTotal;
+    }
+    $("#payStatus").value = "paid";
+  } else {
+    $("#payStatus").value = "partially_paid";
+    if (Number($("#payAmount").value || 0) >= grandTotal) {
+      $("#payAmount").value = "";
+    }
+    $("#payAmount")?.focus();
+  }
+  updatePaymentModalSummary();
+}
+
 async function openPaymentModal(invId) {
   await ensureAccountsMetadata();
   const inv = invoicesCache.find(i => i.id === invId);
   if (!inv) return;
+  currentPaymentModalInv = inv;
   const isConvertiblePi = inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
+  const grandTotal = Number(inv.grand_total || 0);
+  const prevPaid = Math.max(0, roundMoney(Number(inv.amount_paid || 0)));
+  const pendingNow = roundMoney(Math.max(0, grandTotal - prevPaid));
+  const isPartiallyPaid = prevPaid > 0 && pendingNow > 0;
+
   $("#payInvId").value = inv.id;
   $("#payModalTitle").textContent = `Payment · ${inv.doc_number}`;
-  $("#payModalSubtitle").textContent = `${inv.client_company || inv.client_name} — Total ${formatMoney(inv.grand_total, inv.currency)}`;
-  $("#payAmount").value = inv.amount_paid > 0 ? inv.amount_paid : inv.grand_total;
+  $("#payModalSubtitle").textContent = `${inv.client_company || inv.client_name} — Total ${formatMoney(grandTotal, inv.currency)}${pendingNow > 0 && prevPaid > 0 ? ` · Pending ${formatMoney(pendingNow, inv.currency)}` : ""}`;
+
+  if ($("#payAddToExistingWrap")) {
+    $("#payAddToExistingWrap").classList.toggle("hidden", prevPaid <= 0);
+  }
+  if ($("#payAddToExisting")) {
+    $("#payAddToExisting").checked = prevPaid > 0 && pendingNow > 0;
+  }
+  if ($("#payAddToExistingLabel")) {
+    $("#payAddToExistingLabel").textContent = `Add new installment onto already received ${formatMoney(prevPaid, inv.currency)} (remaining pending: ${formatMoney(pendingNow, inv.currency)})`;
+  }
+
+  if ($("#payEntryMode")) {
+    $("#payEntryMode").value = isPartiallyPaid ? "partial" : "full";
+  }
+  $("#payAmount").value = isPartiallyPaid ? pendingNow : grandTotal;
   $("#payDate").value = inv.payment_date || getTodayIstDate();
-  $("#payStatus").value = (inv.status === "partially_paid" || (inv.amount_paid > 0 && inv.amount_paid < inv.grand_total)) ? "partially_paid" : "paid";
+  $("#payStatus").value = isPartiallyPaid ? "partially_paid" : "paid";
   $("#payModeSelect").innerHTML = renderPresetOptionsHtml("payment_mode", inv.payment_mode || "UPI", "＋ Add Payment Mode…", true, "— Select Payment Mode —");
   if (inv.payment_mode) selectBestPaymentModeOption(inv.payment_mode);
-  $("#payRef").value = inv.payment_reference || "";
+  $("#payRef").value = isPartiallyPaid ? "" : (inv.payment_reference || "");
   if ($("#payScreenshotInput")) $("#payScreenshotInput").value = "";
   $("#payScreenshotPreviewWrap")?.classList.add("hidden");
   if ($("#payOcrStatusText")) $("#payOcrStatusText").textContent = "Supports UPI / GPay / PhonePe / Paytm / NEFT / RTGS screenshots — click, drag & drop, or press Ctrl+V / Cmd+V";
 
+  const histWrap = $("#payHistoryWrap");
+  if (histWrap) {
+    const hist = Array.isArray(inv.payment_history) ? inv.payment_history : [];
+    if (hist.length) {
+      histWrap.classList.remove("hidden");
+      histWrap.innerHTML = `<div style="font-weight:700;color:#111827;margin-bottom:4px">Recorded Installments (${hist.length})</div>` +
+        hist.map((h, i) => `<div>${i + 1}. <strong>${formatMoney(h.amount, inv.currency)}</strong>${h.date ? ` on ${escapeHtml(formatDocDate(h.date))}` : ""}${h.mode ? ` via ${escapeHtml(h.mode)}` : ""}${h.ref ? ` · Txn: <code>${escapeHtml(h.ref)}</code>` : ""} → Pending: <strong>${formatMoney(h.pending_amount ?? 0, inv.currency)}</strong></div>`).join("");
+    } else {
+      histWrap.classList.add("hidden");
+      histWrap.innerHTML = "";
+    }
+  }
+
   $("#payDateAsIssueWrap")?.classList.toggle("hidden", !isConvertiblePi);
   $("#payConvertTaxBtn")?.classList.toggle("hidden", !isConvertiblePi);
   $("#payConvertSalesBtn")?.classList.toggle("hidden", !isConvertiblePi);
+  updatePaymentModalSummary();
   invoicePaymentDialog.showModal();
 }
 
@@ -7194,11 +7815,16 @@ function onPaymentModeSelectChange() {
 
 async function saveInvoicePayment(generateTargetType = null) {
   const invId = $("#payInvId").value;
-  const amountPaid = Number($("#payAmount").value) || 0;
+  const { entered, addPartial, nextPaid, pending, grandTotal } = computePaymentModalTotals();
   const paymentDate = $("#payDate").value || getTodayIstDate();
   const modeVal = ($("#payModeSelect")?.value && $("#payModeSelect").value !== "__add_new__") ? $("#payModeSelect").value : "";
   const payRef = $("#payRef").value.trim();
-  const payStatus = $("#payStatus").value;
+  let payStatus = $("#payStatus").value;
+  if (nextPaid > 0 && pending > 0 && payStatus === "paid") {
+    payStatus = "partially_paid";
+  } else if (nextPaid >= grandTotal && grandTotal > 0 && payStatus === "partially_paid") {
+    payStatus = "paid";
+  }
 
   try {
     if (generateTargetType) {
@@ -7209,16 +7835,17 @@ async function saveInvoicePayment(generateTargetType = null) {
           target_type: generateTargetType,
           issue_date: usePayDateAsIssue ? paymentDate : getTodayIstDate(),
           payment_details: {
-            amount_paid: amountPaid,
+            amount_paid: entered,
+            add_partial: addPartial,
             payment_date: paymentDate,
             payment_mode: modeVal,
             payment_reference: payRef,
-            mark_full: payStatus === "paid"
+            mark_full: payStatus === "paid" && pending === 0
           }
         })
       });
       invoicePaymentDialog.close();
-      showToast(`Payment saved & generated ${convRes.item.doc_number}`, "success");
+      showToast(`Payment saved (${pending > 0 ? `Pending ${formatMoney(pending, currentPaymentModalInv?.currency)}` : "Settled"}) & generated ${convRes.item.doc_number}`, "success");
       await loadInvoicesList();
       if (convRes.item) openInvoicePreview(convRes.item.id, convRes.item);
       return;
@@ -7227,7 +7854,8 @@ async function saveInvoicePayment(generateTargetType = null) {
     await api(`/api/admin/v1/accounts/invoices/${invId}/payment`, {
       method: "POST",
       body: JSON.stringify({
-        amount_paid: amountPaid,
+        amount_paid: entered,
+        add_partial: addPartial,
         status: payStatus,
         payment_date: paymentDate,
         payment_mode: modeVal,
@@ -7235,7 +7863,7 @@ async function saveInvoicePayment(generateTargetType = null) {
       })
     });
     invoicePaymentDialog.close();
-    showToast("Payment details updated", "success");
+    showToast(pending > 0 ? `Partial payment recorded · Pending ${formatMoney(pending, currentPaymentModalInv?.currency)}` : "Full payment recorded", "success");
     loadInvoicesList();
   } catch (err) {
     showToast(err.message, "error");
@@ -7301,13 +7929,18 @@ function normalizePaymentModeDisplay(raw) {
   return str;
 }
 
-function renderInvoiceDocumentHtml(inv) {
+function normalizeEscapedNewlines(raw) {
+  return String(raw ?? "").replace(/\\r\\n|\\n/g, "\n");
+}
+
+function renderInvoiceDocumentHtml(inv, opts = {}) {
   const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
   const isPi = inv.doc_type === "proforma_invoice";
   const showHsn = !isPi && inv.show_hsn !== false;
   const s = inv.seller_snapshot || {};
   const b = inv.bank_snapshot || {};
   const dm = s.dispatch_meta || {};
+  const logoSrc = opts.logoSrc || `${window.location.origin}/icons/logo.png`;
   const ccy = inv.currency || "INR";
   const hasTax = inv.tax_mode !== "none";
   const hasDiscount = (inv.items || []).some(it => Number(it.discount_pct || 0) > 0);
@@ -7329,7 +7962,7 @@ function renderInvoiceDocumentHtml(inv) {
   const buyerOrderText = dm.buyer_order_no || (isPi ? "Verbal / RFQ" : "Against PI");
   const dispatchThroughText = dm.dispatched_through || "Courier / Transporter";
   const destinationText = formatDocDestination(dm.destination, inv.client_state);
-  const scopeDeliveryText = [dm.terms_of_delivery, inv.notes].filter(Boolean).join("\n") || "Standard digital/cloud provisioning or hardware dispatch per agreed milestone.";
+  const scopeDeliveryText = [normalizeEscapedNewlines(dm.terms_of_delivery), normalizeEscapedNewlines(inv.notes)].filter(Boolean).join("\n") || "Standard digital/cloud provisioning or hardware dispatch per agreed milestone.";
   const proprietorName = String(b.account_holder_name || "Tushar Rai").replace(/\s*\((?:Savings|Current|Overdraft|A\/c)[^)]*\)/gi, "").trim() || "Tushar Rai";
   const sellerGstin = s.gstin || billingProfileCache?.gstin || "09AVRPR6144G1ZZ";
   const sellerPan = s.pan || billingProfileCache?.pan || "AVRPR6144G";
@@ -7474,7 +8107,7 @@ function renderInvoiceDocumentHtml(inv) {
       <div class="tally-sheet">
         <div class="tally-top-row">
           <div class="tally-logo-lockup">
-            <img src="${escapeHtml(`${window.location.origin}/icons/logo.png`)}" alt="TRAI•INC" class="tally-logo-img">
+            <img src="${escapeHtml(logoSrc)}" alt="TRAI•INC" class="tally-logo-img">
             <div class="tally-wordmark">TRAI<span>•</span>INC</div>
           </div>
           <div><span class="tally-type-pill">${escapeHtml(meta.title)}</span></div>
@@ -7631,7 +8264,13 @@ function renderInvoiceDocumentHtml(inv) {
             <div>
               <div style="font-size:10px;color:#991b1b;font-weight:700">Amount Chargeable (in words)</div>
               <div style="font-weight:700;margin-top:2px">${escapeHtml(amountToWords(inv.grand_total, ccy))}</div>
-              ${(inv.amount_paid > 0 || inv.payment_reference) ? `<div style="margin-top:4px;font-size:10.5px;color:#166534;font-weight:700">Payment Received: ${formatMoney(inv.amount_paid || 0, ccy)}${inv.payment_date ? ` on ${escapeHtml(formatDocDate(inv.payment_date))}` : ""}${inv.payment_mode ? ` via ${escapeHtml(inv.payment_mode)}` : ""}${inv.payment_reference ? ` · Txn/UTR: ${escapeHtml(inv.payment_reference)}` : ""}${inv.balance_due > 0 ? ` · <span style="color:#b91c1c">Balance Due: ${formatMoney(inv.balance_due, ccy)}</span>` : ""}</div>` : ""}
+              ${(inv.amount_paid > 0 || inv.payment_reference) ? `
+                <div style="margin-top:4px;font-size:10.5px;font-weight:700;color:${inv.balance_due > 0 ? "#991b1b" : "#166534"}">
+                  <span style="color:#166534">${inv.balance_due > 0 ? "Partial Payment Received" : "Payment Received (Paid in Full)"}: ${formatMoney(inv.amount_paid || 0, ccy)}${inv.payment_date ? ` on ${escapeHtml(formatDocDate(inv.payment_date))}` : ""}${inv.payment_mode ? ` via ${escapeHtml(inv.payment_mode)}` : ""}${inv.payment_reference ? ` · Txn/UTR: ${escapeHtml(inv.payment_reference)}` : ""}</span>
+                  ${inv.balance_due > 0 ? ` · <span style="color:#D91414">Pending Amount: ${formatMoney(inv.balance_due, ccy)}</span>` : ""}
+                </div>
+                ${(Array.isArray(inv.payment_history) && inv.payment_history.length > 1) ? `<div style="margin-top:2px;font-size:9.5px;color:#4b5563">Installments: ${inv.payment_history.map((h, i) => `${i + 1}) ${formatMoney(h.amount, ccy)}${h.date ? ` (${escapeHtml(formatDocDate(h.date))})` : ""}${h.ref ? ` [${escapeHtml(h.ref)}]` : ""}`).join(" · ")}</div>` : ""}
+              ` : ""}
             </div>
             <div style="font-style:italic;color:#4b5563;font-size:10px;white-space:nowrap">E. &amp; O.E</div>
           </div>
@@ -7648,7 +8287,7 @@ function renderInvoiceDocumentHtml(inv) {
                   </div>
                 </div>
               ` : ''}
-              ${inv.terms ? `<div style="font-size:10px;color:#374151;white-space:pre-line;line-height:1.4;border-top:1px solid #e5c7c7;padding-top:6px"><strong style="color:#991b1b">Terms &amp; Conditions:</strong>\n${escapeHtml(inv.terms)}</div>` : ""}
+              ${inv.terms ? `<div style="font-size:10px;color:#374151;white-space:pre-line;line-height:1.4;border-top:1px solid #e5c7c7;padding-top:6px"><strong style="color:#991b1b">Terms &amp; Conditions:</strong>\n${escapeHtml(normalizeEscapedNewlines(inv.terms))}</div>` : ""}
             </div>
 
             <div class="tally-b-l" style="display:flex;flex-direction:column;justify-content:space-between;background:#ffffff">
@@ -7738,6 +8377,7 @@ const TALLY_PRINT_CSS = `
   .tally-table { width: 100%; border-collapse: collapse; font-size: 11px; }
   .tally-table th { padding: 6px 5px; background: #fef2f2; color: #991b1b; font-weight: 700; }
   .tally-table td { padding: 6px 5px; vertical-align: top; }
+  .tally-table tr, .tally-words-row, .tally-foot-grid, .tally-party-block, .tally-jurisdiction { break-inside: avoid; page-break-inside: avoid; }
   .tally-words-row { padding: 7px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 11px; }
   .tally-foot-grid { display: grid; grid-template-columns: 1fr 1fr; font-size: 11px; }
   .tally-sign-box { padding: 8px 10px; text-align: right; min-height: 62px; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; }
@@ -7771,36 +8411,72 @@ function getInvoicePdfFilename(inv) {
   return `${docNum}.pdf`;
 }
 
-async function generateInvoicePdfBlob(inv) {
-  const html2pdf = await ensureHtml2PdfLoaded();
-  const stage = document.createElement("div");
-  stage.style.cssText = "position:fixed;left:-12000px;top:0;width:794px;padding:18px;background:#ffffff;z-index:-1;";
-  stage.innerHTML = `<style>${TALLY_PRINT_CSS}</style>${renderInvoiceDocumentHtml(inv)}`;
-  document.body.appendChild(stage);
+let cachedLogoDataUrl = null;
+async function getInvoiceLogoDataUrl() {
+  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+  const fallback = `${window.location.origin}/icons/logo.png`;
   try {
-    const imgs = Array.from(stage.querySelectorAll("img"));
-    await Promise.all(imgs.map(img => (
-      img.complete
-        ? Promise.resolve()
-        : new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 2000); })
-    )));
-    const sheetEl = stage.querySelector(".tally-sheet") ? stage : stage;
-    const filename = getInvoicePdfFilename(inv);
-    const blob = await html2pdf()
-      .set({
-        margin: [6, 6, 6, 6],
-        filename,
-        image: { type: "jpeg", quality: 0.96 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
-      })
-      .from(sheetEl)
-      .outputPdf("blob");
-    const file = new File([blob], filename, { type: "application/pdf" });
-    return { blob, file, filename };
-  } finally {
-    stage.remove();
+    const resp = await fetch("/icons/logo.png", { cache: "force-cache" });
+    if (!resp.ok) return fallback;
+    const blob = await resp.blob();
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || fallback));
+      reader.onerror = () => resolve(fallback);
+      reader.readAsDataURL(blob);
+    });
+    if (dataUrl.startsWith("data:")) cachedLogoDataUrl = dataUrl;
+    return dataUrl;
+  } catch {
+    return fallback;
   }
+}
+
+async function generateInvoicePdfBlob(inv) {
+  const [html2pdf, logoSrc] = await Promise.all([
+    ensureHtml2PdfLoaded(),
+    getInvoiceLogoDataUrl()
+  ]);
+  const pdfRoot = document.createElement("div");
+  pdfRoot.style.cssText = "width:740px;padding:6px 8px;background:#ffffff;color:#111827;box-sizing:border-box;";
+  pdfRoot.innerHTML = `<style>${TALLY_PRINT_CSS} .tally-scroll{padding:6px 0 0;overflow:visible;} .tally-sheet{width:100%;min-width:0;}</style>${renderInvoiceDocumentHtml(inv, { logoSrc })}`;
+  const imgs = Array.from(pdfRoot.querySelectorAll("img"));
+  await Promise.all(imgs.map(img => (
+    img.complete
+      ? Promise.resolve()
+      : new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 2000); })
+  )));
+  const filename = getInvoicePdfFilename(inv);
+  const blob = await html2pdf()
+    .set({
+      margin: [6, 6, 6, 6],
+      filename,
+      image: { type: "jpeg", quality: 0.96 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: 780,
+        onclone: (clonedDoc) => {
+          const ov = clonedDoc.querySelector(".html2pdf__overlay");
+          if (ov) {
+            ov.style.opacity = "1";
+            ov.style.overflow = "visible";
+          }
+        }
+      },
+      pagebreak: {
+        mode: ["css", "legacy"],
+        avoid: [".tally-table tr", ".tally-foot-grid", ".tally-words-row", ".tally-party-block", ".tally-jurisdiction"]
+      },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+    })
+    .from(pdfRoot)
+    .outputPdf("blob");
+  const file = new File([blob], filename, { type: "application/pdf" });
+  return { blob, file, filename };
 }
 
 function blobToBase64(blob) {
@@ -7861,7 +8537,12 @@ function buildDefaultWhatsAppCaption(inv) {
   const greetingName = inv.client_contact_person || inv.client_name || inv.client_company || "Sir/Madam";
   const sellerName = inv.seller_snapshot?.business_name || "Trai Inc Services";
   const amt = formatMoney(inv.grand_total, inv.currency);
-  return `Hello ${greetingName},\n\nPlease find attached the *${meta.label}* (*${inv.doc_number}*) dated *${formatDocDate(inv.issue_date)}* for *${amt}* from *${sellerName}*.\n\nKindly review and let us know if you need any clarification.\n\nRegards,\nTushar Rai · ${sellerName}\n+91 79054 95478 | hello@traiinc.com`;
+  const payLine = inv.amount_paid > 0
+    ? (inv.balance_due > 0
+        ? `\nPartial Payment Received: *${formatMoney(inv.amount_paid, inv.currency)}* | Pending Amount: *${formatMoney(inv.balance_due, inv.currency)}*`
+        : `\nPayment Received: *${formatMoney(inv.amount_paid, inv.currency)}* (Paid in Full)`)
+    : "";
+  return `Hello ${greetingName},\n\nPlease find attached the *${meta.label}* (*${inv.doc_number}*) dated *${formatDocDate(inv.issue_date)}* for *${amt}* from *${sellerName}*.${payLine}\n\nKindly review and let us know if you need any clarification.\n\nRegards,\nTushar Rai · ${sellerName}\n+91 79054 95478 | hello@traiinc.com`;
 }
 
 let currentWhatsAppInvoice = null;
@@ -8221,11 +8902,35 @@ function renderSavedBanksTable() {
   `).join("");
 }
 
+function onModalBankTypeSelect() {
+  const sel = $("#nbType");
+  if (!sel) return;
+  if (sel.value === "__add_new__") {
+    const prev = sel.dataset.prev || "Savings Account";
+    openBillingPresetDialog({
+      category: "account_type",
+      title: "Add New Bank Account Type",
+      valueLabel: "Account Type",
+      valuePlaceholder: "e.g. Overdraft Account",
+      labelLabel: "Dropdown Label",
+      prevValue: prev,
+      onSaved: (val) => {
+        sel.innerHTML = renderPresetOptionsHtml("account_type", val, "＋ Add Account Type…");
+        sel.value = val;
+        sel.dataset.prev = val;
+      }
+    });
+    return;
+  }
+  sel.dataset.prev = sel.value;
+}
+
 async function openBillingBankModal(applyToInvoice = false) {
   await ensureAccountsMetadata();
   $("#billingBankForm").reset();
   $("#bankApplyToInvoice").value = applyToInvoice ? "1" : "";
-  $("#nbType").innerHTML = renderPresetOptionsHtml("account_type", "Savings Account", "");
+  $("#nbType").innerHTML = renderPresetOptionsHtml("account_type", "Savings Account", "＋ Add Account Type…");
+  $("#nbType").dataset.prev = "Savings Account";
   billingBankDialog.showModal();
 }
 
@@ -8310,7 +9015,7 @@ async function openBillingClientModal(editId = null, applyToInvoice = false) {
   await ensureAccountsMetadata();
   $("#billingClientForm").reset();
   $("#cliEditId").value = editId || "";
-  $("#cliApplyToInvoice").value = applyToInvoice ? "1" : "";
+  $("#cliApplyToInvoice").value = applyToInvoice === "consignee" ? "consignee" : (applyToInvoice ? "1" : "");
   const defCurrency = billingProfileCache?.default_currency || "INR";
   if (editId) {
     const c = billingClientsCache.find(x => x.id === editId);
@@ -8343,7 +9048,7 @@ function onModalClientStateChange() {
 
 async function saveBillingClient() {
   const editId = $("#cliEditId").value;
-  const applyToInv = $("#cliApplyToInvoice").value === "1";
+  const applyTarget = $("#cliApplyToInvoice").value;
   const stSel = $("#cliState");
   const stName = stSel.value;
   const stCode = stSel?.options?.[stSel.selectedIndex]?.dataset?.code || "";
@@ -8368,8 +9073,15 @@ async function saveBillingClient() {
     await ensureAccountsMetadata(true);
     billingClientDialog.close();
     showToast("Client saved to directory", "success");
-    if (applyToInv && res.item) {
+    if (applyTarget === "consignee" && res.item) {
+      populateComposerDropdowns();
+      if ($("#invConsigneePicker")) {
+        $("#invConsigneePicker").value = res.item.id;
+        onConsigneeClientPickerChange();
+      }
+    } else if (applyTarget === "1" && res.item) {
       populateInvoiceClientAndBankPickers(res.item.id);
+      populateComposerDropdowns();
       onInvoiceClientPickerChange();
     } else if (currentView === "accounts_clients") {
       loadAccountsClientsView();
@@ -8423,7 +9135,7 @@ async function loadAccountsBankView() {
     $("#bpTaxSeq").value = Number(p.next_tax_seq || 1);
     $("#bpSalesPrefix").value = p.sales_invoice_prefix || "SI-TRAI-";
     $("#bpSalesSeq").value = Number(p.next_sales_seq || 1);
-    $("#bpDefaultTerms").value = p.default_terms || "";
+    $("#bpDefaultTerms").value = normalizeEscapedNewlines(p.default_terms || "");
     if ($("#bpWaBusinessNumber")) $("#bpWaBusinessNumber").value = p.whatsapp_business_number || "";
     if ($("#bpWaPhoneNumberId")) $("#bpWaPhoneNumberId").value = p.whatsapp_phone_number_id || "";
     if ($("#bpWaAccessToken")) $("#bpWaAccessToken").value = "";

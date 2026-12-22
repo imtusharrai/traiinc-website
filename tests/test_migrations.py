@@ -116,7 +116,9 @@ def main():
     inv_cols = {row[1] for row in db.execute("PRAGMA table_info(cms_invoices)").fetchall()}
     assert {"contact_person", "whatsapp_number"}.issubset(client_cols), f"Missing WhatsApp client columns: {client_cols}"
     assert {"client_contact_person", "client_whatsapp", "whatsapp_sent_at", "payment_date", "payment_mode"}.issubset(inv_cols), f"Missing WhatsApp/payment invoice columns: {inv_cols}"
-    print("Test 2E PASS: 0009-0012 seeded HSN presets, full catalog, bank account, WhatsApp & payment columns verified.")
+    comp_cnt = db.execute("SELECT COUNT(*) FROM cms_billing_composer_presets").fetchone()[0]
+    assert comp_cnt >= 25, f"Missing 0013 composer dropdown presets: {comp_cnt}"
+    print("Test 2E PASS: 0009-0013 seeded HSN presets, composer dropdowns, full catalog, bank account, WhatsApp & payment columns verified.")
 
     # Invariant Test 3: Reject second owner (Partial Unique Index)
     try:

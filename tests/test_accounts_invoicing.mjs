@@ -582,7 +582,102 @@ let taxInvoiceId = "";
   assert.strictEqual(partSalesInv.payment_date, "2026-12-22");
   assert.strictEqual(partSalesInv.payment_mode, "NEFT");
   assert.strictEqual(partSalesInv.payment_reference, "ICICR202612229901");
-  console.log("PASS Test 9: Payment received date, mode, UTR & PI-to-invoice conversion with payment details verified.");
+  assert.ok(Array.isArray(partSalesInv.payment_history) && partSalesInv.payment_history.length === 1);
+
+  // Second partial installment via add_partial: 30000 + 15000 = 45000 paid, 14000 pending
+  const partPayRes2 = await apiCall(`/api/admin/v1/accounts/invoices/${partSalesInv.id}/payment`, "POST", {
+    amount_paid: 15000,
+    add_partial: true,
+    status: "partially_paid",
+    payment_date: "2026-12-23",
+    payment_mode: "UPI",
+    payment_reference: "UPI-INST-2"
+  });
+  assert.strictEqual(partPayRes2.status, 200);
+  const partSalesInst2 = (await partPayRes2.json()).item;
+  assert.strictEqual(partSalesInst2.status, "partially_paid");
+  assert.strictEqual(partSalesInst2.amount_paid, 45000);
+  assert.strictEqual(partSalesInst2.balance_due, 14000);
+  assert.strictEqual(partSalesInst2.payment_history.length, 2);
+
+  // Final settlement installment via add_partial: 45000 + 14000 = 59000 paid, 0 pending
+  const partPayRes3 = await apiCall(`/api/admin/v1/accounts/invoices/${partSalesInv.id}/payment`, "POST", {
+    amount_paid: 14000,
+    add_partial: true,
+    payment_date: "2026-12-24",
+    payment_mode: "IMPS",
+    payment_reference: "IMPS-FINAL-3"
+  });
+  assert.strictEqual(partPayRes3.status, 200);
+  const partSalesSettled = (await partPayRes3.json()).item;
+  assert.strictEqual(partSalesSettled.status, "paid");
+  assert.strictEqual(partSalesSettled.amount_paid, 59000);
+  assert.strictEqual(partSalesSettled.balance_due, 0);
+  assert.strictEqual(partSalesSettled.payment_history.length, 3);
+
+  // Inline partial payment during PI -> Tax Invoice conversion (must not overwrite partial to full)
+  const convPartPiRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
+    doc_type: "proforma_invoice",
+    issue_date: "2026-12-20",
+    client_name: "Inline Partial Co",
+    tax_mode: "cgst_sgst",
+    items: [
+      { name: "Inline Partial Service", hsn_sac: "998314", qty: 1, unit: "Job", rate: 50000, tax_rate: 18 }
+    ]
+  });
+  assert.strictEqual(convPartPiRes.status, 201);
+  const convPartPi = (await convPartPiRes.json()).item;
+
+  const convPartRes = await apiCall(`/api/admin/v1/accounts/invoices/${convPartPi.id}/convert`, "POST", {
+    target_type: "tax_invoice",
+    payment_details: {
+      amount_paid: 20000,
+      payment_date: "2026-12-22",
+      payment_mode: "UPI",
+      payment_reference: "PARTIAL-UTR-1",
+      mark_full: false
+    }
+  });
+  assert.strictEqual(convPartRes.status, 201);
+  const convPartInv = (await convPartRes.json()).item;
+  assert.strictEqual(convPartInv.status, "partially_paid");
+  assert.strictEqual(convPartInv.amount_paid, 20000);
+  assert.strictEqual(convPartInv.balance_due, 39000);
+  assert.ok(Array.isArray(convPartInv.payment_history) && convPartInv.payment_history.length === 1);
+
+  // Composer dropdown presets (dispatch_payment_mode, buyer_order_preset, dispatched_through, destination, scope_preset, discount_preset, expanded payment_mode)
+  const compPresetsRes = await (await apiCall("/api/admin/v1/accounts/presets")).json();
+  assert.ok(compPresetsRes.grouped.dispatch_payment_mode?.length >= 20);
+  assert.ok(compPresetsRes.grouped.buyer_order_preset?.length >= 10);
+  assert.ok(compPresetsRes.grouped.dispatched_through?.length >= 10);
+  assert.ok(compPresetsRes.grouped.destination?.length >= 18);
+  assert.ok(compPresetsRes.grouped.scope_preset?.length >= 5);
+  assert.ok(compPresetsRes.grouped.discount_preset?.length >= 8);
+  assert.ok(compPresetsRes.grouped.payment_mode?.length >= 14);
+
+  const customDestRes = await apiCall("/api/admin/v1/accounts/presets", "POST", {
+    category: "destination",
+    value: "Jaipur, Rajasthan",
+    label: "Jaipur, Rajasthan"
+  });
+  assert.strictEqual(customDestRes.status, 201);
+  const customDest = (await customDestRes.json()).item;
+  assert.strictEqual(customDest.category, "destination");
+  assert.strictEqual(customDest.value, "Jaipur, Rajasthan");
+
+  const customPoRes = await apiCall("/api/admin/v1/accounts/presets", "POST", {
+    category: "buyer_order_preset",
+    value: "NHPC/2026/PO-441"
+  });
+  assert.strictEqual(customPoRes.status, 201);
+
+  const compAfterRes = await (await apiCall("/api/admin/v1/accounts/presets")).json();
+  assert.ok(compAfterRes.grouped.destination.some(p => p.value === "Jaipur, Rajasthan"));
+  assert.ok(compAfterRes.grouped.buyer_order_preset.some(p => p.value === "NHPC/2026/PO-441"));
+
+  const delDestRes = await apiCall(`/api/admin/v1/accounts/presets/${customDest.id}`, "DELETE");
+  assert.strictEqual(delDestRes.status, 200);
+  console.log("PASS Test 9: Payment received date, mode, UTR, partial installments, composer dropdown presets & PI-to-invoice conversion verified.");
 }
 
 console.log("\nALL 9 ACCOUNTS, PROFORMA INVOICE, TAX INVOICE & SALES INVOICE API TESTS PASSED!");
