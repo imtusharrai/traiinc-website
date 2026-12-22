@@ -112,7 +112,11 @@ def main():
     cat_cnt = db.execute("SELECT COUNT(*) FROM cms_billing_catalog").fetchone()[0]
     bank_def = db.execute("SELECT account_number, is_default FROM cms_billing_bank_accounts WHERE id = 'bank-default-icici'").fetchone()
     assert preset_cnt >= 20 and cat_cnt >= 41 and bank_def == ("125801501377", 1), f"Unexpected catalog/preset counts: {preset_cnt}, {cat_cnt}"
-    print("Test 2E PASS: 0009 & 0010 seeded HSN presets, full 41-item service+device+solar catalog & bank account verified.")
+    client_cols = {row[1] for row in db.execute("PRAGMA table_info(cms_billing_clients)").fetchall()}
+    inv_cols = {row[1] for row in db.execute("PRAGMA table_info(cms_invoices)").fetchall()}
+    assert {"contact_person", "whatsapp_number"}.issubset(client_cols), f"Missing WhatsApp client columns: {client_cols}"
+    assert {"client_contact_person", "client_whatsapp", "whatsapp_sent_at", "payment_date", "payment_mode"}.issubset(inv_cols), f"Missing WhatsApp/payment invoice columns: {inv_cols}"
+    print("Test 2E PASS: 0009-0012 seeded HSN presets, full catalog, bank account, WhatsApp & payment columns verified.")
 
     # Invariant Test 3: Reject second owner (Partial Unique Index)
     try:

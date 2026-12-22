@@ -1182,7 +1182,7 @@ dialog::backdrop {
 }
 .tally-kv {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 104px 1fr;
   gap: 4px;
 }
 .tally-meta-col { display: flex; flex-direction: column; font-size: 11px; }
@@ -2040,6 +2040,7 @@ dialog::backdrop {
                   <th>Document # &amp; Type</th>
                   <th>Client / Company</th>
                   <th>Issue / Due Date</th>
+                  <th>e-Way Bill No. / IRN</th>
                   <th>Services &amp; HSN Rule</th>
                   <th>Total &amp; Balance</th>
                   <th>Status</th>
@@ -2047,7 +2048,7 @@ dialog::backdrop {
                 </tr>
               </thead>
               <tbody id="accountsInvoicesTableBody">
-                <tr><td colspan="7" class="empty-state">Loading invoices…</td></tr>
+                <tr><td colspan="8" class="empty-state">Loading invoices…</td></tr>
               </tbody>
             </table>
           </div>
@@ -2073,7 +2074,7 @@ dialog::backdrop {
               <thead>
                 <tr>
                   <th>Client Name &amp; Company</th>
-                  <th>Contact (Email / Phone)</th>
+                  <th>Contact Person / Phone / WhatsApp</th>
                   <th>GSTIN / State</th>
                   <th>Currency</th>
                   <th>Billing Address</th>
@@ -2286,6 +2287,36 @@ dialog::backdrop {
             <div class="form-group" style="margin-bottom:0">
               <label class="form-label" for="bpDefaultTerms">Default Invoice Terms &amp; Conditions</label>
               <textarea class="form-textarea" id="bpDefaultTerms" rows="3"></textarea>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-top:20px">
+            <div class="panel-header" style="margin-bottom:8px">
+              <div>
+                <h3 style="font-size:16px;font-weight:700">WhatsApp PDF Delivery (Optional Cloud API)</h3>
+                <div class="form-desc" style="margin-top:2px">Instant Download PDF + WhatsApp Chat works automatically with zero setup. Connect Meta WhatsApp Cloud API below only if you want 1-click background PDF sending.</div>
+              </div>
+              <span class="badge draft" id="bpWaStatusBadge">Not Connected</span>
+            </div>
+            <div class="grid grid-3 mb-0">
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label" for="bpWaBusinessNumber">Sender WhatsApp Number</label>
+                <input class="form-input" id="bpWaBusinessNumber" placeholder="+91 79054 95478">
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label" for="bpWaPhoneNumberId">Meta Phone Number ID</label>
+                <input class="form-input" id="bpWaPhoneNumberId" style="font-family:var(--mono)" placeholder="e.g. 482910472819204">
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <div class="flex-between" style="margin-bottom:4px">
+                  <label class="form-label" for="bpWaAccessToken" style="margin-bottom:0">Meta Permanent Access Token</label>
+                  <button type="button" class="btn sm hidden" id="bpWaClearTokenBtn" onclick="clearBillingWhatsAppToken()">Clear Token</button>
+                </div>
+                <div class="password-wrap">
+                  <input class="form-input" type="password" id="bpWaAccessToken" placeholder="Leave blank to keep saved token" autocomplete="off">
+                  <button type="button" class="password-toggle" onclick="togglePasswordVisibility('bpWaAccessToken', this)">Show</button>
+                </div>
+              </div>
             </div>
           </div>
         </form>
@@ -2958,8 +2989,14 @@ dialog::backdrop {
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="invIssueDate">Issue Date <span style="color:var(--red)">*</span></label>
-          <input class="form-input" type="date" id="invIssueDate" required onchange="onInvoiceIssueDateChange()">
+          <div class="flex-between" style="margin-bottom:4px">
+            <label class="form-label" for="invIssueDate" style="margin-bottom:0">Issue Date <span style="color:var(--red)">*</span></label>
+            <button type="button" class="btn sm" style="padding:1px 6px;font-size:10.5px" onclick="setIssueDateToday()">Today</button>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center">
+            <input class="form-input" type="date" id="invIssueDate" required onchange="onInvoiceIssueDateChange()">
+            <button type="button" class="btn sm" onclick="openDateInputPicker('invIssueDate')" title="Open calendar" style="flex-shrink:0;padding:8px 9px">📅</button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label" for="invDueTermPreset">Payment Due Term</label>
@@ -2974,7 +3011,10 @@ dialog::backdrop {
         </div>
         <div class="form-group">
           <label class="form-label" for="invDueDate">Due Date</label>
-          <input class="form-input" type="date" id="invDueDate">
+          <div style="display:flex;gap:4px;align-items:center">
+            <input class="form-input" type="date" id="invDueDate">
+            <button type="button" class="btn sm" onclick="openDateInputPicker('invDueDate')" title="Open calendar" style="flex-shrink:0;padding:8px 9px">📅</button>
+          </div>
         </div>
       </div>
 
@@ -2993,22 +3033,35 @@ dialog::backdrop {
         </div>
       </div>
 
-      <div class="grid grid-2 mb-0">
+      <div class="grid grid-3 mb-0">
         <div class="form-group">
-          <label class="form-label" for="invClientName">Client / Contact Name <span style="color:var(--red)">*</span></label>
-          <input class="form-input" id="invClientName" required placeholder="Client full name">
+          <label class="form-label" for="invClientName">Client / Billing Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="invClientName" required placeholder="Company or client name">
         </div>
         <div class="form-group">
           <label class="form-label" for="invClientCompany">Client Company / Org</label>
           <input class="form-input" id="invClientCompany" placeholder="Company Pvt Ltd">
         </div>
         <div class="form-group">
+          <label class="form-label" for="invClientContactPerson">Client Contact Person Name</label>
+          <input class="form-input" id="invClientContactPerson" placeholder="e.g. Rajesh Sharma">
+        </div>
+      </div>
+      <div class="grid grid-3 mb-0">
+        <div class="form-group">
           <label class="form-label" for="invClientEmail">Client Email</label>
           <input class="form-input" type="email" id="invClientEmail" placeholder="accounts@client.com">
         </div>
         <div class="form-group">
-          <label class="form-label" for="invClientPhone">Client Phone</label>
-          <input class="form-input" id="invClientPhone" placeholder="+91 ...">
+          <label class="form-label" for="invClientPhone">Contact Number</label>
+          <input class="form-input" id="invClientPhone" placeholder="+91 98765 43210">
+        </div>
+        <div class="form-group">
+          <div class="flex-between" style="margin-bottom:4px">
+            <label class="form-label" for="invClientWhatsApp" style="margin-bottom:0">WhatsApp Number</label>
+            <button type="button" class="btn sm" style="padding:2px 7px;font-size:11px" onclick="copyPhoneToWhatsApp('invClientPhone', 'invClientWhatsApp')">Same as Contact</button>
+          </div>
+          <input class="form-input" id="invClientWhatsApp" placeholder="+91 98765 43210">
         </div>
       </div>
 
@@ -3049,11 +3102,18 @@ dialog::backdrop {
         <div class="grid grid-3 mb-0" style="margin-top:10px">
           <div class="form-group">
             <label class="form-label" for="invModeOfPayment">Mode / Terms of Payment</label>
-            <input class="form-input" id="invModeOfPayment" placeholder="e.g. AGAINST PI / Net 15 Days">
+            <input class="form-input" id="invModeOfPayment" list="invPaymentModeList" placeholder="e.g. Bank Transfer (NEFT / RTGS / UPI)">
+            <datalist id="invPaymentModeList">
+              <option value="Bank Transfer (NEFT / RTGS / UPI)"></option>
+              <option value="Against PI (NEFT / RTGS / UPI)"></option>
+              <option value="Against PI (100% Advance)"></option>
+              <option value="Net 15 Days (Bank Transfer)"></option>
+              <option value="Milestone Linked (50% Advance / 50% Delivery)"></option>
+            </datalist>
           </div>
           <div class="form-group">
             <label class="form-label" for="invBuyerOrderNo">Buyer's Order / PO No.</label>
-            <input class="form-input" id="invBuyerOrderNo" placeholder="Optional PO / Verbal">
+            <input class="form-input" id="invBuyerOrderNo" placeholder="e.g. Against PI / Verbal / PO No.">
           </div>
           <div class="form-group">
             <label class="form-label" for="invBuyerOrderDate">Order Date</label>
@@ -3063,15 +3123,31 @@ dialog::backdrop {
         <div class="grid grid-3 mb-0">
           <div class="form-group">
             <label class="form-label" for="invDispatchedThrough">Dispatched Through</label>
-            <input class="form-input" id="invDispatchedThrough" placeholder="e.g. BlueDart / Cloud Provision">
+            <input class="form-input" id="invDispatchedThrough" list="invDispatchList" placeholder="e.g. Courier / Transporter">
+            <datalist id="invDispatchList">
+              <option value="Courier / Transporter"></option>
+              <option value="Courier &amp; Cloud Provisioning"></option>
+              <option value="Cloud Provision &amp; Digital Delivery"></option>
+              <option value="On-Site Commissioning &amp; Handover"></option>
+            </datalist>
           </div>
           <div class="form-group">
             <label class="form-label" for="invDestination">Destination</label>
-            <input class="form-input" id="invDestination" placeholder="e.g. LUCKNOW">
+            <input class="form-input" id="invDestination" placeholder="e.g. Gurugram, Haryana">
           </div>
           <div class="form-group">
             <label class="form-label" for="invRefNoDate">Reference No. &amp; Date</label>
-            <input class="form-input" id="invRefNoDate" placeholder="Optional RFQ / Tender Ref">
+            <input class="form-input" id="invRefNoDate" placeholder="e.g. PI-TRAI-2026-1024-01 dt. 24-Oct-2026">
+          </div>
+        </div>
+        <div class="grid grid-2 mb-0">
+          <div class="form-group">
+            <label class="form-label" for="invEwayBillNo">e-Way Bill No.</label>
+            <input class="form-input" id="invEwayBillNo" style="font-family:var(--mono)" placeholder="Optional 12-digit e-Way Bill No.">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="invIrnNo">IRN (e-Invoice No.)</label>
+            <input class="form-input" id="invIrnNo" style="font-family:var(--mono)" placeholder="Optional 64-char IRN">
           </div>
         </div>
         <div class="grid grid-3 mb-0">
@@ -3085,7 +3161,7 @@ dialog::backdrop {
           </div>
           <div class="form-group" style="margin-bottom:0">
             <label class="form-label" for="invConsigneeState">Consignee State (Code)</label>
-            <input class="form-input" id="invConsigneeState" placeholder="e.g. Uttarakhand (Code: 05)">
+            <input class="form-input" id="invConsigneeState" placeholder="e.g. Uttarakhand, Code : 05">
           </div>
         </div>
       </details>
@@ -3210,24 +3286,52 @@ dialog::backdrop {
 <!-- ========================================================================= -->
 <!-- DIALOG: RECORD INVOICE PAYMENT                                           -->
 <!-- ========================================================================= -->
-<dialog id="invoicePaymentDialog" aria-labelledby="payModalTitle" style="max-width:460px">
+<dialog id="invoicePaymentDialog" aria-labelledby="payModalTitle" style="max-width:580px">
   <div class="modal-header">
     <div>
       <h2 class="modal-title" id="payModalTitle">Record Payment</h2>
-      <div class="form-desc" id="payModalSubtitle">Update payment received &amp; transaction reference</div>
+      <div class="form-desc" id="payModalSubtitle">Update payment received date, transaction number, or upload payment screenshot</div>
     </div>
     <button type="button" class="modal-close" onclick="invoicePaymentDialog.close()" aria-label="Close dialog">✕</button>
   </div>
   <form id="invoicePaymentForm" onsubmit="event.preventDefault(); saveInvoicePayment();">
     <input type="hidden" id="payInvId">
     <div class="modal-body">
-      <div class="grid grid-2 mb-0">
+      <div id="payScreenshotDropzone" class="guide-box" style="padding:12px;margin-bottom:14px;background:#f8fafc;border:1.5px dashed #cbd5e1;cursor:pointer" onclick="document.getElementById('payScreenshotInput')?.click()" ondragover="event.preventDefault(); this.style.borderColor='#d91414';" ondragleave="this.style.borderColor='#cbd5e1';" ondrop="handlePaymentScreenshotDrop(event)">
+        <input type="file" id="payScreenshotInput" accept="image/*" class="hidden" onchange="onPaymentScreenshotSelected(event)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:var(--ink)">📷 Upload or Paste Payment Screenshot (Auto-Fill)</div>
+            <div style="font-size:11px;color:var(--muted)" id="payOcrStatusText">Supports UPI / GPay / PhonePe / Paytm / NEFT / RTGS screenshots — click, drag &amp; drop, or press Ctrl+V / Cmd+V</div>
+          </div>
+          <button type="button" class="btn sm" onclick="event.stopPropagation(); document.getElementById('payScreenshotInput')?.click()">Choose Screenshot</button>
+        </div>
+        <div id="payScreenshotPreviewWrap" class="hidden" style="margin-top:10px;display:flex;align-items:flex-start;gap:10px">
+          <img id="payScreenshotThumb" alt="Payment screenshot preview" style="width:76px;height:76px;object-fit:cover;border-radius:6px;border:1px solid var(--border);flex-shrink:0">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:11.5px;font-weight:700;color:#15803d" id="payOcrExtractSummary">Scanning screenshot…</div>
+            <details style="margin-top:4px;font-size:11px;color:var(--muted)">
+              <summary style="cursor:pointer;font-weight:600">View extracted text</summary>
+              <pre id="payOcrRawText" style="white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid var(--border);padding:6px;border-radius:6px;margin-top:4px;max-height:110px;overflow:auto;font-family:var(--mono);font-size:10.5px"></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-3 mb-0">
         <div class="form-group">
           <label class="form-label" for="payAmount">Amount Received</label>
           <input class="form-input" type="number" step="0.01" min="0" id="payAmount" required>
         </div>
         <div class="form-group">
-          <label class="form-label" for="payStatus">Status</label>
+          <label class="form-label" for="payDate">Payment Received Date</label>
+          <div style="display:flex;gap:4px;align-items:center">
+            <input class="form-input" type="date" id="payDate" required>
+            <button type="button" class="btn sm" onclick="openDateInputPicker('payDate')" title="Open calendar" style="flex-shrink:0;padding:8px 9px">📅</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="payStatus">Payment Status</label>
           <select class="form-select" id="payStatus">
             <option value="paid">Paid in Full</option>
             <option value="partially_paid">Partially Paid</option>
@@ -3236,18 +3340,30 @@ dialog::backdrop {
           </select>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label" for="payModeSelect">Payment Mode</label>
-        <select class="form-select" id="payModeSelect" onchange="onPaymentModeSelectChange()"></select>
+
+      <div class="grid grid-2 mb-0">
+        <div class="form-group">
+          <label class="form-label" for="payModeSelect">Payment Mode</label>
+          <select class="form-select" id="payModeSelect" onchange="onPaymentModeSelectChange()"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="payRef">Transaction / UTR / UPI Ref No.</label>
+          <input class="form-input" id="payRef" style="font-family:var(--mono)" placeholder="e.g. 435612894012 or UTR ICIC...">
+        </div>
       </div>
-      <div class="form-group" style="margin-bottom:0">
-        <label class="form-label" for="payRef">UTR / UPI / Wire Reference</label>
-        <input class="form-input" id="payRef" placeholder="e.g. UPI: ... / UTR ICIC2026...">
-      </div>
+
+      <label id="payDateAsIssueWrap" class="hidden" style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#111827;margin-top:8px;cursor:pointer">
+        <input type="checkbox" id="payUseDateAsIssueDate" checked>
+        Use Payment Received Date as the generated Tax / Sales Invoice Issue Date
+      </label>
     </div>
-    <div class="modal-footer">
+    <div class="modal-footer" style="flex-wrap:wrap;gap:8px">
       <button type="button" class="btn" onclick="invoicePaymentDialog.close()">Cancel</button>
-      <button type="submit" class="btn primary">Save Payment</button>
+      <div class="modal-footer-right" style="flex-wrap:wrap;gap:8px">
+        <button type="submit" class="btn" id="paySaveOnlyBtn">Save Payment</button>
+        <button type="button" class="btn primary hidden" id="payConvertTaxBtn" onclick="saveInvoicePayment('tax_invoice')">Save &amp; Generate Tax Invoice</button>
+        <button type="button" class="btn hidden" id="payConvertSalesBtn" style="color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff" onclick="saveInvoicePayment('sales_invoice')">Save &amp; Generate Sales Invoice</button>
+      </div>
     </div>
   </form>
 </dialog>
@@ -3268,12 +3384,60 @@ dialog::backdrop {
   </div>
   <div class="modal-footer">
     <button type="button" class="btn" onclick="invoicePrintDialog.close()">Close</button>
-    <div class="modal-footer-right">
+    <div class="modal-footer-right" style="flex-wrap:wrap;gap:8px">
+      <button type="button" class="btn hidden" id="invPrintPaymentBtn">💳 Record Payment</button>
       <button type="button" class="btn hidden" id="invPrintConvertTaxBtn">→ Convert to Tax Invoice</button>
       <button type="button" class="btn hidden" id="invPrintConvertSalesBtn">→ Convert to Sales Invoice</button>
+      <button type="button" class="btn" id="invPrintWhatsAppBtn" style="color:#15803d;border-color:#86efac;background:#f0fdf4" onclick="openWhatsAppSendModal(currentPreviewInvoice?.id)">💬 Send PDF on WhatsApp</button>
+      <button type="button" class="btn" id="invPrintDownloadPdfBtn" onclick="downloadCurrentInvoicePdf()">⬇ Download PDF</button>
       <button type="button" class="btn primary" onclick="printCurrentInvoicePdf()">🖨 Print / Save as PDF</button>
     </div>
   </div>
+</dialog>
+
+<!-- ========================================================================= -->
+<!-- DIALOG: SEND PI / INVOICE PDF TO CLIENT WHATSAPP                         -->
+<!-- ========================================================================= -->
+<dialog id="invoiceWhatsAppDialog" aria-labelledby="waModalTitle" style="max-width:600px">
+  <div class="modal-header">
+    <div>
+      <h2 class="modal-title" id="waModalTitle">Send PDF on WhatsApp</h2>
+      <div class="form-desc" id="waModalSubtitle">Generate PDF and send directly to the client's WhatsApp</div>
+    </div>
+    <button type="button" class="modal-close" onclick="invoiceWhatsAppDialog.close()" aria-label="Close dialog">✕</button>
+  </div>
+  <form id="invoiceWhatsAppForm" onsubmit="event.preventDefault(); sendInvoicePdfOnWhatsApp();">
+    <input type="hidden" id="waInvId">
+    <div class="modal-body">
+      <div class="guide-box" id="waDeliveryModeBanner" style="padding:10px 12px;margin-bottom:14px;background:#f0fdf4;border-color:#bbf7d0;font-size:12px;color:#166534"></div>
+      <div class="grid grid-2 mb-0">
+        <div class="form-group">
+          <div class="flex-between" style="margin-bottom:4px">
+            <label class="form-label" for="waRecipientNumber" style="margin-bottom:0">Client WhatsApp Number <span style="color:var(--red)">*</span></label>
+            <button type="button" class="btn sm hidden" id="waCopyContactBtn" style="padding:2px 7px;font-size:11px" onclick="useInvoiceContactForWhatsApp()">Use Contact #</button>
+          </div>
+          <input class="form-input" id="waRecipientNumber" required placeholder="+91 98765 43210" style="font-family:var(--mono)">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="waContactPerson">Client Contact Person Name</label>
+          <input class="form-input" id="waContactPerson" placeholder="e.g. Rajesh Sharma">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom:10px">
+        <label class="form-label" for="waCaption">WhatsApp Message / PDF Caption</label>
+        <textarea class="form-textarea" id="waCaption" rows="5"></textarea>
+      </div>
+      <div style="font-size:11px;color:var(--muted)" id="waPdfFilenameHint">PDF attachment filename: —</div>
+    </div>
+    <div class="modal-footer" style="flex-wrap:wrap;gap:8px">
+      <button type="button" class="btn" onclick="invoiceWhatsAppDialog.close()">Cancel</button>
+      <div class="modal-footer-right" style="flex-wrap:wrap;gap:8px">
+        <button type="button" class="btn hidden" id="waNativeShareBtn" onclick="shareInvoicePdfNative()">📲 Share PDF File</button>
+        <button type="button" class="btn" id="waManualSendBtn" onclick="sendInvoicePdfOnWhatsApp('manual_share')">⬇ Download PDF &amp; Open WhatsApp</button>
+        <button type="submit" class="btn primary hidden" id="waCloudSendBtn" style="background:#16a34a;border-color:#15803d">💬 Send PDF Now (WhatsApp API)</button>
+      </div>
+    </div>
+  </form>
 </dialog>
 
 <!-- ========================================================================= -->
@@ -3293,22 +3457,35 @@ dialog::backdrop {
     <div class="modal-body">
       <div class="grid grid-2 mb-0">
         <div class="form-group">
-          <label class="form-label" for="cliName">Contact Name <span style="color:var(--red)">*</span></label>
-          <input class="form-input" id="cliName" required placeholder="e.g. Aarav Sharma">
+          <label class="form-label" for="cliName">Client / Billing Name <span style="color:var(--red)">*</span></label>
+          <input class="form-input" id="cliName" required placeholder="e.g. Nexus FinTech Ltd">
         </div>
         <div class="form-group">
           <label class="form-label" for="cliCompany">Company / Org</label>
-          <input class="form-input" id="cliCompany" placeholder="e.g. Nexus FinTech Ltd">
+          <input class="form-input" id="cliCompany" placeholder="e.g. Nexus FinTech Pvt Ltd">
         </div>
       </div>
       <div class="grid grid-2 mb-0">
         <div class="form-group">
+          <label class="form-label" for="cliContactPerson">Client Contact Person Name</label>
+          <input class="form-input" id="cliContactPerson" placeholder="e.g. Aarav Sharma">
+        </div>
+        <div class="form-group">
           <label class="form-label" for="cliEmail">Email</label>
           <input class="form-input" type="email" id="cliEmail" placeholder="accounts@client.com">
         </div>
+      </div>
+      <div class="grid grid-2 mb-0">
         <div class="form-group">
-          <label class="form-label" for="cliPhone">Phone</label>
-          <input class="form-input" id="cliPhone" placeholder="+91 ...">
+          <label class="form-label" for="cliPhone">Contact Number</label>
+          <input class="form-input" id="cliPhone" placeholder="+91 98765 43210">
+        </div>
+        <div class="form-group">
+          <div class="flex-between" style="margin-bottom:4px">
+            <label class="form-label" for="cliWhatsApp" style="margin-bottom:0">WhatsApp Number</label>
+            <button type="button" class="btn sm" style="padding:2px 7px;font-size:11px" onclick="copyPhoneToWhatsApp('cliPhone', 'cliWhatsApp')">Same as Contact</button>
+          </div>
+          <input class="form-input" id="cliWhatsApp" placeholder="+91 98765 43210">
         </div>
       </div>
       <div class="grid grid-3 mb-0">
@@ -3519,12 +3696,13 @@ const invoiceModalDialog = document.getElementById("invoiceModalDialog");
 const invoiceCatalogDialog = document.getElementById("invoiceCatalogDialog");
 const invoicePaymentDialog = document.getElementById("invoicePaymentDialog");
 const invoicePrintDialog = document.getElementById("invoicePrintDialog");
+const invoiceWhatsAppDialog = document.getElementById("invoiceWhatsAppDialog");
 const billingClientDialog = document.getElementById("billingClientDialog");
 const billingBankDialog = document.getElementById("billingBankDialog");
 const billingPresetDialog = document.getElementById("billingPresetDialog");
 const installPwaDialog = document.getElementById("installPwaDialog");
 
-[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog, platformGuideDialog, invoiceModalDialog, invoiceCatalogDialog, invoicePaymentDialog, invoicePrintDialog, billingClientDialog, billingBankDialog, billingPresetDialog, installPwaDialog].forEach(setupDialogLightDismiss);
+[entryEditorDialog, previewDialog, redirectDialog, mediaDialog, memberDialog, changePasswordDialog, socialPostDialog, socialAccountDialog, oauthAppDialog, platformGuideDialog, invoiceModalDialog, invoiceCatalogDialog, invoicePaymentDialog, invoicePrintDialog, invoiceWhatsAppDialog, billingClientDialog, billingBankDialog, billingPresetDialog, installPwaDialog].forEach(setupDialogLightDismiss);
 
 const SVG_EYE_SHOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 const SVG_EYE_HIDE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
@@ -5982,7 +6160,7 @@ async function loadInvoicesList() {
     const tbody = $("#accountsInvoicesTableBody");
     if (!invoicesCache.length) {
       const btn = canWrite ? '<button type="button" class="btn sm primary" onclick="openInvoiceModal(\'proforma_invoice\')">＋ Create Proforma Invoice (PI)</button>' : "";
-      tbody.innerHTML = `<tr><td colspan="7" class="empty-state"><h3>No invoices or Proforma Invoices yet</h3><p>Create a Proforma Invoice (PI), Tax Invoice, or Sales Invoice for any service you sell.</p>${btn}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state"><h3>No invoices or Proforma Invoices yet</h3><p>Create a Proforma Invoice (PI), Tax Invoice, or Sales Invoice for any service you sell.</p>${btn}</td></tr>`;
       return;
     }
 
@@ -5994,20 +6172,28 @@ async function loadInvoicesList() {
         : `<span style="color:var(--muted)">No HSN (Proforma)</span>`;
       const stCls = inv.status === "paid" || inv.status === "converted" ? "published" : (inv.status === "overdue" || inv.status === "cancelled" ? "archived" : "draft");
       const canConvert = canWrite && inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
+      const dmRow = inv.seller_snapshot?.dispatch_meta || {};
 
       return `
         <tr>
-          <td>
+          <td style="white-space:nowrap">
             <div style="font-family:var(--mono);font-weight:700">${escapeHtml(inv.doc_number)}</div>
             <div style="margin-top:4px"><span class="doc-badge ${escapeHtml(inv.doc_type)}">${escapeHtml(meta.label)}</span></div>
           </td>
           <td>
             <strong>${escapeHtml(inv.client_name)}</strong>
-            ${inv.client_company ? `<div style="font-size:12px;color:var(--muted)">${escapeHtml(inv.client_company)}</div>` : ""}
+            ${inv.client_company && inv.client_company !== inv.client_name ? `<div style="font-size:12px;color:var(--muted)">${escapeHtml(inv.client_company)}</div>` : ""}
+            ${inv.client_contact_person ? `<div style="font-size:11px;color:#374151">Attn: ${escapeHtml(inv.client_contact_person)}</div>` : ""}
+            ${inv.client_whatsapp || inv.client_phone ? `<div style="font-size:11px;color:#15803d;font-family:var(--mono)">💬 ${escapeHtml(inv.client_whatsapp || inv.client_phone)}</div>` : ""}
           </td>
-          <td style="font-size:12px">
-            <div>Issued: ${escapeHtml(inv.issue_date)}</div>
-            ${inv.due_date ? `<div style="color:var(--muted)">Due: ${escapeHtml(inv.due_date)}</div>` : ""}
+          <td style="font-size:12px;white-space:nowrap">
+            <div>Issued: ${escapeHtml(formatDocDate(inv.issue_date))}</div>
+            ${inv.due_date ? `<div style="color:var(--muted)">Due: ${escapeHtml(formatDocDate(inv.due_date))}</div>` : ""}
+          </td>
+          <td style="font-size:11.5px;max-width:190px">
+            ${dmRow.eway_bill_no ? `<div><span class="slug-tag" style="font-family:var(--mono)">e-Way: ${escapeHtml(dmRow.eway_bill_no)}</span></div>` : ""}
+            ${dmRow.irn_no ? `<div style="color:var(--muted);font-family:var(--mono);margin-top:2px;word-break:break-all" title="${escapeHtml(dmRow.irn_no)}">IRN: ${escapeHtml(dmRow.irn_no.length > 18 ? `${dmRow.irn_no.slice(0, 18)}…` : dmRow.irn_no)}</div>` : ""}
+            ${(!dmRow.eway_bill_no && !dmRow.irn_no) ? '<span class="text-muted">—</span>' : ""}
           </td>
           <td style="max-width:240px">
             <div style="font-size:12px;font-weight:600">${itemSummary || "—"}</div>
@@ -6015,12 +6201,18 @@ async function loadInvoicesList() {
           </td>
           <td>
             <div style="font-weight:700">${formatMoney(inv.grand_total, inv.currency)}</div>
+            ${inv.amount_paid > 0 ? `<div style="font-size:11px;color:#15803d">Paid: ${formatMoney(inv.amount_paid, inv.currency)}${inv.payment_date ? ` (${escapeHtml(formatDocDate(inv.payment_date))})` : ""}</div>` : ""}
             ${inv.balance_due > 0 && inv.status !== "paid" ? `<div style="font-size:11px;color:var(--red)">Due: ${formatMoney(inv.balance_due, inv.currency)}</div>` : ""}
           </td>
-          <td><span class="badge ${stCls}"><span class="badge-dot"></span>${escapeHtml(inv.status.replace("_", " "))}</span></td>
+          <td>
+            <span class="badge ${stCls}"><span class="badge-dot"></span>${escapeHtml(inv.status.replace("_", " "))}</span>
+            ${inv.payment_reference ? `<div style="font-size:10.5px;color:#374151;font-family:var(--mono);margin-top:3px">Txn: ${escapeHtml(inv.payment_reference)}</div>` : ""}
+            ${inv.whatsapp_sent_at ? `<div style="font-size:10.5px;color:#15803d;margin-top:2px">WhatsApp sent</div>` : ""}
+          </td>
           <td style="text-align:right">
             <div class="row-actions" style="justify-content:flex-end;flex-wrap:wrap">
               <button type="button" class="btn sm" onclick="openInvoicePreview('${inv.id}')">Preview / PDF</button>
+              <button type="button" class="btn sm" style="color:#15803d;border-color:#86efac;background:#f0fdf4" onclick="openWhatsAppSendModal('${inv.id}')">💬 WhatsApp</button>
               ${canConvert ? `<button type="button" class="btn sm" style="color:var(--green);border-color:var(--green-border)" onclick="convertPiToInvoice('${inv.id}', 'tax_invoice')">→ Tax Inv</button>` : ""}
               ${canConvert ? `<button type="button" class="btn sm" style="color:#1d4ed8;border-color:#bfdbfe" onclick="convertPiToInvoice('${inv.id}', 'sales_invoice')">→ Sales Inv</button>` : ""}
               ${canWrite ? `<button type="button" class="btn sm" onclick="openPaymentModal('${inv.id}')">Payment</button>` : ""}
@@ -6064,6 +6256,22 @@ function onInvoiceDocTypeChange() {
 
 function getTodayIstDate() {
   return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function openDateInputPicker(inputId) {
+  const el = $(`#${inputId}`);
+  if (!el) return;
+  if (typeof el.showPicker === "function") {
+    try { el.showPicker(); return; } catch {}
+  }
+  el.focus();
+}
+
+function setIssueDateToday() {
+  const el = $("#invIssueDate");
+  if (!el) return;
+  el.value = getTodayIstDate();
+  onInvoiceIssueDateChange();
 }
 
 function computeLocalNextDocNumber(docType, issueDate) {
@@ -6393,12 +6601,17 @@ function onInvoiceClientPickerChange() {
   if (!cli) return;
   $("#invClientName").value = cli.name || "";
   $("#invClientCompany").value = cli.company || "";
+  if ($("#invClientContactPerson")) $("#invClientContactPerson").value = cli.contact_person || "";
   $("#invClientEmail").value = cli.email || "";
   $("#invClientPhone").value = cli.phone || "";
+  if ($("#invClientWhatsApp")) $("#invClientWhatsApp").value = cli.whatsapp_number || cli.phone || "";
   $("#invClientGstin").value = cli.gstin || "";
   populateStateSelect("invClientState", cli.state_name || "");
   $("#invPlaceOfSupply").value = cli.place_of_supply || (cli.state_name ? `${cli.state_name} (${cli.state_code || ""})` : "");
   $("#invBillingAddress").value = cli.billing_address || "";
+  if ($("#invDestination") && !$("#invDestination").value.trim() && cli.state_name) {
+    $("#invDestination").value = cli.state_name;
+  }
   if (cli.default_currency) {
     $("#invCurrency").value = cli.default_currency;
   }
@@ -6494,8 +6707,10 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       $("#invDueDate").value = inv.due_date || "";
       $("#invClientName").value = inv.client_name || "";
       $("#invClientCompany").value = inv.client_company || "";
+      if ($("#invClientContactPerson")) $("#invClientContactPerson").value = inv.client_contact_person || "";
       $("#invClientEmail").value = inv.client_email || "";
       $("#invClientPhone").value = inv.client_phone || "";
+      if ($("#invClientWhatsApp")) $("#invClientWhatsApp").value = inv.client_whatsapp || "";
       $("#invClientGstin").value = inv.client_gstin || "";
       populateStateSelect("invClientState", inv.client_state || "");
       $("#invPlaceOfSupply").value = inv.place_of_supply || "";
@@ -6512,10 +6727,12 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       $("#invDispatchedThrough").value = dm.dispatched_through || "";
       $("#invDestination").value = dm.destination || "";
       $("#invRefNoDate").value = dm.ref_no_date || "";
+      if ($("#invEwayBillNo")) $("#invEwayBillNo").value = dm.eway_bill_no || "";
+      if ($("#invIrnNo")) $("#invIrnNo").value = dm.irn_no || "";
       $("#invConsigneeName").value = dm.consignee_name || "";
       $("#invConsigneeAddress").value = dm.consignee_address || "";
       if ($("#invConsigneeState")) $("#invConsigneeState").value = dm.consignee_state || "";
-      if ($("#invDispatchDetails")) $("#invDispatchDetails").open = Boolean(dm.mode_of_payment || dm.buyer_order_no || dm.consignee_name);
+      if ($("#invDispatchDetails")) $("#invDispatchDetails").open = Boolean(dm.mode_of_payment || dm.buyer_order_no || dm.consignee_name || dm.eway_bill_no || dm.irn_no);
       $("#invNotes").value = inv.notes || "";
       $("#invTerms").value = inv.terms || "";
       populateInvoiceClientAndBankPickers("", inv.bank_snapshot?.bank_account_id || "");
@@ -6533,8 +6750,11 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
     $("#invDueTermPreset").value = "15";
     applyDueTermPreset();
     $("#invCurrency").value = p.default_currency || "INR";
-    $("#invTaxMode").value = dt === "sales_invoice" ? "none" : "cgst_sgst";
+    $("#invTaxMode").value = "cgst_sgst";
     $("#invPlaceOfSupply").value = p.state_name ? `${p.state_name} (${p.state_code || "09"})` : "";
+    $("#invModeOfPayment").value = dt === "proforma_invoice" ? "Against PI (NEFT / RTGS / UPI)" : "Bank Transfer (NEFT / RTGS / UPI)";
+    $("#invBuyerOrderNo").value = dt === "proforma_invoice" ? "Verbal / RFQ" : "Against PI";
+    $("#invDispatchedThrough").value = "Courier / Transporter";
     $("#invIncludeBank").checked = true;
     $("#invAutoRoundOff").checked = true;
     $("#invSaveClient").checked = true;
@@ -6578,8 +6798,10 @@ async function saveInvoiceDocument(openPreviewAfter = false) {
     due_date: $("#invDueDate").value,
     client_name: $("#invClientName").value.trim(),
     client_company: $("#invClientCompany").value.trim(),
+    client_contact_person: ($("#invClientContactPerson")?.value || "").trim(),
     client_email: $("#invClientEmail").value.trim(),
     client_phone: $("#invClientPhone").value.trim(),
+    client_whatsapp: ($("#invClientWhatsApp")?.value || "").trim(),
     client_gstin: $("#invClientGstin").value.trim().toUpperCase(),
     client_state: stateSel.value.trim(),
     client_state_code: stateCode,
@@ -6598,6 +6820,8 @@ async function saveInvoiceDocument(openPreviewAfter = false) {
       dispatched_through: $("#invDispatchedThrough").value.trim(),
       destination: $("#invDestination").value.trim(),
       ref_no_date: $("#invRefNoDate").value.trim(),
+      eway_bill_no: ($("#invEwayBillNo")?.value || "").trim(),
+      irn_no: ($("#invIrnNo")?.value || "").trim(),
       consignee_name: $("#invConsigneeName").value.trim(),
       consignee_address: $("#invConsigneeAddress").value.trim(),
       consignee_state: ($("#invConsigneeState")?.value || "").trim()
@@ -6657,17 +6881,293 @@ async function convertPiToInvoice(piId, targetType) {
   }
 }
 
+let tesseractLoadPromise = null;
+function ensureTesseractLoaded() {
+  if (window.Tesseract && typeof window.Tesseract.recognize === "function") return Promise.resolve(window.Tesseract);
+  if (tesseractLoadPromise) return tesseractLoadPromise;
+  tesseractLoadPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.async = true;
+    s.onload = () => {
+      if (window.Tesseract && typeof window.Tesseract.recognize === "function") resolve(window.Tesseract);
+      else reject(new Error("OCR engine loaded without Tesseract.recognize"));
+    };
+    s.onerror = () => {
+      tesseractLoadPromise = null;
+      reject(new Error("Could not load OCR engine. Please fill fields manually."));
+    };
+    document.head.appendChild(s);
+  });
+  return tesseractLoadPromise;
+}
+
+function preprocessScreenshotToCanvas(imgEl) {
+  const maxDim = 1600;
+  const w = imgEl.naturalWidth || imgEl.width || 800;
+  const h = imgEl.naturalHeight || imgEl.height || 800;
+  const scale = w < 1000 ? Math.min(2, maxDim / Math.max(w, h)) : Math.min(1, maxDim / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * scale));
+  const ch = Math.max(1, Math.round(h * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.drawImage(imgEl, 0, 0, cw, ch);
+  const imgData = ctx.getImageData(0, 0, cw, ch);
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    const boosted = Math.min(255, Math.max(0, Math.round((lum - 128) * 1.25 + 128)));
+    d[i] = d[i + 1] = d[i + 2] = boosted;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+function parsePaymentScreenshotText(rawText, docGrandTotal = 0) {
+  const text = String(rawText || "");
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const result = { amount: null, date: "", mode: "", ref: "" };
+
+  // 1. Detect payment mode
+  if (/\b(?:upi|gpay|google\s*pay|phonepe|paytm|bhim|vpa)\b/i.test(text) || /@\w+/.test(text)) {
+    result.mode = "UPI";
+  } else if (/\bimps\b/i.test(text)) {
+    result.mode = "IMPS";
+  } else if (/\brtgs\b/i.test(text)) {
+    result.mode = "RTGS";
+  } else if (/\bneft\b/i.test(text)) {
+    result.mode = "NEFT";
+  } else if (/\b(?:cheque|chq)\b/i.test(text)) {
+    result.mode = "Cheque";
+  } else if (/\b(?:bank\s*transfer|wire\s*transfer|icici|hdfc|sbi|axis)\b/i.test(text)) {
+    result.mode = "Bank Transfer";
+  }
+
+  // 2. Detect Transaction / UTR / UPI Reference Number
+  const refPatterns = [
+    /(?:utr\s*(?:no\.?|number|#|id)?|upi\s*(?:ref(?:erence)?|txn|transaction)?\s*(?:no\.?|number|id)?|rrn|imps\s*ref(?:erence)?|transaction\s*(?:id|ref(?:erence)?|no\.?)|txn\s*(?:id|ref|no\.?)|ref(?:erence)?\s*(?:no\.?|number|id))\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\/\-]{6,28})/i,
+    /\b([A-Z]{4,6}[A-Z0-9]{8,18})\b/,
+    /\b(\d{12})\b/
+  ];
+  for (const pat of refPatterns) {
+    const m = text.match(pat);
+    if (m && m[1]) {
+      const cand = m[1].replace(/[.,;)]+$/, "").trim();
+      if (cand.length >= 8 && !/^20\d{10}$/.test(cand)) {
+        result.ref = cand;
+        break;
+      }
+    }
+  }
+
+  // 3. Detect Payment Date -> YYYY-MM-DD
+  const monthMap = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", sept: "09", oct: "10", nov: "11", dec: "12" };
+  const isoMatch = text.match(/\b(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})\b/);
+  const dmyWordMatch = text.match(/\b(\d{1,2})[\s\-\/]*(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[,\s\-\']*['’]?(20\d{2}|\d{2})\b/i);
+  const mdyWordMatch = text.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t|tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2})[,\s]+(20\d{2}|\d{2})\b/i);
+  const dmyNumMatch = text.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2}|\d{2})\b/);
+
+  const normalizeYear = y => (y.length === 2 ? `20${y}` : y);
+  if (isoMatch) {
+    result.date = `${isoMatch[1]}-${isoMatch[2].padStart(2, "0")}-${isoMatch[3].padStart(2, "0")}`;
+  } else if (dmyWordMatch) {
+    const mon = monthMap[dmyWordMatch[2].slice(0, 3).toLowerCase()] || "";
+    if (mon) result.date = `${normalizeYear(dmyWordMatch[3])}-${mon}-${dmyWordMatch[1].padStart(2, "0")}`;
+  } else if (mdyWordMatch) {
+    const mon = monthMap[mdyWordMatch[1].slice(0, 3).toLowerCase()] || "";
+    if (mon) result.date = `${normalizeYear(mdyWordMatch[3])}-${mon}-${mdyWordMatch[2].padStart(2, "0")}`;
+  } else if (dmyNumMatch) {
+    const d = parseInt(dmyNumMatch[1], 10);
+    const m = parseInt(dmyNumMatch[2], 10);
+    if (d >= 1 && d <= 31 && m >= 1 && m <= 12) {
+      result.date = `${normalizeYear(dmyNumMatch[3])}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+  }
+
+  // 4. Detect Amount (prioritize Rs/INR/₹ matches & amounts matching invoice total)
+  const amountCandidates = [];
+  for (const line of lines) {
+    const currencyMatches = [...line.matchAll(/(?:₹|Rs\.?|INR|Paid|Amount|Sent|Received)\s*[:\-]?\s*([0-9][0-9,]*(?:\.\d{1,2})?)/gi)];
+    for (const cm of currencyMatches) {
+      const val = Number(cm[1].replace(/,/g, ""));
+      if (Number.isFinite(val) && val > 0 && val < 100000000) {
+        amountCandidates.push({ val, boost: 2 });
+      }
+    }
+    const commaMatches = [...line.matchAll(/\b(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?)\b/g)];
+    for (const km of commaMatches) {
+      const val = Number(km[1].replace(/,/g, ""));
+      if (Number.isFinite(val) && val > 0 && val < 100000000) {
+        amountCandidates.push({ val, boost: 1 });
+      }
+    }
+  }
+  if (amountCandidates.length) {
+    const target = Number(docGrandTotal || 0);
+    const exactMatch = target > 0 ? amountCandidates.find(c => Math.abs(c.val - target) <= 1) : null;
+    if (exactMatch) {
+      result.amount = exactMatch.val;
+    } else {
+      amountCandidates.sort((a, b) => (b.boost - a.boost) || (b.val - a.val));
+      result.amount = amountCandidates[0].val;
+    }
+  }
+
+  return result;
+}
+
+function selectBestPaymentModeOption(modeHint) {
+  const sel = $("#payModeSelect");
+  if (!sel || !modeHint) return;
+  const target = modeHint.toLowerCase();
+  const opts = Array.from(sel.options).filter(o => o.value && o.value !== "__add_new__");
+  const match = opts.find(o => o.value.toLowerCase() === target)
+    || opts.find(o => o.value.toLowerCase().includes(target) || target.includes(o.value.toLowerCase()))
+    || (["neft", "rtgs", "imps"].includes(target) ? opts.find(o => /neft|rtgs|bank/i.test(o.value)) : null);
+  if (match) sel.value = match.value;
+}
+
+async function processPaymentScreenshotFile(file) {
+  if (!file || !file.type?.startsWith("image/")) {
+    showToast("Please upload or paste a valid screenshot image (PNG, JPG, WEBP)", "error");
+    return;
+  }
+  const wrap = $("#payScreenshotPreviewWrap");
+  const thumb = $("#payScreenshotThumb");
+  const statusText = $("#payOcrStatusText");
+  const summaryEl = $("#payOcrExtractSummary");
+  const rawEl = $("#payOcrRawText");
+
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read screenshot file"));
+    reader.readAsDataURL(file);
+  });
+
+  if (thumb) thumb.src = dataUrl;
+  if (wrap) wrap.classList.remove("hidden");
+  if (rawEl) rawEl.textContent = "";
+  if (summaryEl) { summaryEl.style.color = "#b45309"; summaryEl.textContent = "Loading screenshot reader…"; }
+  if (statusText) statusText.textContent = "Reading payment receipt details from screenshot…";
+
+  try {
+    const imgEl = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error("Could not decode image"));
+      im.src = dataUrl;
+    });
+    const canvas = preprocessScreenshotToCanvas(imgEl);
+    const Tesseract = await ensureTesseractLoaded();
+    const ocrRes = await Tesseract.recognize(canvas, "eng", {
+      logger: (m) => {
+        if (summaryEl && m?.status === "recognizing text") {
+          const pct = Math.round((m.progress || 0) * 100);
+          summaryEl.textContent = `Scanning screenshot (${pct}%)…`;
+        }
+      }
+    });
+    const rawText = ocrRes?.data?.text || "";
+    if (rawEl) rawEl.textContent = rawText.trim() || "(No text detected)";
+
+    const inv = invoicesCache.find(i => i.id === $("#payInvId")?.value);
+    const parsed = parsePaymentScreenshotText(rawText, inv?.grand_total || 0);
+
+    const foundParts = [];
+    if (parsed.amount !== null) {
+      $("#payAmount").value = parsed.amount;
+      foundParts.push(`Amount: ${parsed.amount}`);
+      if (inv && Number(inv.grand_total) > 0 && parsed.amount < Number(inv.grand_total)) {
+        $("#payStatus").value = "partially_paid";
+      } else {
+        $("#payStatus").value = "paid";
+      }
+    }
+    if (parsed.date) {
+      $("#payDate").value = parsed.date;
+      foundParts.push(`Date: ${formatDocDate(parsed.date)}`);
+    }
+    if (parsed.mode) {
+      selectBestPaymentModeOption(parsed.mode);
+      foundParts.push(`Mode: ${parsed.mode}`);
+    }
+    if (parsed.ref) {
+      $("#payRef").value = parsed.ref;
+      foundParts.push(`Txn/UTR: ${parsed.ref}`);
+    }
+
+    if (summaryEl) {
+      if (foundParts.length) {
+        summaryEl.style.color = "#15803d";
+        summaryEl.textContent = `Auto-filled from screenshot → ${foundParts.join(" · ")}`;
+        showToast("Payment details extracted from screenshot — verify & click Save / Generate Invoice", "success");
+      } else {
+        summaryEl.style.color = "#b45309";
+        summaryEl.textContent = "Could not confidently match fields — inspect text below and fill manually.";
+      }
+    }
+    if (statusText) statusText.textContent = "Review the extracted fields below, then Save or Generate Tax / Sales Invoice.";
+  } catch (err) {
+    if (summaryEl) {
+      summaryEl.style.color = "#b91c1c";
+      summaryEl.textContent = err?.message || "Screenshot OCR failed — please enter payment details manually.";
+    }
+  }
+}
+
+function onPaymentScreenshotSelected(event) {
+  const file = event?.target?.files?.[0];
+  if (file) processPaymentScreenshotFile(file);
+}
+
+function handlePaymentScreenshotDrop(event) {
+  event.preventDefault();
+  const dz = $("#payScreenshotDropzone");
+  if (dz) dz.style.borderColor = "#cbd5e1";
+  const file = event?.dataTransfer?.files?.[0];
+  if (file) processPaymentScreenshotFile(file);
+}
+
+invoicePaymentDialog?.addEventListener("paste", (event) => {
+  const items = event.clipboardData?.items || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith("image/")) {
+      const file = item.getAsFile();
+      if (file) {
+        event.preventDefault();
+        processPaymentScreenshotFile(file);
+        return;
+      }
+    }
+  }
+});
+
 async function openPaymentModal(invId) {
   await ensureAccountsMetadata();
   const inv = invoicesCache.find(i => i.id === invId);
   if (!inv) return;
+  const isConvertiblePi = inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
   $("#payInvId").value = inv.id;
   $("#payModalTitle").textContent = `Payment · ${inv.doc_number}`;
-  $("#payModalSubtitle").textContent = `${inv.client_name} — Grand Total ${formatMoney(inv.grand_total, inv.currency)}`;
-  $("#payAmount").value = inv.status === "paid" ? inv.amount_paid : inv.grand_total;
-  $("#payStatus").value = "paid";
-  $("#payModeSelect").innerHTML = renderPresetOptionsHtml("payment_mode", "UPI", "＋ Add Payment Mode…", true, "— Select Payment Mode —");
+  $("#payModalSubtitle").textContent = `${inv.client_company || inv.client_name} — Total ${formatMoney(inv.grand_total, inv.currency)}`;
+  $("#payAmount").value = inv.amount_paid > 0 ? inv.amount_paid : inv.grand_total;
+  $("#payDate").value = inv.payment_date || getTodayIstDate();
+  $("#payStatus").value = (inv.status === "partially_paid" || (inv.amount_paid > 0 && inv.amount_paid < inv.grand_total)) ? "partially_paid" : "paid";
+  $("#payModeSelect").innerHTML = renderPresetOptionsHtml("payment_mode", inv.payment_mode || "UPI", "＋ Add Payment Mode…", true, "— Select Payment Mode —");
+  if (inv.payment_mode) selectBestPaymentModeOption(inv.payment_mode);
   $("#payRef").value = inv.payment_reference || "";
+  if ($("#payScreenshotInput")) $("#payScreenshotInput").value = "";
+  $("#payScreenshotPreviewWrap")?.classList.add("hidden");
+  if ($("#payOcrStatusText")) $("#payOcrStatusText").textContent = "Supports UPI / GPay / PhonePe / Paytm / NEFT / RTGS screenshots — click, drag & drop, or press Ctrl+V / Cmd+V";
+
+  $("#payDateAsIssueWrap")?.classList.toggle("hidden", !isConvertiblePi);
+  $("#payConvertTaxBtn")?.classList.toggle("hidden", !isConvertiblePi);
+  $("#payConvertSalesBtn")?.classList.toggle("hidden", !isConvertiblePi);
   invoicePaymentDialog.showModal();
 }
 
@@ -6685,30 +7185,56 @@ function onPaymentModeSelectChange() {
       onSaved: (val) => {
         sel.innerHTML = renderPresetOptionsHtml("payment_mode", val, "＋ Add Payment Mode…", true, "— Select Payment Mode —");
         sel.value = val;
-        if (val && !$("#payRef").value.trim()) $("#payRef").value = `${val}: `;
       }
     });
     return;
   }
-  const curRef = $("#payRef").value.trim();
-  if (sel.value && (!curRef || /^[A-Za-z /]+:\s*$/.test(curRef))) {
-    $("#payRef").value = `${sel.value}: `;
-  }
 }
 
-async function saveInvoicePayment() {
+async function saveInvoicePayment(generateTargetType = null) {
   const invId = $("#payInvId").value;
+  const amountPaid = Number($("#payAmount").value) || 0;
+  const paymentDate = $("#payDate").value || getTodayIstDate();
+  const modeVal = ($("#payModeSelect")?.value && $("#payModeSelect").value !== "__add_new__") ? $("#payModeSelect").value : "";
+  const payRef = $("#payRef").value.trim();
+  const payStatus = $("#payStatus").value;
+
   try {
+    if (generateTargetType) {
+      const usePayDateAsIssue = $("#payUseDateAsIssueDate")?.checked;
+      const convRes = await api(`/api/admin/v1/accounts/invoices/${invId}/convert`, {
+        method: "POST",
+        body: JSON.stringify({
+          target_type: generateTargetType,
+          issue_date: usePayDateAsIssue ? paymentDate : getTodayIstDate(),
+          payment_details: {
+            amount_paid: amountPaid,
+            payment_date: paymentDate,
+            payment_mode: modeVal,
+            payment_reference: payRef,
+            mark_full: payStatus === "paid"
+          }
+        })
+      });
+      invoicePaymentDialog.close();
+      showToast(`Payment saved & generated ${convRes.item.doc_number}`, "success");
+      await loadInvoicesList();
+      if (convRes.item) openInvoicePreview(convRes.item.id, convRes.item);
+      return;
+    }
+
     await api(`/api/admin/v1/accounts/invoices/${invId}/payment`, {
       method: "POST",
       body: JSON.stringify({
-        amount_paid: Number($("#payAmount").value) || 0,
-        status: $("#payStatus").value,
-        payment_reference: $("#payRef").value.trim()
+        amount_paid: amountPaid,
+        status: payStatus,
+        payment_date: paymentDate,
+        payment_mode: modeVal,
+        payment_reference: payRef
       })
     });
     invoicePaymentDialog.close();
-    showToast("Payment updated", "success");
+    showToast("Payment details updated", "success");
     loadInvoicesList();
   } catch (err) {
     showToast(err.message, "error");
@@ -6731,6 +7257,49 @@ function formatTallyMoney(amount, currency = "INR") {
   return Number(amount || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+const DOC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatDocDate(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return "—";
+  const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!iso) return str;
+  const mIdx = parseInt(iso[2], 10) - 1;
+  return `${iso[3]}-${DOC_MONTHS[mIdx] || iso[2]}-${iso[1]}`;
+}
+
+function normalizeDocDatesInText(raw) {
+  return String(raw || "").replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y, m, d) => {
+    const mIdx = parseInt(m, 10) - 1;
+    return `${d}-${DOC_MONTHS[mIdx] || m}-${y}`;
+  });
+}
+
+function formatDocStateDisplay(stateStr, stateCode = "") {
+  const raw = String(stateStr || "").trim();
+  if (!raw) return "";
+  const m = raw.match(/^(.+?)\s*(?:\(|,)\s*(?:Code\s*:\s*)?(\d{1,2})\s*\)?$/i);
+  if (m) return `${m[1].trim()}, Code : ${m[2].padStart(2, "0")}`;
+  return stateCode ? `${raw}, Code : ${String(stateCode).trim()}` : raw;
+}
+
+function formatDocDestination(dest, fallbackState = "") {
+  const raw = String(dest || "").trim();
+  if (!raw) return fallbackState || "—";
+  if (raw === raw.toUpperCase() && /[A-Z]/.test(raw)) {
+    return raw.toLowerCase().replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+  return raw;
+}
+
+function normalizePaymentModeDisplay(raw) {
+  const str = String(raw || "").trim();
+  if (!str) return "Bank Transfer (NEFT / RTGS / UPI)";
+  if (/^against\s*pi$/i.test(str)) return "Against PI (NEFT / RTGS / UPI)";
+  if (/^bank transfer$/i.test(str)) return "Bank Transfer (NEFT / RTGS / UPI)";
+  return str;
+}
+
 function renderInvoiceDocumentHtml(inv) {
   const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
   const isPi = inv.doc_type === "proforma_invoice";
@@ -6746,14 +7315,28 @@ function renderInvoiceDocumentHtml(inv) {
   const totalHeading = isPi ? "PROFORMA TOTAL (INCL. GST)" : "GRAND TOTAL (INCL. GST)";
 
   const buyerCompany = inv.client_company || inv.client_name || "";
-  const buyerSub = inv.client_company && inv.client_name ? `Attn: ${inv.client_name}` : "";
+  const buyerSub = inv.client_contact_person
+    ? `Attn: ${inv.client_contact_person}`
+    : (inv.client_company && inv.client_name && inv.client_company !== inv.client_name ? `Attn: ${inv.client_name}` : "");
   const consigneeName = dm.consignee_name || buyerCompany;
   const consigneeAddress = dm.consignee_address || inv.billing_address || "";
-  const paymentTermsText = dm.mode_of_payment || (inv.due_date ? `Due by ${inv.due_date}` : "Bank Transfer / AGAINST PI");
-  const proprietorName = b.account_holder_name || "Tushar Rai";
-  const footerRefText = dm.ref_no_date || dm.buyer_order_no || "";
+  const consigneeStateDisplay = formatDocStateDisplay(dm.consignee_state || inv.client_state, dm.consignee_state ? "" : inv.client_state_code);
+  const sellerStateDisplay = formatDocStateDisplay(s.state_name, s.state_code);
+  const buyerStateDisplay = formatDocStateDisplay(inv.client_state, inv.client_state_code);
+  const paymentTermsText = normalizePaymentModeDisplay(dm.mode_of_payment);
+  const refNoDateText = dm.ref_no_date ? normalizeDocDatesInText(dm.ref_no_date) : "—";
+  const buyerOrderText = dm.buyer_order_no || (isPi ? "Verbal / RFQ" : "Against PI");
+  const dispatchThroughText = dm.dispatched_through || "Courier / Transporter";
+  const destinationText = formatDocDestination(dm.destination, inv.client_state);
+  const scopeDeliveryText = [dm.terms_of_delivery, inv.notes].filter(Boolean).join("\n") || "Standard digital/cloud provisioning or hardware dispatch per agreed milestone.";
+  const proprietorName = String(b.account_holder_name || "Tushar Rai").replace(/\s*\((?:Savings|Current|Overdraft|A\/c)[^)]*\)/gi, "").trim() || "Tushar Rai";
+  const sellerGstin = s.gstin || billingProfileCache?.gstin || "09AVRPR6144G1ZZ";
+  const sellerPan = s.pan || billingProfileCache?.pan || "AVRPR6144G";
+  const sellerUdyam = s.udyam_no || billingProfileCache?.udyam_no || "UDYAM-UP-50-0287902";
+  const sellerReg = s.reg_no || billingProfileCache?.reg_no || "UPSA28728526";
 
   let totalQty = 0;
+  const unitTotals = new Map();
   const taxBuckets = new Map();
 
   const rowsHtml = (inv.items || []).map((it, idx) => {
@@ -6767,6 +7350,8 @@ function renderInvoiceDocumentHtml(inv) {
     const lIgst = inv.tax_mode === "igst" ? (it.igst !== undefined ? Number(it.igst) : roundMoney(taxableVal * (tRate / 100))) : 0;
 
     totalQty = roundMoney(totalQty + qty);
+    const unitKey = String(it.unit || "").trim() || "Nos";
+    unitTotals.set(unitKey, roundMoney((unitTotals.get(unitKey) || 0) + qty));
     const bucketKey = showHsn ? (it.hsn_code || "998314") : `${tRate}% GST Slab`;
     const prev = taxBuckets.get(bucketKey) || { label: bucketKey, taxable: 0, taxRate: tRate, cgst: 0, sgst: 0, igst: 0 };
     prev.taxable = roundMoney(prev.taxable + taxableVal);
@@ -6865,12 +7450,19 @@ function renderInvoiceDocumentHtml(inv) {
     </div>
   `;
 
+  const qtyTotalsHtml = Array.from(unitTotals.entries())
+    .map(([unitLabel, unitQty]) => `${unitQty} ${escapeHtml(unitLabel)}`)
+    .join("<br>") || `${totalQty} Nos`;
+
+  const cleanAccountHolder = String(b.account_holder_name || "Tushar Rai")
+    .replace(/\s*\((?:Savings|Current|Overdraft|A\/c)[^)]*\)/gi, "")
+    .trim() || "Tushar Rai";
+
   const bankLines = [
-    ["Account Name", b.account_holder_name],
+    ["Account Name", cleanAccountHolder],
     ["Bank Name", b.bank_name],
     ["A/c No.", b.account_number],
     ["Branch & IFSC", [b.branch_name, b.ifsc_code].filter(Boolean).join(" & ")],
-    b.account_type ? ["Account Type", b.account_type] : null,
     b.upi_id ? ["UPI ID", b.upi_id] : null,
     b.swift_code ? ["SWIFT Code", b.swift_code] : null
   ].filter(Boolean);
@@ -6893,11 +7485,13 @@ function renderInvoiceDocumentHtml(inv) {
             <div class="tally-b-r-strong">
               <div class="tally-party-block tally-party-seller tally-b-b">
                 <div style="font-size:13px;font-weight:800;color:#111827">${escapeHtml(s.business_name || "Trai Inc Services")} <span style="font-size:10.5px;font-weight:700;color:#D91414">· Proprietor: ${escapeHtml(proprietorName)}</span></div>
-                ${s.address ? `<div style="color:#374151;margin-top:2px">${escapeHtml(s.address)}</div>` : ""}
-                <div style="margin-top:2px">${s.gstin ? `<strong style="color:#991b1b">GSTIN/UIN :</strong> ${escapeHtml(s.gstin)}` : ""}${s.pan ? `${s.gstin ? " · " : ""}<strong style="color:#991b1b">PAN :</strong> ${escapeHtml(s.pan)}` : ""}</div>
-                ${(s.udyam_no || s.reg_no) ? `<div style="font-size:10.5px;color:#374151">${[s.udyam_no ? `<strong style="color:#991b1b">Udyam :</strong> ${escapeHtml(s.udyam_no)}` : "", s.reg_no ? `<strong style="color:#991b1b">Reg :</strong> ${escapeHtml(s.reg_no)}` : ""].filter(Boolean).join(" · ")}</div>` : ""}
-                ${s.state_name ? `<div><strong style="color:#991b1b">State Name :</strong> ${escapeHtml(s.state_name)}${s.state_code ? `, Code : ${escapeHtml(s.state_code)}` : ""}</div>` : ""}
-                <div>${s.phone ? `<strong style="color:#991b1b">Contact :</strong> ${escapeHtml(s.phone)}` : ""}${s.email ? ` · <span style="color:#D91414;font-weight:600">${escapeHtml(s.email)}</span>` : ""}</div>
+                ${s.address ? `<div style="color:#374151;margin:2px 0 4px">${escapeHtml(s.address)}</div>` : ""}
+                <div class="tally-kv"><span style="color:#991b1b;font-weight:700">GSTIN/UIN</span><span>: ${escapeHtml(sellerGstin)}</span></div>
+                <div class="tally-kv"><span style="color:#991b1b;font-weight:700">PAN</span><span>: ${escapeHtml(sellerPan)}</span></div>
+                <div class="tally-kv"><span style="color:#991b1b;font-weight:700">Udyam</span><span>: ${escapeHtml(sellerUdyam)}</span></div>
+                <div class="tally-kv"><span style="color:#991b1b;font-weight:700">Registration No.</span><span>: ${escapeHtml(sellerReg)}</span></div>
+                ${sellerStateDisplay ? `<div class="tally-kv"><span style="color:#991b1b;font-weight:700">State Name</span><span>: ${escapeHtml(sellerStateDisplay)}</span></div>` : ""}
+                ${(s.phone || s.email) ? `<div class="tally-kv"><span style="color:#991b1b;font-weight:700">Contact</span><span>: ${escapeHtml(s.phone || "")}${s.phone && s.email ? " · " : ""}${s.email ? `<span style="color:#D91414;font-weight:600">${escapeHtml(s.email)}</span>` : ""}</span></div>` : ""}
               </div>
 
               <div class="tally-party-block tally-b-b">
@@ -6907,8 +7501,8 @@ function renderInvoiceDocumentHtml(inv) {
                 ${inv.billing_address ? `<div style="color:#374151">${escapeHtml(inv.billing_address)}</div>` : ""}
                 ${inv.client_gstin ? `<div class="tally-kv"><span style="color:#4b5563">GSTIN/UIN</span><span>: ${escapeHtml(inv.client_gstin)}</span></div>` : ""}
                 ${inv.client_pan ? `<div class="tally-kv"><span style="color:#4b5563">PAN/IT No</span><span>: ${escapeHtml(inv.client_pan)}</span></div>` : ""}
-                ${inv.client_phone || inv.client_email ? `<div class="tally-kv"><span style="color:#4b5563">Contact</span><span>: ${escapeHtml([inv.client_phone, inv.client_email].filter(Boolean).join(" · "))}</span></div>` : ""}
-                ${inv.client_state ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(inv.client_state)}${inv.client_state_code ? `, Code : ${escapeHtml(inv.client_state_code)}` : ""}</span></div>` : ""}
+                ${inv.client_phone || inv.client_whatsapp || inv.client_email ? `<div class="tally-kv"><span style="color:#4b5563">Contact</span><span>: ${escapeHtml([inv.client_phone, inv.client_whatsapp && inv.client_whatsapp !== inv.client_phone ? `WhatsApp: ${inv.client_whatsapp}` : "", inv.client_email].filter(Boolean).join(" · "))}</span></div>` : ""}
+                ${buyerStateDisplay ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(buyerStateDisplay)}</span></div>` : ""}
                 ${inv.place_of_supply ? `<div class="tally-kv"><span style="color:#4b5563">Place of Supply</span><span style="font-weight:700;color:#991b1b">: ${escapeHtml(inv.place_of_supply)}</span></div>` : ""}
               </div>
 
@@ -6917,7 +7511,7 @@ function renderInvoiceDocumentHtml(inv) {
                 <div style="font-weight:700;color:#111827;margin-top:2px">${escapeHtml(consigneeName)}</div>
                 ${consigneeAddress ? `<div style="color:#374151">${escapeHtml(consigneeAddress)}</div>` : ""}
                 ${(dm.consignee_gstin || inv.client_gstin) ? `<div class="tally-kv"><span style="color:#4b5563">GSTIN/UIN</span><span>: ${escapeHtml(dm.consignee_gstin || inv.client_gstin)}</span></div>` : ""}
-                ${(dm.consignee_state || inv.client_state) ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(dm.consignee_state || `${inv.client_state}${inv.client_state_code ? `, Code : ${inv.client_state_code}` : ""}`)}</span></div>` : ""}
+                ${consigneeStateDisplay ? `<div class="tally-kv"><span style="color:#4b5563">State Name</span><span>: ${escapeHtml(consigneeStateDisplay)}</span></div>` : ""}
               </div>
             </div>
 
@@ -6929,13 +7523,13 @@ function renderInvoiceDocumentHtml(inv) {
                 </div>
                 <div class="tally-meta-cell">
                   <div class="tally-meta-label" style="color:#991b1b;font-weight:700">Dated</div>
-                  <div class="tally-meta-val">${escapeHtml(inv.issue_date)}</div>
+                  <div class="tally-meta-val">${escapeHtml(formatDocDate(inv.issue_date))}</div>
                 </div>
               </div>
               <div class="tally-meta-row tally-b-b">
                 <div class="tally-meta-cell tally-b-r">
                   <div class="tally-meta-label">Due Date</div>
-                  <div class="tally-meta-val">${escapeHtml(inv.due_date || "—")}</div>
+                  <div class="tally-meta-val">${escapeHtml(formatDocDate(inv.due_date))}</div>
                 </div>
                 <div class="tally-meta-cell">
                   <div class="tally-meta-label">Mode / Terms of Payment</div>
@@ -6945,26 +7539,36 @@ function renderInvoiceDocumentHtml(inv) {
               <div class="tally-meta-row tally-b-b">
                 <div class="tally-meta-cell tally-b-r">
                   <div class="tally-meta-label">Reference No. &amp; Date</div>
-                  <div class="tally-meta-val">${escapeHtml(dm.ref_no_date || "—")}</div>
+                  <div class="tally-meta-val">${escapeHtml(refNoDateText)}</div>
                 </div>
                 <div class="tally-meta-cell">
+                  <div class="tally-meta-label">e-Way Bill No. / IRN</div>
+                  <div class="tally-meta-val" style="font-family:monospace;font-size:10.5px">${escapeHtml([dm.eway_bill_no, dm.irn_no].filter(Boolean).join(" / ") || "—")}</div>
+                </div>
+              </div>
+              <div class="tally-meta-row tally-b-b">
+                <div class="tally-meta-cell tally-b-r">
                   <div class="tally-meta-label">Buyer's Order / PO No.</div>
-                  <div class="tally-meta-val">${escapeHtml(dm.buyer_order_no || "—")}${dm.buyer_order_date ? ` (${escapeHtml(dm.buyer_order_date)})` : ""}</div>
+                  <div class="tally-meta-val">${escapeHtml(buyerOrderText)}</div>
+                </div>
+                <div class="tally-meta-cell">
+                  <div class="tally-meta-label">Order Dated</div>
+                  <div class="tally-meta-val">${escapeHtml(dm.buyer_order_date ? formatDocDate(dm.buyer_order_date) : "—")}</div>
                 </div>
               </div>
               <div class="tally-meta-row tally-b-b">
                 <div class="tally-meta-cell tally-b-r">
                   <div class="tally-meta-label">Dispatched Through</div>
-                  <div class="tally-meta-val">${escapeHtml(dm.dispatched_through || "—")}</div>
+                  <div class="tally-meta-val">${escapeHtml(dispatchThroughText)}</div>
                 </div>
                 <div class="tally-meta-cell">
                   <div class="tally-meta-label">Destination</div>
-                  <div class="tally-meta-val">${escapeHtml(dm.destination || inv.client_state || "—")}</div>
+                  <div class="tally-meta-val">${escapeHtml(destinationText)}</div>
                 </div>
               </div>
               <div class="tally-meta-cell" style="flex:1">
-                <div class="tally-meta-label" style="color:#991b1b;font-weight:700">${inv.notes ? "Project / Technical Scope &amp; Notes" : "Terms of Delivery"}</div>
-                <div style="margin-top:2px;color:#374151;line-height:1.4;white-space:pre-line">${escapeHtml(inv.notes || dm.terms_of_delivery || "Standard digital/cloud provisioning or hardware dispatch per agreed milestone.")}</div>
+                <div class="tally-meta-label" style="color:#991b1b;font-weight:700">Terms of Delivery &amp; Project Scope</div>
+                <div style="margin-top:2px;color:#374151;line-height:1.4;white-space:pre-line">${escapeHtml(scopeDeliveryText)}</div>
               </div>
             </div>
           </div>
@@ -7013,7 +7617,7 @@ function renderInvoiceDocumentHtml(inv) {
                 <td class="tally-b-r" style="text-align:right;color:#991b1b">${escapeHtml(totalHeading)}</td>
                 ${showHsn ? '<td class="tally-b-r"></td>' : ''}
                 ${hasTax ? '<td class="tally-b-r"></td>' : ''}
-                <td class="tally-b-r" style="text-align:right;white-space:nowrap">${totalQty} Items</td>
+                <td class="tally-b-r" style="text-align:right;font-size:10.5px;line-height:1.35;white-space:nowrap">${qtyTotalsHtml}</td>
                 <td class="tally-b-r"></td>
                 <td class="tally-b-r"></td>
                 ${hasDiscount ? '<td class="tally-b-r"></td>' : ''}
@@ -7026,7 +7630,7 @@ function renderInvoiceDocumentHtml(inv) {
             <div>
               <div style="font-size:10px;color:#991b1b;font-weight:700">Amount Chargeable (in words)</div>
               <div style="font-weight:700;margin-top:2px">${escapeHtml(amountToWords(inv.grand_total, ccy))}</div>
-              ${inv.amount_paid > 0 ? `<div style="margin-top:4px;font-size:10.5px;color:#166534;font-weight:700">Paid: ${formatMoney(inv.amount_paid, ccy)}${inv.balance_due > 0 ? ` · <span style="color:#b91c1c">Balance Due: ${formatMoney(inv.balance_due, ccy)}</span>` : ""}</div>` : ""}
+              ${(inv.amount_paid > 0 || inv.payment_reference) ? `<div style="margin-top:4px;font-size:10.5px;color:#166534;font-weight:700">Payment Received: ${formatMoney(inv.amount_paid || 0, ccy)}${inv.payment_date ? ` on ${escapeHtml(formatDocDate(inv.payment_date))}` : ""}${inv.payment_mode ? ` via ${escapeHtml(inv.payment_mode)}` : ""}${inv.payment_reference ? ` · Txn/UTR: ${escapeHtml(inv.payment_reference)}` : ""}${inv.balance_due > 0 ? ` · <span style="color:#b91c1c">Balance Due: ${formatMoney(inv.balance_due, ccy)}</span>` : ""}</div>` : ""}
             </div>
             <div style="font-style:italic;color:#4b5563;font-size:10px;white-space:nowrap">E. &amp; O.E</div>
           </div>
@@ -7065,7 +7669,7 @@ function renderInvoiceDocumentHtml(inv) {
 
         <div class="tally-jurisdiction">
           <strong>SUBJECT TO LUCKNOW JURISDICTION</strong>
-          <span>This is a Computer Generated ${isPi ? "Proforma Invoice" : "Invoice"}${footerRefText ? ` · Ref: ${escapeHtml(footerRefText)}` : ""} · ${escapeHtml(s.website || "https://traiinc.com")}</span>
+          <span>This is a Computer Generated ${isPi ? "Proforma Invoice" : "Invoice"} · ${escapeHtml(s.website || "https://traiinc.com")}</span>
         </div>
       </div>
     </div>
@@ -7084,7 +7688,13 @@ async function openInvoicePreview(invId, prefetchedInv = null) {
   $("#invPrintSubtitle").textContent = inv.show_hsn ? "Includes HSN / SAC codes & Bank Details" : "Proforma Invoice (HSN codes excluded)";
   $("#invoicePrintSheet").innerHTML = renderInvoiceDocumentHtml(inv);
 
-  const canConvert = hasCap("accounts.write") && inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
+  const canWriteAcc = hasCap("accounts.write");
+  const canConvert = canWriteAcc && inv.doc_type === "proforma_invoice" && !["converted", "cancelled"].includes(inv.status);
+  const payBtn = $("#invPrintPaymentBtn");
+  if (payBtn) {
+    payBtn.classList.toggle("hidden", !canWriteAcc || inv.status === "cancelled");
+    payBtn.onclick = () => { invoicePrintDialog.close(); openPaymentModal(inv.id); };
+  }
   const taxBtn = $("#invPrintConvertTaxBtn");
   const salesBtn = $("#invPrintConvertSalesBtn");
   taxBtn.classList.toggle("hidden", !canConvert);
@@ -7093,6 +7703,298 @@ async function openInvoicePreview(invId, prefetchedInv = null) {
   salesBtn.onclick = () => { invoicePrintDialog.close(); convertPiToInvoice(inv.id, "sales_invoice"); };
 
   invoicePrintDialog.showModal();
+}
+
+const TALLY_PRINT_CSS = `
+  .tally-brand-bar { height: 6px; width: 100%; background: linear-gradient(135deg, #c400b0 0%, #D91414 50%, #e6a100 100%); }
+  .tally-scroll { padding: 10px 0 0; overflow: visible; }
+  .tally-sheet { width: 100%; min-width: 0; color: #111827; background: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 11.5px; line-height: 1.4; }
+  .tally-top-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .tally-logo-lockup { display: flex; align-items: center; gap: 8px; }
+  .tally-logo-img { width: 34px; height: 34px; border-radius: 7px; border: 1px solid #fca5a5; object-fit: cover; flex-shrink: 0; }
+  .tally-wordmark { font-size: 15px; font-weight: 900; letter-spacing: -0.02em; color: #111827; }
+  .tally-wordmark span { color: #D91414; }
+  .tally-type-pill { display: inline-block; padding: 4px 14px; border-radius: 6px; background: #fef2f2; border: 1px solid #fca5a5; color: #D91414; font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+  .tally-copy-tag { text-align: right; font-size: 10px; font-style: italic; color: #991b1b; font-weight: 600; }
+  .tally-outer { border: 1.5px solid #7f1d1d; }
+  .tally-b-r { border-right: 1px solid #d6b4b4; }
+  .tally-b-b { border-bottom: 1px solid #d6b4b4; }
+  .tally-b-t { border-top: 1px solid #d6b4b4; }
+  .tally-b-l { border-left: 1px solid #d6b4b4; }
+  .tally-b-r-strong { border-right: 1.5px solid #7f1d1d; }
+  .tally-b-b-strong { border-bottom: 1.5px solid #7f1d1d; }
+  .tally-b-t-strong { border-top: 1.5px solid #7f1d1d; }
+  .tally-head-grid { display: grid; grid-template-columns: 1fr 1fr; }
+  .tally-party-block { padding: 8px 10px; font-size: 11px; line-height: 1.45; }
+  .tally-party-seller { background: #fff8f8; }
+  .tally-eyebrow { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #D91414; }
+  .tally-kv { display: grid; grid-template-columns: 104px 1fr; gap: 4px; }
+  .tally-meta-col { display: flex; flex-direction: column; font-size: 11px; }
+  .tally-meta-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .tally-meta-cell { padding: 6px 9px; min-height: 36px; }
+  .tally-meta-label { font-size: 10px; color: #64748b; }
+  .tally-meta-val { font-weight: 700; color: #111827; margin-top: 1px; word-break: break-word; }
+  .tally-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .tally-table th { padding: 6px 5px; background: #fef2f2; color: #991b1b; font-weight: 700; }
+  .tally-table td { padding: 6px 5px; vertical-align: top; }
+  .tally-words-row { padding: 7px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 11px; }
+  .tally-foot-grid { display: grid; grid-template-columns: 1fr 1fr; font-size: 11px; }
+  .tally-sign-box { padding: 8px 10px; text-align: right; min-height: 62px; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; }
+  .tally-jurisdiction { text-align: center; font-size: 10.5px; margin-top: 8px; color: #4b5563; }
+  .tally-jurisdiction strong { color: #991b1b; display: block; }
+`;
+
+let html2PdfLoadPromise = null;
+function ensureHtml2PdfLoaded() {
+  if (typeof window.html2pdf === "function") return Promise.resolve(window.html2pdf);
+  if (html2PdfLoadPromise) return html2PdfLoadPromise;
+  html2PdfLoadPromise = new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js";
+    s.async = true;
+    s.onload = () => {
+      if (typeof window.html2pdf === "function") resolve(window.html2pdf);
+      else reject(new Error("PDF generator script loaded but window.html2pdf is unavailable"));
+    };
+    s.onerror = () => {
+      html2PdfLoadPromise = null;
+      reject(new Error("Could not load PDF library. Use Print / Save as PDF instead."));
+    };
+    document.head.appendChild(s);
+  });
+  return html2PdfLoadPromise;
+}
+
+function getInvoicePdfFilename(inv) {
+  const docNum = String(inv?.doc_number || "Document").replace(/[^a-zA-Z0-9._-]/g, "_");
+  return `${docNum}.pdf`;
+}
+
+async function generateInvoicePdfBlob(inv) {
+  const html2pdf = await ensureHtml2PdfLoaded();
+  const stage = document.createElement("div");
+  stage.style.cssText = "position:fixed;left:-12000px;top:0;width:794px;padding:18px;background:#ffffff;z-index:-1;";
+  stage.innerHTML = `<style>${TALLY_PRINT_CSS}</style>${renderInvoiceDocumentHtml(inv)}`;
+  document.body.appendChild(stage);
+  try {
+    const imgs = Array.from(stage.querySelectorAll("img"));
+    await Promise.all(imgs.map(img => (
+      img.complete
+        ? Promise.resolve()
+        : new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 2000); })
+    )));
+    const sheetEl = stage.querySelector(".tally-sheet") ? stage : stage;
+    const filename = getInvoicePdfFilename(inv);
+    const blob = await html2pdf()
+      .set({
+        margin: [6, 6, 6, 6],
+        filename,
+        image: { type: "jpeg", quality: 0.96 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", scrollX: 0, scrollY: 0 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      })
+      .from(sheetEl)
+      .outputPdf("blob");
+    const file = new File([blob], filename, { type: "application/pdf" });
+    return { blob, file, filename };
+  } finally {
+    stage.remove();
+  }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(new Error("Failed to encode PDF file"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function downloadCurrentInvoicePdf() {
+  if (!currentPreviewInvoice) return;
+  const btn = $("#invPrintDownloadPdfBtn");
+  const prevText = btn?.textContent || "";
+  if (btn) { btn.disabled = true; btn.textContent = "Generating PDF…"; }
+  try {
+    const { blob, filename } = await generateInvoicePdfBlob(currentPreviewInvoice);
+    triggerBlobDownload(blob, filename);
+    showToast(`Downloaded ${filename}`, "success");
+  } catch (err) {
+    showToast(err.message || "PDF download failed", "error");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prevText; }
+  }
+}
+
+function copyPhoneToWhatsApp(phoneId, waId) {
+  const src = $(`#${phoneId}`);
+  const dst = $(`#${waId}`);
+  if (src && dst) dst.value = src.value.trim();
+}
+
+function useInvoiceContactForWhatsApp() {
+  const inv = currentWhatsAppInvoice;
+  if (!inv) return;
+  const fallbackPhone = inv.client_phone || inv.client_whatsapp || "";
+  if (fallbackPhone) $("#waRecipientNumber").value = fallbackPhone;
+}
+
+function buildDefaultWhatsAppCaption(inv) {
+  const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
+  const greetingName = inv.client_contact_person || inv.client_name || inv.client_company || "Sir/Madam";
+  const sellerName = inv.seller_snapshot?.business_name || "Trai Inc Services";
+  const amt = formatMoney(inv.grand_total, inv.currency);
+  return `Hello ${greetingName},\n\nPlease find attached the *${meta.label}* (*${inv.doc_number}*) dated *${formatDocDate(inv.issue_date)}* for *${amt}* from *${sellerName}*.\n\nKindly review and let us know if you need any clarification.\n\nRegards,\nTushar Rai · ${sellerName}\n+91 79054 95478 | hello@traiinc.com`;
+}
+
+let currentWhatsAppInvoice = null;
+async function openWhatsAppSendModal(invId) {
+  if (!invId) return;
+  await ensureAccountsMetadata();
+  let inv = invoicesCache.find(i => i.id === invId) || (currentPreviewInvoice?.id === invId ? currentPreviewInvoice : null);
+  if (!inv) {
+    const res = await api(`/api/admin/v1/accounts/invoices/${invId}`);
+    inv = res.item;
+  }
+  currentWhatsAppInvoice = inv;
+  const meta = DOC_TYPE_META[inv.doc_type] || DOC_TYPE_META.proforma_invoice;
+  $("#waInvId").value = inv.id;
+  $("#waModalTitle").textContent = `WhatsApp PDF · ${inv.doc_number}`;
+  $("#waModalSubtitle").textContent = `${meta.title} · ${inv.client_company || inv.client_name} · ${formatMoney(inv.grand_total, inv.currency)}`;
+  $("#waRecipientNumber").value = inv.client_whatsapp || inv.client_phone || "";
+  $("#waContactPerson").value = inv.client_contact_person || (inv.client_company && inv.client_company !== inv.client_name ? inv.client_name : "");
+  $("#waCaption").value = buildDefaultWhatsAppCaption(inv);
+  $("#waPdfFilenameHint").textContent = `PDF attachment: ${getInvoicePdfFilename(inv)}`;
+  if ($("#waCopyContactBtn")) {
+    $("#waCopyContactBtn").classList.toggle("hidden", !inv.client_phone);
+  }
+
+  const waConfigured = Boolean(billingProfileCache?.whatsapp_configured);
+  $("#waCloudSendBtn")?.classList.toggle("hidden", !waConfigured);
+  const banner = $("#waDeliveryModeBanner");
+  if (banner) {
+    banner.innerHTML = waConfigured
+      ? `<strong>WhatsApp Business Cloud API Connected</strong> (${escapeHtml(billingProfileCache?.whatsapp_business_number || billingProfileCache?.whatsapp_phone_number_id || "Ready")}). Click <strong>Send PDF Now</strong> to deliver the PDF directly, or use Download PDF &amp; Open WhatsApp.`
+      : `<strong>Instant PDF + WhatsApp Delivery Ready:</strong> Click <strong>Download PDF &amp; Open WhatsApp</strong> to save <code>${escapeHtml(getInvoicePdfFilename(inv))}</code> and launch the client's WhatsApp chat with message pre-filled. <em>(Optional: connect Meta WhatsApp Cloud API in Bank &amp; Billing Setup for 1-click auto-send.)</em>`;
+  }
+
+  let canNativeShare = false;
+  try {
+    const testFile = new File(["pdf"], getInvoicePdfFilename(inv), { type: "application/pdf" });
+    canNativeShare = Boolean(navigator.canShare && navigator.canShare({ files: [testFile] }));
+  } catch {}
+  $("#waNativeShareBtn")?.classList.toggle("hidden", !canNativeShare);
+
+  if (invoicePrintDialog.open) invoicePrintDialog.close();
+  invoiceWhatsAppDialog.showModal();
+}
+
+async function shareInvoicePdfNative() {
+  const inv = currentWhatsAppInvoice;
+  if (!inv) return;
+  const waNum = $("#waRecipientNumber").value.trim();
+  const contactPerson = $("#waContactPerson").value.trim();
+  const caption = $("#waCaption").value.trim();
+  const btn = $("#waNativeShareBtn");
+  const prev = btn?.textContent || "";
+  if (btn) { btn.disabled = true; btn.textContent = "Preparing PDF…"; }
+  try {
+    const { file, filename } = await generateInvoicePdfBlob(inv);
+    if (waNum) {
+      await api(`/api/admin/v1/accounts/invoices/${inv.id}/send-whatsapp`, {
+        method: "POST",
+        body: JSON.stringify({
+          mode: "manual_share",
+          whatsapp_number: waNum,
+          client_contact_person: contactPerson,
+          caption,
+          filename,
+          mark_sent: true
+        })
+      });
+    }
+    await navigator.share({ files: [file], title: filename, text: caption });
+    invoiceWhatsAppDialog.close();
+    loadInvoicesList();
+    showToast(`Shared ${filename}`, "success");
+  } catch (err) {
+    if (err?.name !== "AbortError") {
+      showToast(err.message || "Native share unavailable", "error");
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prev; }
+  }
+}
+
+async function sendInvoicePdfOnWhatsApp(forcedMode = null) {
+  const inv = currentWhatsAppInvoice;
+  if (!inv) return;
+  const waNum = $("#waRecipientNumber").value.trim();
+  const contactPerson = $("#waContactPerson").value.trim();
+  const caption = $("#waCaption").value.trim();
+  if (!waNum) {
+    showToast("Please enter the client's WhatsApp number", "error");
+    $("#waRecipientNumber")?.focus();
+    return;
+  }
+
+  const mode = forcedMode || (billingProfileCache?.whatsapp_configured ? "cloud_api" : "manual_share");
+  const activeBtn = mode === "cloud_api" ? $("#waCloudSendBtn") : $("#waManualSendBtn");
+  const prevLabel = activeBtn?.textContent || "";
+  if (activeBtn) { activeBtn.disabled = true; activeBtn.textContent = mode === "cloud_api" ? "Uploading & Sending PDF…" : "Generating PDF…"; }
+
+  try {
+    const { blob, filename } = await generateInvoicePdfBlob(inv);
+    const bodyPayload = {
+      mode,
+      whatsapp_number: waNum,
+      client_contact_person: contactPerson,
+      caption,
+      filename,
+      mark_sent: true
+    };
+    if (mode === "cloud_api") {
+      bodyPayload.pdf_base64 = await blobToBase64(blob);
+    }
+
+    const res = await api(`/api/admin/v1/accounts/invoices/${inv.id}/send-whatsapp`, {
+      method: "POST",
+      body: JSON.stringify(bodyPayload)
+    });
+
+    if (mode === "manual_share") {
+      triggerBlobDownload(blob, filename);
+      try { await navigator.clipboard.writeText(caption); } catch {}
+      window.open(res.wa_url, "_blank", "noopener");
+      showToast(`PDF ${filename} downloaded! Attach it in the opened WhatsApp chat.`, "success");
+    } else {
+      showToast(`PDF ${filename} sent to WhatsApp (${res.whatsapp_number})`, "success");
+    }
+
+    invoiceWhatsAppDialog.close();
+    await ensureAccountsMetadata(true);
+    loadInvoicesList();
+  } catch (err) {
+    showToast(err.message || "Failed to send WhatsApp PDF", "error");
+  } finally {
+    if (activeBtn) { activeBtn.disabled = false; activeBtn.textContent = prevLabel; }
+  }
 }
 
 function printCurrentInvoicePdf() {
@@ -7108,42 +8010,7 @@ function printCurrentInvoicePdf() {
       @page { size: A4; margin: 8mm; }
       * { box-sizing: border-box; }
       body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #111827; margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .tally-brand-bar { height: 6px; width: 100%; background: linear-gradient(135deg, #c400b0 0%, #D91414 50%, #e6a100 100%); }
-      .tally-scroll { padding: 10px 0 0; overflow: visible; }
-      .tally-sheet { width: 100%; min-width: 0; color: #111827; background: #fff; }
-      .tally-top-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
-      .tally-logo-lockup { display: flex; align-items: center; gap: 8px; }
-      .tally-logo-img { width: 34px; height: 34px; border-radius: 7px; border: 1px solid #fca5a5; object-fit: cover; flex-shrink: 0; }
-      .tally-wordmark { font-size: 15px; font-weight: 900; letter-spacing: -0.02em; color: #111827; }
-      .tally-wordmark span { color: #D91414; }
-      .tally-type-pill { display: inline-block; padding: 4px 14px; border-radius: 6px; background: #fef2f2; border: 1px solid #fca5a5; color: #D91414; font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
-      .tally-copy-tag { text-align: right; font-size: 10px; font-style: italic; color: #991b1b; font-weight: 600; }
-      .tally-outer { border: 1.5px solid #7f1d1d; }
-      .tally-b-r { border-right: 1px solid #d6b4b4; }
-      .tally-b-b { border-bottom: 1px solid #d6b4b4; }
-      .tally-b-t { border-top: 1px solid #d6b4b4; }
-      .tally-b-l { border-left: 1px solid #d6b4b4; }
-      .tally-b-r-strong { border-right: 1.5px solid #7f1d1d; }
-      .tally-b-b-strong { border-bottom: 1.5px solid #7f1d1d; }
-      .tally-b-t-strong { border-top: 1.5px solid #7f1d1d; }
-      .tally-head-grid { display: grid; grid-template-columns: 1fr 1fr; }
-      .tally-party-block { padding: 8px 10px; font-size: 11px; line-height: 1.45; }
-      .tally-party-seller { background: #fff8f8; }
-      .tally-eyebrow { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #D91414; }
-      .tally-kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px; }
-      .tally-meta-col { display: flex; flex-direction: column; font-size: 11px; }
-      .tally-meta-row { display: grid; grid-template-columns: 1fr 1fr; }
-      .tally-meta-cell { padding: 6px 9px; min-height: 36px; }
-      .tally-meta-label { font-size: 10px; color: #64748b; }
-      .tally-meta-val { font-weight: 700; color: #111827; margin-top: 1px; word-break: break-word; }
-      .tally-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-      .tally-table th { padding: 6px 5px; background: #fef2f2; color: #991b1b; font-weight: 700; }
-      .tally-table td { padding: 6px 5px; vertical-align: top; }
-      .tally-words-row { padding: 7px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 11px; }
-      .tally-foot-grid { display: grid; grid-template-columns: 1fr 1fr; font-size: 11px; }
-      .tally-sign-box { padding: 8px 10px; text-align: right; min-height: 62px; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; }
-      .tally-jurisdiction { text-align: center; font-size: 10.5px; margin-top: 8px; color: #4b5563; }
-      .tally-jurisdiction strong { color: #991b1b; display: block; }
+      ${TALLY_PRINT_CSS}
     </style></head><body>${htmlBody}</body></html>`);
   win.document.close();
   win.focus();
@@ -7417,9 +8284,14 @@ async function loadAccountsClientsView() {
       <tr>
         <td>
           <strong>${escapeHtml(c.name)}</strong>
-          ${c.company ? `<div style="font-size:12px;color:var(--muted)">${escapeHtml(c.company)}</div>` : ""}
+          ${c.company && c.company !== c.name ? `<div style="font-size:12px;color:var(--muted)">${escapeHtml(c.company)}</div>` : ""}
         </td>
-        <td style="font-size:12px">${escapeHtml(c.email || "—")}${c.phone ? `<div style="color:var(--muted)">${escapeHtml(c.phone)}</div>` : ""}</td>
+        <td style="font-size:12px">
+          ${c.contact_person ? `<div><strong>${escapeHtml(c.contact_person)}</strong></div>` : ""}
+          ${c.phone ? `<div style="color:var(--muted)">Tel: ${escapeHtml(c.phone)}</div>` : ""}
+          ${c.whatsapp_number ? `<div style="color:#15803d;font-family:var(--mono)">💬 ${escapeHtml(c.whatsapp_number)}</div>` : ""}
+          ${c.email ? `<div style="color:var(--muted)">${escapeHtml(c.email)}</div>` : (!c.contact_person && !c.phone && !c.whatsapp_number ? "—" : "")}
+        </td>
         <td style="font-size:12px">${c.gstin ? `<span class="slug-tag" style="font-family:var(--mono)">${escapeHtml(c.gstin)}</span>` : "Unregistered"}${c.state_name ? `<div style="color:var(--muted);margin-top:2px">${escapeHtml(c.state_name)} (${escapeHtml(c.state_code || "")})</div>` : ""}</td>
         <td><span class="slug-tag">${escapeHtml(c.default_currency || "INR")}</span></td>
         <td style="max-width:220px;font-size:12px;color:var(--muted)">${escapeHtml(c.billing_address || "—")}</td>
@@ -7445,8 +8317,10 @@ async function openBillingClientModal(editId = null, applyToInvoice = false) {
       $("#clientModalTitle").textContent = `Edit ${c.name}`;
       $("#cliName").value = c.name || "";
       $("#cliCompany").value = c.company || "";
+      if ($("#cliContactPerson")) $("#cliContactPerson").value = c.contact_person || "";
       $("#cliEmail").value = c.email || "";
       $("#cliPhone").value = c.phone || "";
+      if ($("#cliWhatsApp")) $("#cliWhatsApp").value = c.whatsapp_number || "";
       $("#cliGstin").value = c.gstin || "";
       populateStateSelect("cliState", c.state_name || "");
       $("#cliCurrency").innerHTML = renderPresetOptionsHtml("currency", c.default_currency || defCurrency, "＋ Add New Currency…");
@@ -7475,8 +8349,10 @@ async function saveBillingClient() {
   const payload = {
     name: $("#cliName").value.trim(),
     company: $("#cliCompany").value.trim(),
+    contact_person: ($("#cliContactPerson")?.value || "").trim(),
     email: $("#cliEmail").value.trim(),
     phone: $("#cliPhone").value.trim(),
+    whatsapp_number: ($("#cliWhatsApp")?.value || "").trim(),
     gstin: $("#cliGstin").value.trim().toUpperCase(),
     state_name: stName,
     state_code: stCode,
@@ -7547,6 +8423,15 @@ async function loadAccountsBankView() {
     $("#bpSalesPrefix").value = p.sales_invoice_prefix || "SI-TRAI-";
     $("#bpSalesSeq").value = Number(p.next_sales_seq || 1);
     $("#bpDefaultTerms").value = p.default_terms || "";
+    if ($("#bpWaBusinessNumber")) $("#bpWaBusinessNumber").value = p.whatsapp_business_number || "";
+    if ($("#bpWaPhoneNumberId")) $("#bpWaPhoneNumberId").value = p.whatsapp_phone_number_id || "";
+    if ($("#bpWaAccessToken")) $("#bpWaAccessToken").value = "";
+    const waBadge = $("#bpWaStatusBadge");
+    if (waBadge) {
+      waBadge.className = p.whatsapp_configured ? "badge published" : "badge draft";
+      waBadge.textContent = p.whatsapp_configured ? "Cloud API Connected" : "Browser Download + WhatsApp Web Ready";
+    }
+    $("#bpWaClearTokenBtn")?.classList.toggle("hidden", !p.whatsapp_configured);
     syncBankPreviewCard();
     renderSavedBanksTable();
   } catch (err) {
@@ -7554,7 +8439,23 @@ async function loadAccountsBankView() {
   }
 }
 
+async function clearBillingWhatsAppToken() {
+  if (!confirm("Remove the saved Meta WhatsApp Cloud API token?")) return;
+  try {
+    const res = await api("/api/admin/v1/accounts/profile", {
+      method: "PATCH",
+      body: JSON.stringify({ clear_whatsapp_token: true })
+    });
+    billingProfileCache = res.profile;
+    loadAccountsBankView();
+    showToast("WhatsApp Cloud API token removed", "info");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
 async function saveBillingProfile() {
+  const waToken = ($("#bpWaAccessToken")?.value || "").trim();
   const payload = {
     account_holder_name: $("#bpHolderName").value.trim(),
     account_type: $("#bpAccountType").value === "__add_new__" ? "Savings Account" : $("#bpAccountType").value.trim(),
@@ -7581,7 +8482,10 @@ async function saveBillingProfile() {
     next_tax_seq: parseInt($("#bpTaxSeq").value || "1", 10),
     sales_invoice_prefix: $("#bpSalesPrefix").value.trim() || "SI-TRAI-",
     next_sales_seq: parseInt($("#bpSalesSeq").value || "1", 10),
-    default_terms: $("#bpDefaultTerms").value.trim()
+    default_terms: $("#bpDefaultTerms").value.trim(),
+    whatsapp_business_number: ($("#bpWaBusinessNumber")?.value || "").trim(),
+    whatsapp_phone_number_id: ($("#bpWaPhoneNumberId")?.value || "").trim(),
+    ...(waToken ? { whatsapp_access_token: waToken } : {})
   };
   try {
     const res = await api("/api/admin/v1/accounts/profile", { method: "PATCH", body: JSON.stringify(payload) });

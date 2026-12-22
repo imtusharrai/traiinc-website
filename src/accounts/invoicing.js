@@ -9,6 +9,7 @@
  */
 
 import { hasCapability } from "../rbac.js";
+import { encryptCredentials, decryptCredentials } from "../social/crypto.js";
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 
@@ -104,10 +105,18 @@ function cleanStr(val, maxLen = 500) {
   return String(val ?? "").trim().slice(0, maxLen);
 }
 
-async function parseBody(request) {
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatIsoToDmy(iso) {
+  const m = String(iso || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return cleanStr(iso, 40);
+  const idx = parseInt(m[2], 10) - 1;
+  return `${m[3]}-${MONTH_ABBR[idx] || m[2]}-${m[1]}`;
+}
+
+async function parseBody(request, maxBytes = 524288) {
   try {
     const text = await request.text();
-    if (text.length > 524288) return { error: json({ error: "Payload too large" }, 413) };
+    if (text.length > maxBytes) return { error: json({ error: "Payload too large" }, 413) };
     if (!text.trim()) return { data: {} };
     const data = JSON.parse(text);
     if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -117,6 +126,58 @@ async function parseBody(request) {
   } catch {
     return { error: json({ error: "Invalid JSON body" }, 400) };
   }
+}
+
+function normalizeWhatsAppDigits(raw) {
+  let digits = String(raw || "").replace(/[^\d]/g, "");
+  if (!digits) return "";
+  if (digits.length === 11 && digits.startsWith("0")) {
+    digits = `91${digits.slice(1)}`;
+  } else if (digits.length === 10) {
+    digits = `91${digits}`;
+  }
+  if (digits.length < 8 || digits.length > 15) return "";
+  return digits;
+}
+
+function serializeBillingProfile(profile) {
+  if (!profile) return null;
+  const { whatsapp_access_token_enc: tokenEnc, ...safe } = profile;
+  return {
+    ...safe,
+    whatsapp_phone_number_id: cleanStr(profile.whatsapp_phone_number_id, 64),
+    whatsapp_business_number: cleanStr(profile.whatsapp_business_number, 32),
+    whatsapp_configured: Boolean(tokenEnc && cleanStr(profile.whatsapp_phone_number_id, 64))
+  };
+}
+
+let contactSchemaEnsured = false;
+async function ensureAccountsContactSchema(env) {
+  if (contactSchemaEnsured && env?.ENVIRONMENT !== "test") return;
+  const checks = [
+    { table: "cms_billing_clients", col: "contact_person", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_billing_clients", col: "whatsapp_number", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_invoices", col: "client_contact_person", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_invoices", col: "client_whatsapp", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_invoices", col: "whatsapp_sent_at", def: "TEXT" },
+    { table: "cms_invoices", col: "payment_date", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_invoices", col: "payment_mode", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_billing_profiles", col: "whatsapp_phone_number_id", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_billing_profiles", col: "whatsapp_business_number", def: "TEXT NOT NULL DEFAULT ''" },
+    { table: "cms_billing_profiles", col: "whatsapp_access_token_enc", def: "TEXT NOT NULL DEFAULT ''" }
+  ];
+  const tableCols = new Map();
+  for (const c of checks) {
+    if (!tableCols.has(c.table)) {
+      const { results = [] } = await env.DB.prepare(`PRAGMA table_info(${c.table})`).all();
+      tableCols.set(c.table, new Set(results.map(r => r.name)));
+    }
+    if (!tableCols.get(c.table).has(c.col)) {
+      await env.DB.prepare(`ALTER TABLE ${c.table} ADD COLUMN ${c.col} ${c.def}`).run();
+      tableCols.get(c.table).add(c.col);
+    }
+  }
+  contactSchemaEnsured = true;
 }
 
 export async function ensureDefaultBillingProfile(env) {
@@ -358,6 +419,8 @@ function cleanDispatchMeta(raw) {
     dispatch_doc_no: cleanStr(raw.dispatch_doc_no, 120),
     dispatched_through: cleanStr(raw.dispatched_through, 120),
     destination: cleanStr(raw.destination, 120),
+    eway_bill_no: cleanStr(raw.eway_bill_no, 64),
+    irn_no: cleanStr(raw.irn_no, 100),
     terms_of_delivery: cleanStr(raw.terms_of_delivery, 300)
   };
   return Object.values(meta).some(Boolean) ? meta : undefined;
@@ -418,7 +481,9 @@ async function maybeUpsertClientFromInvoice(env, member, b) {
   if (existing) {
     await env.DB.prepare(
       `UPDATE cms_billing_clients SET
+         contact_person = CASE WHEN ? != '' THEN ? ELSE contact_person END,
          phone = CASE WHEN ? != '' THEN ? ELSE phone END,
+         whatsapp_number = CASE WHEN ? != '' THEN ? ELSE whatsapp_number END,
          gstin = CASE WHEN ? != '' THEN ? ELSE gstin END,
          state_name = CASE WHEN ? != '' THEN ? ELSE state_name END,
          state_code = CASE WHEN ? != '' THEN ? ELSE state_code END,
@@ -428,7 +493,9 @@ async function maybeUpsertClientFromInvoice(env, member, b) {
          updated_by = ?, updated_at = datetime('now')
        WHERE id = ?`
     ).bind(
+      cleanStr(b.client_contact_person, 160), cleanStr(b.client_contact_person, 160),
       cleanStr(b.client_phone, 60), cleanStr(b.client_phone, 60),
+      cleanStr(b.client_whatsapp, 60), cleanStr(b.client_whatsapp, 60),
       cleanStr(b.client_gstin, 40).toUpperCase(), cleanStr(b.client_gstin, 40).toUpperCase(),
       cleanStr(b.client_state, 80), cleanStr(b.client_state, 80),
       cleanStr(b.client_state_code, 10), cleanStr(b.client_state_code, 10),
@@ -443,11 +510,12 @@ async function maybeUpsertClientFromInvoice(env, member, b) {
   const newClientId = crypto.randomUUID();
   await env.DB.prepare(
     `INSERT INTO cms_billing_clients
-       (id, name, company, email, phone, gstin, pan, state_name, state_code, place_of_supply, billing_address, default_currency, created_by, updated_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, name, company, contact_person, email, phone, whatsapp_number, gstin, pan, state_name, state_code, place_of_supply, billing_address, default_currency, created_by, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
-    newClientId, name, company, email,
-    cleanStr(b.client_phone, 60),
+    newClientId, name, company,
+    cleanStr(b.client_contact_person, 160), email,
+    cleanStr(b.client_phone, 60), cleanStr(b.client_whatsapp, 60),
     cleanStr(b.client_gstin, 40).toUpperCase(),
     cleanStr(b.client_pan, 40).toUpperCase(),
     cleanStr(b.client_state || "Uttar Pradesh", 80),
@@ -549,8 +617,10 @@ function serializeInvoice(row) {
     supply_date: row.supply_date,
     client_name: row.client_name,
     client_company: row.client_company,
+    client_contact_person: row.client_contact_person || "",
     client_email: row.client_email,
     client_phone: row.client_phone,
+    client_whatsapp: row.client_whatsapp || "",
     client_gstin: row.client_gstin,
     client_pan: row.client_pan,
     client_state: row.client_state,
@@ -578,6 +648,9 @@ function serializeInvoice(row) {
     notes: row.notes,
     terms: row.terms,
     payment_reference: row.payment_reference,
+    payment_date: row.payment_date || "",
+    payment_mode: row.payment_mode || "",
+    whatsapp_sent_at: row.whatsapp_sent_at || null,
     paid_at: row.paid_at,
     created_by: row.created_by,
     updated_by: row.updated_by,
@@ -590,6 +663,8 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
   if (!hasCapability(member.role, "accounts.read")) {
     return json({ error: "Forbidden: accounts.read permission required" }, 403);
   }
+
+  await ensureAccountsContactSchema(env);
 
   const url = new URL(request.url);
   const subParts = url.pathname.replace(/^\/api\/admin\/v1\/accounts\/?/, "").split("/").filter(Boolean);
@@ -610,7 +685,7 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
   if (resource === "profile") {
     const profile = await ensureDefaultBillingProfile(env);
     if (request.method === "GET") {
-      return json({ profile });
+      return json({ profile: serializeBillingProfile(profile) });
     }
     if (request.method === "PATCH") {
       const denied = canWrite();
@@ -618,6 +693,13 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const parsed = await parseBody(request);
       if (parsed.error) return parsed.error;
       const b = parsed.data;
+
+      let nextWaTokenEnc = profile.whatsapp_access_token_enc || "";
+      if (b.clear_whatsapp_token) {
+        nextWaTokenEnc = "";
+      } else if (cleanStr(b.whatsapp_access_token, 1000)) {
+        nextWaTokenEnc = await encryptCredentials(env, { access_token: cleanStr(b.whatsapp_access_token, 1000) });
+      }
 
       const next = {
         business_name: cleanStr(b.business_name ?? profile.business_name, 160) || "Trai Inc Services",
@@ -646,7 +728,10 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         next_pi_seq: Math.max(1, parseInt(b.next_pi_seq ?? profile.next_pi_seq ?? 1, 10) || 1),
         next_tax_seq: Math.max(1, parseInt(b.next_tax_seq ?? profile.next_tax_seq ?? 1, 10) || 1),
         next_sales_seq: Math.max(1, parseInt(b.next_sales_seq ?? profile.next_sales_seq ?? 1, 10) || 1),
-        default_terms: cleanStr(b.default_terms ?? profile.default_terms, 2000)
+        default_terms: cleanStr(b.default_terms ?? profile.default_terms, 2000),
+        whatsapp_phone_number_id: cleanStr(b.whatsapp_phone_number_id ?? profile.whatsapp_phone_number_id, 64),
+        whatsapp_business_number: cleanStr(b.whatsapp_business_number ?? profile.whatsapp_business_number, 32),
+        whatsapp_access_token_enc: nextWaTokenEnc
       };
 
       await env.DB.prepare(
@@ -658,7 +743,8 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
            default_currency = ?, default_tax_rate = ?,
            pi_prefix = ?, tax_invoice_prefix = ?, sales_invoice_prefix = ?,
            next_pi_seq = ?, next_tax_seq = ?, next_sales_seq = ?,
-           default_terms = ?, updated_by = ?, updated_at = datetime('now')
+           default_terms = ?, whatsapp_phone_number_id = ?, whatsapp_business_number = ?, whatsapp_access_token_enc = ?,
+           updated_by = ?, updated_at = datetime('now')
          WHERE id = 'default'`
       ).bind(
         next.business_name, next.legal_name, next.gstin, next.pan, next.state_name, next.state_code,
@@ -668,7 +754,8 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         next.default_currency, next.default_tax_rate,
         next.pi_prefix, next.tax_invoice_prefix, next.sales_invoice_prefix,
         next.next_pi_seq, next.next_tax_seq, next.next_sales_seq,
-        next.default_terms, member.email
+        next.default_terms, next.whatsapp_phone_number_id, next.whatsapp_business_number, next.whatsapp_access_token_enc,
+        member.email
       ).run();
 
       await audit(env, member, "accounts.profile.update", "billing_profile", "default", {
@@ -689,7 +776,7 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         `${next.account_holder_name} · ${next.bank_name} (••••${String(next.account_number || "").slice(-4)})`,
         member.email
       ).run();
-      return json({ profile: updated });
+      return json({ profile: serializeBillingProfile(updated) });
     }
   }
 
@@ -715,10 +802,11 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const newId = crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO cms_billing_clients
-           (id, name, company, email, phone, gstin, pan, state_name, state_code, place_of_supply, billing_address, default_currency, notes, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           (id, name, company, contact_person, email, phone, whatsapp_number, gstin, pan, state_name, state_code, place_of_supply, billing_address, default_currency, notes, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
-        newId, name, cleanStr(b.company, 160), cleanStr(b.email, 160), cleanStr(b.phone, 60),
+        newId, name, cleanStr(b.company, 160), cleanStr(b.contact_person, 160),
+        cleanStr(b.email, 160), cleanStr(b.phone, 60), cleanStr(b.whatsapp_number, 60),
         cleanStr(b.gstin, 40).toUpperCase(), cleanStr(b.pan, 40).toUpperCase(),
         cleanStr(b.state_name || "Uttar Pradesh", 80), cleanStr(b.state_code || "09", 10),
         cleanStr(b.place_of_supply, 120), cleanStr(b.billing_address, 500),
@@ -742,13 +830,15 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
 
       await env.DB.prepare(
         `UPDATE cms_billing_clients SET
-           name = ?, company = ?, email = ?, phone = ?, gstin = ?, pan = ?,
+           name = ?, company = ?, contact_person = ?, email = ?, phone = ?, whatsapp_number = ?, gstin = ?, pan = ?,
            state_name = ?, state_code = ?, place_of_supply = ?, billing_address = ?,
            default_currency = ?, notes = ?, updated_by = ?, updated_at = datetime('now')
          WHERE id = ?`
       ).bind(
         name, cleanStr(b.company ?? existing.company, 160),
+        cleanStr(b.contact_person ?? existing.contact_person, 160),
         cleanStr(b.email ?? existing.email, 160), cleanStr(b.phone ?? existing.phone, 60),
+        cleanStr(b.whatsapp_number ?? existing.whatsapp_number, 60),
         cleanStr(b.gstin ?? existing.gstin, 40).toUpperCase(), cleanStr(b.pan ?? existing.pan, 40).toUpperCase(),
         cleanStr(b.state_name ?? existing.state_name, 80), cleanStr(b.state_code ?? existing.state_code, 10),
         cleanStr(b.place_of_supply ?? existing.place_of_supply, 120), cleanStr(b.billing_address ?? existing.billing_address, 500),
@@ -1187,18 +1277,19 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         `INSERT INTO cms_invoices (
            id, doc_type, doc_number, status, source_pi_id,
            issue_date, due_date, supply_date,
-           client_name, client_company, client_email, client_phone,
+           client_name, client_company, client_contact_person, client_email, client_phone, client_whatsapp,
            client_gstin, client_pan, client_state, client_state_code,
            billing_address, place_of_supply, currency, tax_mode, show_hsn, include_bank_details,
            items_json, subtotal, discount_amount, taxable_amount,
            cgst_total, sgst_total, igst_total, tax_total, round_off, grand_total, amount_paid,
            bank_snapshot_json, seller_snapshot_json, notes, terms, payment_reference, paid_at,
            created_by, updated_by
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         newId, docType, docNumber, status, b.source_pi_id ? cleanStr(b.source_pi_id, 64) : null,
         issueDate, cleanStr(b.due_date, 20), cleanStr(b.supply_date, 20),
-        clientName, cleanStr(b.client_company, 160), cleanStr(b.client_email, 160), cleanStr(b.client_phone, 60),
+        clientName, cleanStr(b.client_company, 160), cleanStr(b.client_contact_person, 160),
+        cleanStr(b.client_email, 160), cleanStr(b.client_phone, 60), cleanStr(b.client_whatsapp, 60),
         cleanStr(b.client_gstin, 40).toUpperCase(), cleanStr(b.client_pan, 40).toUpperCase(),
         cleanStr(b.client_state, 80), cleanStr(b.client_state_code, 10),
         cleanStr(b.billing_address, 500), cleanStr(b.place_of_supply, 120),
@@ -1252,49 +1343,93 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       if (calc.error) return json({ error: calc.error }, 400);
 
       const newId = crypto.randomUUID();
-      const issueDate = cleanStr(b.issue_date, 20) || new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+      const pd = b.payment_details && typeof b.payment_details === "object" ? b.payment_details : null;
+      const hasInlinePay = Boolean(pd && (Number(pd.amount_paid || 0) > 0 || pd.mark_full || cleanStr(pd.payment_reference, 160) || cleanStr(pd.payment_date, 20)));
+      const convertedPaid = hasInlinePay
+        ? (pd.mark_full ? calc.grand_total : Math.min(calc.grand_total, Math.max(0, round2(pd.amount_paid || 0))))
+        : Math.min(calc.grand_total, Math.max(0, round2(source.amount_paid || 0)));
+      const convertedPayDate = hasInlinePay
+        ? (cleanStr(pd.payment_date, 20) || (convertedPaid > 0 ? new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10) : ""))
+        : cleanStr(source.payment_date, 20);
+      const convertedPayMode = hasInlinePay
+        ? cleanStr(pd.payment_mode, 80)
+        : cleanStr(source.payment_mode, 80);
+      const convertedPayRef = hasInlinePay
+        ? cleanStr(pd.payment_reference, 160)
+        : cleanStr(source.payment_reference, 160);
+      const convertedStatus = convertedPaid >= calc.grand_total && calc.grand_total > 0
+        ? "paid"
+        : (convertedPaid > 0 ? "partially_paid" : "issued");
+      const convertedPaidAt = convertedPaid > 0
+        ? (convertedPayDate ? `${convertedPayDate}T00:00:00.000Z` : (source.paid_at || new Date().toISOString()))
+        : null;
+
+      const issueDate = cleanStr(b.issue_date, 20) || (convertedPayDate || new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10));
       const docNumber = cleanStr(b.doc_number, 64) || await allocateDocNumber(env, profile, targetType, issueDate);
 
       let sourceSeller = {};
       try { sourceSeller = JSON.parse(source.seller_snapshot_json || "{}"); } catch {}
+      const paymentModeText = convertedPaid > 0
+        ? `${convertedPayMode || "Bank Transfer"}${convertedStatus === "paid" ? " (Paid in Full)" : " (Part Paid)"}`
+        : (sourceSeller.dispatch_meta?.mode_of_payment && !/^against\s*pi$/i.test(sourceSeller.dispatch_meta.mode_of_payment)
+            ? sourceSeller.dispatch_meta.mode_of_payment
+            : "Bank Transfer (NEFT / RTGS / UPI)");
+
       const convertedSeller = buildSellerSnapshot(profile, {
         ...sourceSeller,
         dispatch_meta: {
           ...(sourceSeller.dispatch_meta || {}),
-          buyer_order_no: sourceSeller.dispatch_meta?.buyer_order_no || source.doc_number,
-          ref_no_date: sourceSeller.dispatch_meta?.ref_no_date || `${source.doc_number} dt. ${source.issue_date}`
+          mode_of_payment: paymentModeText,
+          buyer_order_no: sourceSeller.dispatch_meta?.buyer_order_no && sourceSeller.dispatch_meta.buyer_order_no !== source.doc_number
+            ? sourceSeller.dispatch_meta.buyer_order_no
+            : "Against PI",
+          ref_no_date: `${source.doc_number} dt. ${formatIsoToDmy(source.issue_date)}`,
+          eway_bill_no: cleanStr(b.eway_bill_no, 64),
+          irn_no: cleanStr(b.irn_no, 100),
+          dispatched_through: sourceSeller.dispatch_meta?.dispatched_through || "Courier / Transporter"
         }
       });
 
-      await env.DB.batch([
+      const batchStatements = [
         env.DB.prepare(
           `INSERT INTO cms_invoices (
              id, doc_type, doc_number, status, source_pi_id,
              issue_date, due_date, supply_date,
-             client_name, client_company, client_email, client_phone,
+             client_name, client_company, client_contact_person, client_email, client_phone, client_whatsapp,
              client_gstin, client_pan, client_state, client_state_code,
              billing_address, place_of_supply, currency, tax_mode, show_hsn, include_bank_details,
              items_json, subtotal, discount_amount, taxable_amount,
              cgst_total, sgst_total, igst_total, tax_total, round_off, grand_total, amount_paid,
-             bank_snapshot_json, seller_snapshot_json, notes, terms, payment_reference, paid_at,
+             bank_snapshot_json, seller_snapshot_json, notes, terms, payment_reference, payment_date, payment_mode, paid_at,
              created_by, updated_by
-           ) VALUES (?, ?, ?, 'issued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, '', NULL, ?, ?)`
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
-          newId, targetType, docNumber, source.id,
+          newId, targetType, docNumber, convertedStatus, source.id,
           issueDate, cleanStr(b.due_date || source.due_date, 20), cleanStr(b.supply_date || issueDate, 20),
-          source.client_name, source.client_company, source.client_email, source.client_phone,
+          source.client_name, source.client_company, source.client_contact_person || "", source.client_email, source.client_phone, source.client_whatsapp || "",
           source.client_gstin, source.client_pan, source.client_state, source.client_state_code,
           source.billing_address, source.place_of_supply, source.currency,
           calc.tax_mode, source.include_bank_details,
           JSON.stringify(calc.items), calc.subtotal, calc.discount_amount, calc.taxable_amount,
-          calc.cgst_total, calc.sgst_total, calc.igst_total, calc.tax_total, calc.round_off, calc.grand_total,
+          calc.cgst_total, calc.sgst_total, calc.igst_total, calc.tax_total, calc.round_off, calc.grand_total, convertedPaid,
           source.bank_snapshot_json, JSON.stringify(convertedSeller), source.notes, source.terms,
+          convertedPayRef, convertedPayDate, convertedPayMode, convertedPaidAt,
           member.email, member.email
         ),
-        env.DB.prepare(
-          "UPDATE cms_invoices SET status = 'converted', updated_by = ?, updated_at = datetime('now') WHERE id = ?"
-        ).bind(member.email, source.id)
-      ]);
+        hasInlinePay
+          ? env.DB.prepare(
+              `UPDATE cms_invoices SET
+                 status = 'converted',
+                 amount_paid = ?, payment_reference = ?, payment_date = ?, payment_mode = ?, paid_at = ?,
+                 updated_by = ?, updated_at = datetime('now')
+               WHERE id = ?`
+            ).bind(convertedPaid, convertedPayRef, convertedPayDate, convertedPayMode, convertedPaidAt, member.email, source.id)
+          : env.DB.prepare(
+              "UPDATE cms_invoices SET status = 'converted', updated_by = ?, updated_at = datetime('now') WHERE id = ?"
+            ).bind(member.email, source.id)
+      ];
+
+      await env.DB.batch(batchStatements);
 
       await audit(env, member, "accounts.invoice.convert", "invoice", newId, {
         source_pi_id: source.id,
@@ -1305,6 +1440,127 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
 
       const converted = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(newId).first();
       return json({ item: serializeInvoice(converted) }, 201);
+    }
+
+    if (request.method === "POST" && id && action === "send-whatsapp") {
+      const denied = canWrite();
+      if (denied) return denied;
+      const row = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      if (!row) return json({ error: "Invoice not found" }, 404);
+      const parsed = await parseBody(request, 10 * 1024 * 1024);
+      if (parsed.error) return parsed.error;
+      const b = parsed.data;
+
+      const mode = b.mode === "cloud_api" ? "cloud_api" : "manual_share";
+      const rawWa = cleanStr(b.whatsapp_number ?? row.client_whatsapp ?? row.client_phone, 60);
+      const digits = normalizeWhatsAppDigits(rawWa);
+      if (!digits) {
+        return json({ error: "Please provide a valid recipient WhatsApp number with country code (e.g. +91 98765 43210)" }, 400);
+      }
+      const nextContactPerson = cleanStr(b.client_contact_person ?? row.client_contact_person, 160);
+      const filename = cleanStr(b.filename || `${row.doc_number}.pdf`, 120).replace(/[^a-zA-Z0-9._-]/g, "_") || `${row.doc_number}.pdf`;
+      const caption = cleanStr(b.caption, 1500) || `Document ${row.doc_number} from Trai Inc Services`;
+
+      let cloudMessageId = null;
+      if (mode === "cloud_api") {
+        const profile = await ensureDefaultBillingProfile(env);
+        const phoneNumberId = cleanStr(profile.whatsapp_phone_number_id, 64);
+        if (!phoneNumberId || !profile.whatsapp_access_token_enc) {
+          return json({ error: "WhatsApp Business Cloud API is not configured yet. Configure Phone Number ID & Token in Bank & Billing Setup, or use Download PDF & Open WhatsApp." }, 400);
+        }
+        const rawB64 = String(b.pdf_base64 || "").replace(/^data:application\/pdf;base64,/, "").trim();
+        if (!rawB64) {
+          return json({ error: "Missing generated PDF payload for WhatsApp Cloud API delivery" }, 400);
+        }
+        const binStr = atob(rawB64);
+        if (binStr.length > 8 * 1024 * 1024) {
+          return json({ error: "Generated PDF exceeds 8 MB WhatsApp document limit" }, 413);
+        }
+        const pdfBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) pdfBytes[i] = binStr.charCodeAt(i);
+
+        const creds = await decryptCredentials(env, profile.whatsapp_access_token_enc);
+        const accessToken = cleanStr(creds.access_token, 1000);
+        if (!accessToken) return json({ error: "Stored WhatsApp Cloud API token is empty" }, 400);
+
+        const form = new FormData();
+        form.append("messaging_product", "whatsapp");
+        form.append("type", "application/pdf");
+        form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), filename);
+
+        const mediaRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/media`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+          body: form
+        });
+        const mediaData = await mediaRes.json().catch(() => ({}));
+        if (!mediaRes.ok || !mediaData.id) {
+          return json({ error: `WhatsApp media upload failed: ${mediaData.error?.message || mediaRes.statusText || mediaRes.status}` }, 502);
+        }
+
+        const msgRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            recipient_type: "individual",
+            to: digits,
+            type: "document",
+            document: {
+              id: mediaData.id,
+              filename,
+              caption
+            }
+          })
+        });
+        const msgData = await msgRes.json().catch(() => ({}));
+        if (!msgRes.ok) {
+          return json({ error: `WhatsApp message delivery failed: ${msgData.error?.message || msgRes.statusText || msgRes.status}` }, 502);
+        }
+        cloudMessageId = msgData.messages?.[0]?.id || null;
+      }
+
+      const nextStatus = (b.mark_sent !== false && (row.status === "draft" || row.status === "issued")) ? "sent" : row.status;
+      await env.DB.prepare(
+        `UPDATE cms_invoices SET
+           client_whatsapp = ?,
+           client_contact_person = ?,
+           status = ?,
+           whatsapp_sent_at = datetime('now'),
+           updated_by = ?,
+           updated_at = datetime('now')
+         WHERE id = ?`
+      ).bind(rawWa, nextContactPerson, nextStatus, member.email, id).run();
+
+      await maybeUpsertClientFromInvoice(env, member, {
+        client_name: row.client_name,
+        client_company: row.client_company,
+        client_contact_person: nextContactPerson,
+        client_email: row.client_email,
+        client_phone: row.client_phone,
+        client_whatsapp: rawWa
+      });
+
+      await audit(env, member, mode === "cloud_api" ? "accounts.invoice.whatsapp_sent" : "accounts.invoice.whatsapp_prepared", "invoice", id, {
+        doc_number: row.doc_number,
+        whatsapp_digits: digits,
+        mode,
+        message_id: cloudMessageId
+      });
+
+      const updated = await env.DB.prepare("SELECT * FROM cms_invoices WHERE id = ?").bind(id).first();
+      return json({
+        ok: true,
+        mode,
+        whatsapp_number: rawWa,
+        digits,
+        message_id: cloudMessageId,
+        wa_url: `https://wa.me/${digits}?text=${encodeURIComponent(caption)}`,
+        item: serializeInvoice(updated)
+      });
     }
 
     if (request.method === "POST" && id && action === "payment") {
@@ -1323,17 +1579,27 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       const nextStatus = b.status && VALID_INVOICE_STATUSES.has(b.status)
         ? b.status
         : (nextPaid >= grandTotal && grandTotal > 0 ? "paid" : (nextPaid > 0 ? "partially_paid" : row.status));
+      const nextPayDate = b.payment_date !== undefined
+        ? cleanStr(b.payment_date, 20)
+        : (cleanStr(row.payment_date, 20) || (nextPaid > 0 ? new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10) : ""));
+      const nextPayMode = cleanStr(b.payment_mode ?? row.payment_mode, 80);
+      const nextPayRef = cleanStr(b.payment_reference ?? row.payment_reference, 160);
+      const nextPaidAt = nextPaid > 0
+        ? (cleanStr(b.paid_at, 40) || (nextPayDate ? `${nextPayDate}T00:00:00.000Z` : new Date().toISOString()))
+        : null;
 
       await env.DB.prepare(
         `UPDATE cms_invoices SET
-           amount_paid = ?, status = ?, payment_reference = ?,
+           amount_paid = ?, status = ?, payment_reference = ?, payment_date = ?, payment_mode = ?,
            paid_at = ?, updated_by = ?, updated_at = datetime('now')
          WHERE id = ?`
       ).bind(
         nextPaid,
         nextStatus,
-        cleanStr(b.payment_reference ?? row.payment_reference, 160),
-        nextStatus === "paid" ? (cleanStr(b.paid_at, 40) || new Date().toISOString()) : null,
+        nextPayRef,
+        nextPayDate,
+        nextPayMode,
+        nextPaidAt,
         member.email,
         id
       ).run();
@@ -1341,6 +1607,9 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
       await audit(env, member, "accounts.invoice.payment", "invoice", id, {
         doc_number: row.doc_number,
         amount_paid: nextPaid,
+        payment_date: nextPayDate,
+        payment_mode: nextPayMode,
+        payment_reference: nextPayRef,
         status: nextStatus
       });
 
@@ -1416,7 +1685,7 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         `UPDATE cms_invoices SET
            doc_type = ?, doc_number = ?, status = ?,
            issue_date = ?, due_date = ?, supply_date = ?,
-           client_name = ?, client_company = ?, client_email = ?, client_phone = ?,
+           client_name = ?, client_company = ?, client_contact_person = ?, client_email = ?, client_phone = ?, client_whatsapp = ?,
            client_gstin = ?, client_pan = ?, client_state = ?, client_state_code = ?,
            billing_address = ?, place_of_supply = ?, currency = ?,
            tax_mode = ?, show_hsn = ?, include_bank_details = ?,
@@ -1434,8 +1703,10 @@ export async function handleAccountsAdminApi(request, env, ctx, member, audit) {
         cleanStr(b.supply_date ?? existing.supply_date, 20),
         clientName,
         cleanStr(b.client_company ?? existing.client_company, 160),
+        cleanStr(b.client_contact_person ?? existing.client_contact_person, 160),
         cleanStr(b.client_email ?? existing.client_email, 160),
         cleanStr(b.client_phone ?? existing.client_phone, 60),
+        cleanStr(b.client_whatsapp ?? existing.client_whatsapp, 60),
         cleanStr(b.client_gstin ?? existing.client_gstin, 40).toUpperCase(),
         cleanStr(b.client_pan ?? existing.client_pan, 40).toUpperCase(),
         cleanStr(b.client_state ?? existing.client_state, 80),

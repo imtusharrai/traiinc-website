@@ -267,6 +267,10 @@ let taxInvoiceId = "";
   assert.strictEqual(taxInv.show_hsn, true, "Tax Invoice MUST show HSN codes");
   assert.strictEqual(taxInv.items[0].hsn_code, "998313", "Converted Tax Invoice must inherit service HSN code from catalog");
   assert.strictEqual(taxInv.grand_total, 106200);
+  assert.strictEqual(taxInv.seller_snapshot.dispatch_meta.ref_no_date, "PI-TRAI-2026-1128-01 dt. 28-Nov-2026");
+  assert.strictEqual(taxInv.seller_snapshot.dispatch_meta.buyer_order_no, "Against PI");
+  assert.strictEqual(taxInv.seller_snapshot.dispatch_meta.mode_of_payment, "Bank Transfer (NEFT / RTGS / UPI)");
+  assert.strictEqual(taxInv.seller_snapshot.dispatch_meta.dispatched_through, "Courier / Transporter");
 
   const srcPi = await (await apiCall(`/api/admin/v1/accounts/invoices/${piId}`)).json();
   assert.strictEqual(srcPi.item.status, "converted");
@@ -376,4 +380,201 @@ let taxInvoiceId = "";
   console.log("PASS Test 7: Clients directory auto-save, custom HSN/unit/currency presets, and multi-bank selection verified.");
 }
 
-console.log("\nALL 7 ACCOUNTS, PROFORMA INVOICE, TAX INVOICE & SALES INVOICE API TESTS PASSED!");
+// Test 8: Client Contact Person Name, Contact Number, WhatsApp Number & WhatsApp PDF Delivery (manual_share + Cloud API)
+{
+  const cliCreateRes = await apiCall("/api/admin/v1/accounts/clients", "POST", {
+    name: "Apex Renewables Pvt Ltd",
+    company: "Apex Renewables Pvt Ltd",
+    contact_person: "Vikram Patel",
+    email: "accounts@apexrenew.in",
+    phone: "+91 98111 22334",
+    whatsapp_number: "9876543210",
+    state_name: "Gujarat",
+    state_code: "24"
+  });
+  assert.strictEqual(cliCreateRes.status, 201);
+  const { item: waClient } = await cliCreateRes.json();
+  assert.strictEqual(waClient.contact_person, "Vikram Patel");
+  assert.strictEqual(waClient.phone, "+91 98111 22334");
+  assert.strictEqual(waClient.whatsapp_number, "9876543210");
+
+  const waPiRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
+    doc_type: "proforma_invoice",
+    issue_date: "2026-12-22",
+    client_name: waClient.name,
+    client_company: waClient.company,
+    client_contact_person: waClient.contact_person,
+    client_email: waClient.email,
+    client_phone: waClient.phone,
+    client_whatsapp: waClient.whatsapp_number,
+    tax_mode: "igst",
+    items: [{ name: "Solar RMS Controller", qty: 2, unit: "Nos", rate: 15000, tax_rate: 18 }]
+  });
+  assert.strictEqual(waPiRes.status, 201);
+  const { item: waPi } = await waPiRes.json();
+  assert.strictEqual(waPi.client_contact_person, "Vikram Patel");
+  assert.strictEqual(waPi.client_whatsapp, "9876543210");
+
+  // Converting PI -> Tax Invoice carries forward contact person & WhatsApp number
+  const waConvRes = await apiCall(`/api/admin/v1/accounts/invoices/${waPi.id}/convert`, "POST", {
+    target_type: "tax_invoice",
+    issue_date: "2026-12-22"
+  });
+  assert.strictEqual(waConvRes.status, 201);
+  const { item: waTaxInv } = await waConvRes.json();
+  assert.strictEqual(waTaxInv.client_contact_person, "Vikram Patel");
+  assert.strictEqual(waTaxInv.client_whatsapp, "9876543210");
+
+  // Mode 1: manual_share (Download PDF & Open WhatsApp)
+  const manualRes = await apiCall(`/api/admin/v1/accounts/invoices/${waTaxInv.id}/send-whatsapp`, "POST", {
+    mode: "manual_share",
+    whatsapp_number: "9876543210",
+    client_contact_person: "Vikram Patel",
+    caption: "Please find Tax Invoice attached",
+    filename: `${waTaxInv.doc_number}.pdf`
+  });
+  assert.strictEqual(manualRes.status, 200);
+  const manualData = await manualRes.json();
+  assert.strictEqual(manualData.digits, "919876543210");
+  assert.ok(manualData.wa_url.startsWith("https://wa.me/919876543210?text="));
+  assert.strictEqual(manualData.item.status, "sent");
+  assert.ok(manualData.item.whatsapp_sent_at);
+
+  // Save Meta WhatsApp Cloud API config & ensure encrypted token is never returned
+  const waCfgRes = await apiCall("/api/admin/v1/accounts/profile", "PATCH", {
+    whatsapp_business_number: "+91 79054 95478",
+    whatsapp_phone_number_id: "482910472819204",
+    whatsapp_access_token: "EAAG_MOCK_WA_TOKEN_12345"
+  });
+  assert.strictEqual(waCfgRes.status, 200);
+  const waCfg = (await waCfgRes.json()).profile;
+  assert.strictEqual(waCfg.whatsapp_configured, true);
+  assert.strictEqual(waCfg.whatsapp_access_token_enc, undefined, "Encrypted WhatsApp token must NEVER leak in profile JSON");
+
+  // Mode 2: cloud_api auto-send PDF via Meta Graph API
+  const origFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, opts) => {
+    calls.push({ url: String(url), method: opts?.method, body: opts?.body });
+    if (String(url).endsWith("/media")) {
+      return new Response(JSON.stringify({ id: "wa-media-999" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (String(url).endsWith("/messages")) {
+      return new Response(JSON.stringify({ messages: [{ id: "wamid.HBgMOTE5ODc2" }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    return origFetch(url, opts);
+  };
+  try {
+    const cloudRes = await apiCall(`/api/admin/v1/accounts/invoices/${waPi.id}/send-whatsapp`, "POST", {
+      mode: "cloud_api",
+      whatsapp_number: "+91 98765 43210",
+      client_contact_person: "Vikram Patel",
+      filename: `${waPi.doc_number}.pdf`,
+      caption: "Attached Proforma Invoice PDF",
+      pdf_base64: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n").toString("base64")
+    });
+    assert.strictEqual(cloudRes.status, 200);
+    const cloudData = await cloudRes.json();
+    assert.strictEqual(cloudData.mode, "cloud_api");
+    assert.strictEqual(cloudData.message_id, "wamid.HBgMOTE5ODc2");
+    assert.strictEqual(calls.length, 2);
+    assert.ok(calls[0].url.includes("/v21.0/482910472819204/media"));
+    assert.ok(calls[1].url.includes("/v21.0/482910472819204/messages"));
+    const sentPayload = JSON.parse(calls[1].body);
+    assert.strictEqual(sentPayload.to, "919876543210");
+    assert.strictEqual(sentPayload.type, "document");
+    assert.strictEqual(sentPayload.document.id, "wa-media-999");
+    assert.strictEqual(sentPayload.document.filename, `${waPi.doc_number}.pdf`);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  console.log("PASS Test 8: Client contact person, contact/WhatsApp numbers & WhatsApp PDF delivery (manual + Cloud API) verified.");
+}
+
+// Test 9: Payment Received Date, Mode, Transaction No. & Generate Invoice against PI with Payment Details
+{
+  const paidPiRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
+    doc_type: "proforma_invoice",
+    issue_date: "2026-12-20",
+    client_name: "Neha Gupta",
+    client_company: "Solarix EPC India",
+    client_contact_person: "Neha Gupta",
+    client_phone: "+91 98180 11223",
+    client_whatsapp: "+91 98180 11223",
+    tax_mode: "igst",
+    items: [{ name: "DG-PV Controller", qty: 1, unit: "Set", rate: 100000, tax_rate: 18 }]
+  });
+  assert.strictEqual(paidPiRes.status, 201);
+  const { item: paidPi } = await paidPiRes.json();
+
+  // Record payment details directly during PI -> Tax Invoice generation
+  const genRes = await apiCall(`/api/admin/v1/accounts/invoices/${paidPi.id}/convert`, "POST", {
+    target_type: "tax_invoice",
+    issue_date: "2026-12-21",
+    eway_bill_no: "481797814184",
+    irn_no: "e695429c4e313c4417a66c8c94a1ca3b11c2c86a739769431cb6703b15467ded",
+    payment_details: {
+      amount_paid: 118000,
+      payment_date: "2026-12-21",
+      payment_mode: "UPI",
+      payment_reference: "435612894012",
+      mark_full: true
+    }
+  });
+  assert.strictEqual(genRes.status, 201);
+  const { item: genTaxInv } = await genRes.json();
+  assert.strictEqual(genTaxInv.issue_date, "2026-12-21");
+  assert.strictEqual(genTaxInv.status, "paid");
+  assert.strictEqual(genTaxInv.amount_paid, 118000);
+  assert.strictEqual(genTaxInv.balance_due, 0);
+  assert.strictEqual(genTaxInv.payment_date, "2026-12-21");
+  assert.strictEqual(genTaxInv.payment_mode, "UPI");
+  assert.strictEqual(genTaxInv.payment_reference, "435612894012");
+  assert.strictEqual(genTaxInv.seller_snapshot.dispatch_meta.eway_bill_no, "481797814184");
+  assert.strictEqual(genTaxInv.seller_snapshot.dispatch_meta.irn_no, "e695429c4e313c4417a66c8c94a1ca3b11c2c86a739769431cb6703b15467ded");
+  assert.ok(genTaxInv.seller_snapshot.dispatch_meta.mode_of_payment.includes("UPI"));
+
+  const updatedSourcePi = (await (await apiCall(`/api/admin/v1/accounts/invoices/${paidPi.id}`)).json()).item;
+  assert.strictEqual(updatedSourcePi.status, "converted");
+  assert.strictEqual(updatedSourcePi.amount_paid, 118000);
+  assert.strictEqual(updatedSourcePi.payment_date, "2026-12-21");
+  assert.strictEqual(updatedSourcePi.payment_mode, "UPI");
+  assert.strictEqual(updatedSourcePi.payment_reference, "435612894012");
+
+  // Also test partial payment on invoice via POST /payment
+  const partPiRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
+    doc_type: "proforma_invoice",
+    issue_date: "2026-12-20",
+    client_name: "Kiran Rao",
+    tax_mode: "cgst_sgst",
+    items: [{ name: "Cloud Portal", qty: 1, unit: "Job", rate: 50000, tax_rate: 18 }]
+  });
+  const partPi = (await partPiRes.json()).item;
+  const partPayRes = await apiCall(`/api/admin/v1/accounts/invoices/${partPi.id}/payment`, "POST", {
+    amount_paid: 30000,
+    status: "partially_paid",
+    payment_date: "2026-12-22",
+    payment_mode: "NEFT",
+    payment_reference: "ICICR202612229901"
+  });
+  assert.strictEqual(partPayRes.status, 200);
+  const partPiUpdated = (await partPayRes.json()).item;
+  assert.strictEqual(partPiUpdated.payment_date, "2026-12-22");
+  assert.strictEqual(partPiUpdated.payment_mode, "NEFT");
+  assert.strictEqual(partPiUpdated.payment_reference, "ICICR202612229901");
+
+  const partSalesRes = await apiCall(`/api/admin/v1/accounts/invoices/${partPi.id}/convert`, "POST", {
+    target_type: "sales_invoice"
+  });
+  assert.strictEqual(partSalesRes.status, 201);
+  const partSalesInv = (await partSalesRes.json()).item;
+  assert.strictEqual(partSalesInv.status, "partially_paid");
+  assert.strictEqual(partSalesInv.amount_paid, 30000);
+  assert.strictEqual(partSalesInv.balance_due, 29000);
+  assert.strictEqual(partSalesInv.payment_date, "2026-12-22");
+  assert.strictEqual(partSalesInv.payment_mode, "NEFT");
+  assert.strictEqual(partSalesInv.payment_reference, "ICICR202612229901");
+  console.log("PASS Test 9: Payment received date, mode, UTR & PI-to-invoice conversion with payment details verified.");
+}
+
+console.log("\nALL 9 ACCOUNTS, PROFORMA INVOICE, TAX INVOICE & SALES INVOICE API TESTS PASSED!");
