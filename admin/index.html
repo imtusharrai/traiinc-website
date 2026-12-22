@@ -8275,7 +8275,7 @@ function renderInvoiceDocumentHtml(inv, opts = {}) {
             <div style="font-style:italic;color:#4b5563;font-size:10px;white-space:nowrap">E. &amp; O.E</div>
           </div>
 
-          ${taxSummaryHtml}
+          ${taxSummaryHtml ? `<div class="tally-avoid-break">${taxSummaryHtml}</div>` : ""}
 
           <div class="tally-foot-grid">
             <div style="padding:8px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;background:#fffafa">
@@ -8377,7 +8377,7 @@ const TALLY_PRINT_CSS = `
   .tally-table { width: 100%; border-collapse: collapse; font-size: 11px; }
   .tally-table th { padding: 6px 5px; background: #fef2f2; color: #991b1b; font-weight: 700; }
   .tally-table td { padding: 6px 5px; vertical-align: top; }
-  .tally-table tr, .tally-words-row, .tally-foot-grid, .tally-party-block, .tally-jurisdiction { break-inside: avoid; page-break-inside: avoid; }
+  .tally-avoid-break, .tally-table tr, .tally-words-row, .tally-foot-grid, .tally-party-block, .tally-jurisdiction { break-inside: avoid; page-break-inside: avoid; }
   .tally-words-row { padding: 7px 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; font-size: 11px; }
   .tally-foot-grid { display: grid; grid-template-columns: 1fr 1fr; font-size: 11px; }
   .tally-sign-box { padding: 8px 10px; text-align: right; min-height: 62px; display: flex; flex-direction: column; justify-content: space-between; background: #ffffff; }
@@ -8438,7 +8438,7 @@ async function generateInvoicePdfBlob(inv) {
     getInvoiceLogoDataUrl()
   ]);
   const pdfRoot = document.createElement("div");
-  pdfRoot.style.cssText = "width:740px;padding:6px 8px;background:#ffffff;color:#111827;box-sizing:border-box;";
+  pdfRoot.style.cssText = "width:740px;padding:6px 8px;background:#ffffff;color:#111827;box-sizing:border-box;margin:0;";
   pdfRoot.innerHTML = `<style>${TALLY_PRINT_CSS} .tally-scroll{padding:6px 0 0;overflow:visible;} .tally-sheet{width:100%;min-width:0;}</style>${renderInvoiceDocumentHtml(inv, { logoSrc })}`;
   const imgs = Array.from(pdfRoot.querySelectorAll("img"));
   await Promise.all(imgs.map(img => (
@@ -8447,7 +8447,8 @@ async function generateInvoicePdfBlob(inv) {
       : new Promise(res => { img.onload = res; img.onerror = res; setTimeout(res, 2000); })
   )));
   const filename = getInvoicePdfFilename(inv);
-  const blob = await html2pdf()
+  const captureWidth = Math.max(window.innerWidth || 0, 820);
+  const worker = html2pdf()
     .set({
       margin: [6, 6, 6, 6],
       filename,
@@ -8458,23 +8459,40 @@ async function generateInvoicePdfBlob(inv) {
         backgroundColor: "#ffffff",
         scrollX: 0,
         scrollY: 0,
-        windowWidth: 780,
+        windowWidth: captureWidth,
         onclone: (clonedDoc) => {
           const ov = clonedDoc.querySelector(".html2pdf__overlay");
           if (ov) {
             ov.style.opacity = "1";
             ov.style.overflow = "visible";
           }
+          const ct = clonedDoc.querySelector(".html2pdf__container");
+          if (ct) {
+            ct.style.margin = "0";
+            ct.style.left = "0";
+            ct.style.right = "auto";
+            ct.style.width = "748px";
+          }
         }
       },
       pagebreak: {
         mode: ["css", "legacy"],
-        avoid: [".tally-table tr", ".tally-foot-grid", ".tally-words-row", ".tally-party-block", ".tally-jurisdiction"]
+        avoid: [".tally-avoid-break", ".tally-table tr", ".tally-foot-grid", ".tally-words-row", ".tally-party-block", ".tally-jurisdiction"]
       },
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
     })
-    .from(pdfRoot)
-    .outputPdf("blob");
+    .from(pdfRoot);
+  await worker.toContainer();
+  if (worker.prop?.container) {
+    worker.prop.container.style.margin = "0";
+    worker.prop.container.style.left = "0";
+    worker.prop.container.style.right = "auto";
+    worker.prop.container.style.width = "748px";
+  }
+  if (worker.prop?.overlay) {
+    worker.prop.overlay.style.overflow = "visible";
+  }
+  const blob = await worker.toPdf().outputPdf("blob");
   const file = new File([blob], filename, { type: "application/pdf" });
   return { blob, file, filename };
 }
