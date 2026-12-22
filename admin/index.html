@@ -2984,6 +2984,7 @@ dialog::backdrop {
             <option value="sent">Sent to Client</option>
             <option value="partially_paid">Partially Paid</option>
             <option value="paid">Paid</option>
+            <option value="converted">Converted to Invoice</option>
             <option value="overdue">Overdue</option>
             <option value="cancelled">Cancelled</option>
           </select>
@@ -6701,7 +6702,7 @@ async function openInvoiceModal(defaultDocType = "proforma_invoice", editId = nu
       $("#invDocNumber").value = inv.doc_number;
       $("#invDocNumber").dataset.autoMode = "false";
       if ($("#invAutoDocNumBtn")) $("#invAutoDocNumBtn").classList.add("hidden");
-      $("#invStatus").value = inv.status;
+      $("#invStatus").value = inv.status || "issued";
       $("#invDueTermPreset").value = "custom";
       $("#invIssueDate").value = inv.issue_date;
       $("#invDueDate").value = inv.due_date || "";
@@ -6793,7 +6794,7 @@ async function saveInvoiceDocument(openPreviewAfter = false) {
   const payload = {
     doc_type: docType,
     doc_number: isAutoDocNum ? undefined : (docNumInput.value.trim() || undefined),
-    status: $("#invStatus").value,
+    status: $("#invStatus").value || undefined,
     issue_date: $("#invIssueDate").value,
     due_date: $("#invDueDate").value,
     client_name: $("#invClientName").value.trim(),

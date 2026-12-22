@@ -152,32 +152,48 @@ function serializeBillingProfile(profile) {
 }
 
 let contactSchemaEnsured = false;
+let contactSchemaPromise = null;
 async function ensureAccountsContactSchema(env) {
   if (contactSchemaEnsured && env?.ENVIRONMENT !== "test") return;
-  const checks = [
-    { table: "cms_billing_clients", col: "contact_person", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_billing_clients", col: "whatsapp_number", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_invoices", col: "client_contact_person", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_invoices", col: "client_whatsapp", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_invoices", col: "whatsapp_sent_at", def: "TEXT" },
-    { table: "cms_invoices", col: "payment_date", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_invoices", col: "payment_mode", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_billing_profiles", col: "whatsapp_phone_number_id", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_billing_profiles", col: "whatsapp_business_number", def: "TEXT NOT NULL DEFAULT ''" },
-    { table: "cms_billing_profiles", col: "whatsapp_access_token_enc", def: "TEXT NOT NULL DEFAULT ''" }
-  ];
-  const tableCols = new Map();
-  for (const c of checks) {
-    if (!tableCols.has(c.table)) {
-      const { results = [] } = await env.DB.prepare(`PRAGMA table_info(${c.table})`).all();
-      tableCols.set(c.table, new Set(results.map(r => r.name)));
+  if (contactSchemaPromise && env?.ENVIRONMENT !== "test") return await contactSchemaPromise;
+
+  const runCheck = async () => {
+    const checks = [
+      { table: "cms_billing_clients", col: "contact_person", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_billing_clients", col: "whatsapp_number", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_invoices", col: "client_contact_person", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_invoices", col: "client_whatsapp", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_invoices", col: "whatsapp_sent_at", def: "TEXT" },
+      { table: "cms_invoices", col: "payment_date", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_invoices", col: "payment_mode", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_billing_profiles", col: "whatsapp_phone_number_id", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_billing_profiles", col: "whatsapp_business_number", def: "TEXT NOT NULL DEFAULT ''" },
+      { table: "cms_billing_profiles", col: "whatsapp_access_token_enc", def: "TEXT NOT NULL DEFAULT ''" }
+    ];
+    const tableCols = new Map();
+    for (const c of checks) {
+      if (!tableCols.has(c.table)) {
+        const { results = [] } = await env.DB.prepare(`PRAGMA table_info(${c.table})`).all();
+        tableCols.set(c.table, new Set(results.map(r => r.name)));
+      }
+      if (!tableCols.get(c.table).has(c.col)) {
+        try {
+          await env.DB.prepare(`ALTER TABLE ${c.table} ADD COLUMN ${c.col} ${c.def}`).run();
+        } catch (err) {
+          if (!/duplicate column/i.test(String(err?.message || err))) throw err;
+        }
+        tableCols.get(c.table).add(c.col);
+      }
     }
-    if (!tableCols.get(c.table).has(c.col)) {
-      await env.DB.prepare(`ALTER TABLE ${c.table} ADD COLUMN ${c.col} ${c.def}`).run();
-      tableCols.get(c.table).add(c.col);
-    }
+    contactSchemaEnsured = true;
+  };
+
+  if (env?.ENVIRONMENT === "test") {
+    await runCheck();
+    return;
   }
-  contactSchemaEnsured = true;
+  contactSchemaPromise = runCheck().finally(() => { contactSchemaPromise = null; });
+  await contactSchemaPromise;
 }
 
 export async function ensureDefaultBillingProfile(env) {

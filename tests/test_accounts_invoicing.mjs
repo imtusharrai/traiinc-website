@@ -541,6 +541,14 @@ let taxInvoiceId = "";
   assert.strictEqual(updatedSourcePi.payment_mode, "UPI");
   assert.strictEqual(updatedSourcePi.payment_reference, "435612894012");
 
+  // Editing metadata on an already-converted PI must preserve converted status and succeed
+  const editConvertedRes = await apiCall(`/api/admin/v1/accounts/invoices/${paidPi.id}`, "PATCH", {
+    status: "converted",
+    dispatch_meta: { ref_no_date: `${genTaxInv.doc_number} dt. 21-Dec-2026` }
+  });
+  assert.strictEqual(editConvertedRes.status, 200);
+  assert.strictEqual((await editConvertedRes.json()).item.status, "converted");
+
   // Also test partial payment on invoice via POST /payment
   const partPiRes = await apiCall("/api/admin/v1/accounts/invoices", "POST", {
     doc_type: "proforma_invoice",
